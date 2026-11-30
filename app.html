@@ -12236,11 +12236,47 @@ function lxSmListe(){
 }
 
 
+// 30/11/2026 : paiement d'abonnement en retard (statut past_due) -> carte sur l'accueil (maquette C validée le 30/11).
+// Responsable de l'établissement seulement ; non masquable ; disparaît seule dès que le paiement passe. Lecture seule (statut, date).
+function _lxImpayeVerifier(){
+  try{
+    if(window._lxImpayeEnCours || window._lxVueAdmin || !window._salonId) return;
+    if(window._lxImpayeLu && Date.now()-window._lxImpayeLu < 300000) return;
+    var sb=(typeof _sb!=="undefined"&&_sb)?_sb:window._sb; if(!sb) return;
+    window._lxImpayeEnCours=true;
+    sb.from("salons").select("status,past_due_since").eq("id",window._salonId).single().then(function(r){
+      window._lxImpayeEnCours=false; window._lxImpayeLu=Date.now();
+      var d=r&&r.data; if(!d) return;
+      var avant=JSON.stringify(window._lxImpaye||null);
+      window._lxImpaye=(d.status==="past_due")?{depuis:d.past_due_since||null}:null;
+      if(JSON.stringify(window._lxImpaye||null)!==avant && (window._currentPage||"home")==="home" && typeof go==="function" && !document.querySelector("#modal .mbox")) go("home");
+    },function(){ window._lxImpayeEnCours=false; });
+  }catch(_e){ window._lxImpayeEnCours=false; }
+}
+function _lxImpayeJourParis(d){ try{ return new Intl.DateTimeFormat("fr-FR",{timeZone:"Europe/Paris",day:"numeric",month:"long"}).format(d).replace(/^1 /,"1er "); }catch(_e){ return ""; } }
+function _lxImpayeCarte(){
+  try{ setTimeout(_lxImpayeVerifier,0); }catch(_e0){}
+  var I=window._lxImpaye; if(!I || window._lxVueAdmin) return "";
+  if(typeof hasPermission==="function" && !hasPermission("settings")) return "";
+  var txt="Le dernier pr\u00e9l\u00e8vement de votre abonnement Luxyra n\u2019a pas abouti.";
+  var t=I.depuis?Date.parse(I.depuis):NaN;
+  if(!isNaN(t)){
+    var j1=_lxImpayeJourParis(new Date(t)), j2=_lxImpayeJourParis(new Date(t+10*86400000));
+    if(j1&&j2) txt="Le pr\u00e9l\u00e8vement du "+j1+" n\u2019a pas abouti. \u00c0 r\u00e9gler avant le "+j2+" pour \u00e9viter la suspension du compte.";
+  }
+  var play=(typeof lxPlay==="function" && lxPlay());
+  return '<div id="lxImpayeCarte" style="background:#1d1710;border:1px solid #c8922a;border-left:4px solid #c8922a;border-radius:12px;padding:12px 14px;margin-bottom:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">'+
+    '<div style="flex:1;min-width:200px"><div style="font-weight:800;color:#fff;font-size:14px;margin-bottom:2px">Paiement de votre abonnement \u00e0 r\u00e9gulariser</div>'+
+    '<div style="font-size:12.5px;color:#e9dfc6;line-height:1.45">'+txt+'</div></div>'+
+    (play?'':'<button onclick="openCustomerPortal()" style="padding:9px 16px;border-radius:999px;background:linear-gradient(135deg,#d4a843,#b8960f);color:#000;font-weight:700;font-size:12px;border:none;cursor:pointer;white-space:nowrap">Mettre \u00e0 jour ma carte</button>')+
+    '</div>';
+}
 function rHome(){
   var h='';
   var today=TD;
   // 2026-10-10 : entreprise inscrite « en cours d'immatriculation » -> rappel d'ajouter le SIRET
   var _lxNbBandeaux=0; // 2026-10-10 : un seul bandeau d'information à la fois (priorité : SIRET, attestation, parrainage)
+  try{ var _imH=_lxImpayeCarte(); if(_imH){ _lxNbBandeaux++; h+=_imH; } }catch(_eIm){}
   // 2026-10-28 (-5, v6.8.3) : alertes de CAISSE (journée retenue, clôture mensuelle en attente, remboursement Stripe à enregistrer) — prioritaires
   try{ if(typeof _lxCaisseAlertesCarte==="function"){ var _caH=_lxCaisseAlertesCarte(); if(_caH){ _lxNbBandeaux++; h+=_caH; } } }catch(_eCa){}
   if(!window._lxVueAdmin && !String((SALON_CONFIG&&SALON_CONFIG.siret)||"").trim() && (typeof hasPermission!=="function"||hasPermission("settings"))){
