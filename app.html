@@ -15432,19 +15432,19 @@ function _showLinkedRdvEncaisseChoice(id1, id2){
   h+='<div style="text-align:center;font-size:13px;color:var(--text2);margin-bottom:14px">Comment souhaitez-vous procéder ?</div>';
   // Récap des 2 RDV
   h+='<div style="background:rgba(108,92,231,.08);border:1px solid rgba(162,155,254,.25);border-radius:10px;padding:12px;margin-bottom:16px;font-size:13px;line-height:1.5">';
-  h+='<div style="margin-bottom:8px"><strong style="color:#a29bfe">'+nm1+'</strong> — '+sn1+' <span style="float:right;font-weight:700;color:var(--gold)">'+pr1.toFixed(2)+'€</span></div>';
-  h+='<div style="border-top:1px dashed rgba(255,255,255,.15);padding-top:8px"><strong style="color:#a29bfe">'+nm2+'</strong> — '+sn2+' <span style="float:right;font-weight:700;color:var(--gold)">'+pr2.toFixed(2)+'€</span></div>';
+  h+='<div style="margin-bottom:8px"><strong style="color:#a29bfe">'+_lxH(nm1)+'</strong> — '+sn1+' <span style="float:right;font-weight:700;color:var(--gold)">'+pr1.toFixed(2)+'€</span></div>';
+  h+='<div style="border-top:1px dashed rgba(255,255,255,.15);padding-top:8px"><strong style="color:#a29bfe">'+_lxH(nm2)+'</strong> — '+sn2+' <span style="float:right;font-weight:700;color:var(--gold)">'+pr2.toFixed(2)+'€</span></div>';
   h+='<div style="border-top:1px solid rgba(200,168,78,.3);margin-top:10px;padding-top:8px;font-weight:800;font-size:14px">Total ensemble <span style="float:right;color:var(--gold);font-size:16px">'+total.toFixed(2)+'€</span></div>';
   h+='</div>';
   // Boutons d'action
   h+='<div style="display:flex;flex-direction:column;gap:8px">';
   // Option 1 : encaisser ensemble (recommandé : un seul ticket, payeur principal)
   h+='<button class="btn" style="width:100%;padding:14px;background:linear-gradient(135deg,#c8a84e,#e8c873);color:#1a1a1a;font-weight:800;font-size:14px;border:none;border-radius:10px;cursor:pointer;display:flex;align-items:center;gap:10px;text-align:left" onclick="cM();mD(\''+id1+'\',\'together\')">';
-  h+='<span style="font-size:22px">💳</span><span style="flex:1">Encaisser ensemble<br><span style="font-size:11px;font-weight:500;opacity:.75">1 ticket — '+total.toFixed(2)+'€ payé par '+nm1+' • points fidélité attribués à chaque client</span></span>';
+  h+='<span style="font-size:22px">💳</span><span style="flex:1">Encaisser ensemble<br><span style="font-size:11px;font-weight:500;opacity:.75">1 ticket — '+total.toFixed(2)+'€ payé par '+_lxH(nm1)+' • points fidélité attribués à chaque client</span></span>';
   h+='</button>';
   // Option 2 : encaisser celui-ci seul (l'autre reste pour plus tard)
   h+='<button class="btn" style="width:100%;padding:14px;background:rgba(33,150,243,.12);color:#2196f3;font-weight:700;font-size:14px;border:1px solid rgba(33,150,243,.3);border-radius:10px;cursor:pointer;display:flex;align-items:center;gap:10px;text-align:left" onclick="cM();mD(\''+id1+'\',\'single\')">';
-  h+='<span style="font-size:22px">👤</span><span style="flex:1">Encaisser '+nm1+' uniquement<br><span style="font-size:11px;font-weight:400;opacity:.85">'+pr1.toFixed(2)+'€ — Le RDV de '+nm2+' restera à encaisser plus tard</span></span>';
+  h+='<span style="font-size:22px">👤</span><span style="flex:1">Encaisser '+_lxH(nm1)+' uniquement<br><span style="font-size:11px;font-weight:400;opacity:.85">'+pr1.toFixed(2)+'€ — Le RDV de '+_lxH(nm2)+' restera à encaisser plus tard</span></span>';
   h+='</button>';
   // Option 3 : annuler
   h+='<button class="btn" style="width:100%;padding:11px;background:rgba(255,255,255,.05);color:rgba(255,255,255,.55);font-weight:600;font-size:13px;border:1px solid rgba(255,255,255,.08);border-radius:10px;cursor:pointer" onclick="cM()">Annuler</button>';
@@ -37307,7 +37307,7 @@ function emailTicket(id){
   var clN=apptClientLabel(a);
   var h='<div class="mbg" onclick="cM()"><div class="mbox" onclick="event.stopPropagation()" style="text-align:center;max-width:400px">';
   h+='<h2 style="color:var(--gold)">\u2709\ufe0f Envoyer le ticket #'+lxNumAff(a)+'</h2>';
-  h+='<div style="font-size:13px;color:var(--text2);margin-bottom:16px">Client : <strong>'+clN+'</strong>'+(email?' ('+email+')':' \u2014 Pas d\u2019email enregistr\u00e9')+'</div>';
+  h+='<div style="font-size:13px;color:var(--text2);margin-bottom:16px">Client : <strong>'+_lxH(clN)+'</strong>'+(email?' ('+email+')':' \u2014 Pas d\u2019email enregistr\u00e9')+'</div>';
   if(!email){
     h+='<div style="padding:16px;background:rgba(244,67,54,.1);border:1px solid rgba(244,67,54,.2);border-radius:10px;color:#ef5350;font-size:13px;margin-bottom:12px">\u26a0 Aucun email enregistr\u00e9 pour ce client. Ajoutez son email dans sa fiche client.</div>';
   }
@@ -37700,6 +37700,9 @@ function _lxTkRenduNouveau(a, force){
   var d=String(LX_TK_RENDU_REMISE_DEPUIS||""), t=Date.parse(String((a&&a.ts)||"")), td=Date.parse(d);
   return !!(d&&isFinite(td)&&isFinite(t)&&t>=td);
 }
+// 2026-12-06 (sécurité d'affichage, sans effet fiscal) : nom du client / du collaborateur échappés au rendu du ticket (< et > seulement :
+// un nom normal, avec apostrophe, accent, tiret ou « & », produit exactement le même HTML qu'avant). Rien de scellé n'est touché.
+function _lxTkTxt(s){ return String(s==null?"":s).replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
 function buildTicketHTML(a, isDuplicate, _lxScelle){
   var cl=gC(a.cId),sty=gT(a.stId);
   var clN=apptClientLabel(a);
@@ -37750,8 +37753,8 @@ function buildTicketHTML(a, isDuplicate, _lxScelle){
     h+="<div style=\"font-size:12px;font-weight:700\">Ticket d'origine "+escapeHtml(_lxOrigLibN(_ri))+" du "+(_ri.refDate?_lxJJMMAAAA(_ri.refDate):"--")+"</div>";
     if(_ri.motif) h+="<div style=\"font-size:11px\">Motif : "+escapeHtml(String(_ri.motif))+"</div>";
   }
-  h+="<div style=\"font-size:12px\">Collaborateur: "+(sty?sty.n:"")+"</div>";
-  h+="<div style=\"font-size:12px\">Client: "+clN+"</div>";
+  h+="<div style=\"font-size:12px\">Collaborateur: "+_lxTkTxt(sty?sty.n:"")+"</div>";
+  h+="<div style=\"font-size:12px\">Client: "+_lxTkTxt(clN)+"</div>";
   // 2026-11-06 : prestation à domicile -> lieu d'exécution (arrêté n° 83-50/A du 3 octobre 1983, note de prestation). Commune seule
   // (code postal + ville tirés de l'adresse saisie), jamais l'adresse complète. Affichage seulement (hors empreinte).
   try{ if(a&&a.lieu==="domicile"){ var _lxCm=String(a.adresse||"").match(/\b\d{5}\s+[^,\n\r]{2,60}/g), _lxCom=_lxCm?_lxCm[_lxCm.length-1].trim().match(/^(\d{5})\s+(.+)$/):null; // dernière correspondance (code postal en fin d'adresse)
@@ -37774,7 +37777,7 @@ function buildTicketHTML(a, isDuplicate, _lxScelle){
       if(it.isSep){
         var sepName=it.name.replace(/---/g,"").trim();
         if(it.sepCId){var sepCl=gC(it.sepCId);if(sepCl)sepName=cName(sepCl);}
-        h+="<tr><td colspan=\"4\" style=\"padding:6px 0 2px;font-weight:900;border-top:1px dashed #999;font-size:11px\">\u25b6 "+sepName+"</td></tr>";
+        h+="<tr><td colspan=\"4\" style=\"padding:6px 0 2px;font-weight:900;border-top:1px dashed #999;font-size:11px\">\u25b6 "+_lxTkTxt(sepName)+"</td></tr>";
         continue;
       }
       // Filtre placeholder vide : un item nomm\u00e9 "Prestation ajout\u00e9e" + prix 0 = bouton non rempli, on saute
@@ -37970,7 +37973,7 @@ function viewClientTicket(apptId){
   html += '</div>';
   html += '<div style="flex:1;min-width:0">';
   html += '<div style="font-weight:700;font-size:14px;color:#fff">Ticket #'+lxNumAff(a)+'</div>';
-  html += '<div style="font-size:11px;color:var(--text3)">'+fmt(a.date)+(a.time?' \u00e0 '+a.time:'')+' \u00b7 '+clNom+'</div>';
+  html += '<div style="font-size:11px;color:var(--text3)">'+fmt(a.date)+(a.time?' \u00e0 '+a.time:'')+' \u00b7 '+_lxH(clNom)+'</div>';
   // 2026-10-17 retour partiel : information en lecture seule (le ticket d'origine n'est jamais modifi\u00e9)
   try{ var _riV=_lxRetourInfo(a); if(_riV) html += '<div style="font-size:11px;color:var(--orange);margin-top:2px">\u21a9\ufe0f Retour du ticket #'+_lxEsc(_riV.refTk!=null?_riV.refTk:"--")+(_riV.refDate?' du '+_lxJJMMAAAA(_riV.refDate):'')+'</div>';
     else { var _rtV=_lxRetoursDe(a); if(_rtV.length) html += '<div style="font-size:11px;color:var(--orange);margin-top:2px">\u21a9\ufe0f '+_rtV.map(function(t){ return 'Retour partiel n\u00b0'+(t.tkNum||"--")+' le '+fmt(t.date)+' ('+(Number(t.pr)||0).toFixed(2)+' \u20ac)'; }).join(' \u2022 ')+'</div>'; } }catch(_eRV){}
@@ -39103,7 +39106,7 @@ function modifTicket(id){
   htm+='<h2>Modification du ticket n\u00b0'+(a.tkNum||"--")+'</h2>';
   htm+='<div style="padding:10px 0">';
   htm+='<div style="font-size:12px;color:var(--text3)">Client</div>';
-  htm+='<div style="font-size:15px;font-weight:600;padding-bottom:8px;border-bottom:1px dotted var(--text3)">'+clN+'</div>';
+  htm+='<div style="font-size:15px;font-weight:600;padding-bottom:8px;border-bottom:1px dotted var(--text3)">'+_lxH(clN)+'</div>';
   htm+='<div style="font-size:12px;color:var(--text3);margin-top:10px">Collaborateur</div>';
   htm+='<div style="font-size:15px;font-weight:600;padding-bottom:8px;border-bottom:1px dotted var(--text3)">'+styN+'</div>';
   htm+='</div>';
@@ -40077,14 +40080,14 @@ function sendRdvConfirmationFamilial(rdvObj1, rdvObj2){
 
   var h='<div class="mbg"><div class="mbox" onclick="event.stopPropagation()" style="max-width:440px">';
   h+='<h2 style="color:var(--gold)">✉ Confirmation des 2 RDV liés</h2>';
-  h+='<div style="font-size:13px;color:var(--text2);margin-bottom:12px">Envoyer un récap groupé à <strong>'+clN1+'</strong> :</div>';
+  h+='<div style="font-size:13px;color:var(--text2);margin-bottom:12px">Envoyer un récap groupé à <strong>'+_lxH(clN1)+'</strong> :</div>';
   // Bloc récap des 2 RDV
   h+='<div style="background:rgba(108,92,231,.08);border:1px solid rgba(162,155,254,.25);border-radius:10px;padding:12px;margin-bottom:14px;font-size:13px;line-height:1.5">';
-  h+='<div style="margin-bottom:8px"><strong style="color:#a29bfe">RDV 1 — '+clN1+'</strong><br>';
+  h+='<div style="margin-bottom:8px"><strong style="color:#a29bfe">RDV 1 — '+_lxH(clN1)+'</strong><br>';
   h+='<span style="opacity:.85">'+svcN1+' le '+fmt(rdvObj1.date)+' à '+rdvObj1.time;
   if(sty1) h+=' avec '+sty1.n;
   h+='</span></div>';
-  h+='<div style="border-top:1px dashed rgba(255,255,255,.15);padding-top:8px"><strong style="color:#a29bfe">RDV 2 — '+clN2+'</strong><br>';
+  h+='<div style="border-top:1px dashed rgba(255,255,255,.15);padding-top:8px"><strong style="color:#a29bfe">RDV 2 — '+_lxH(clN2)+'</strong><br>';
   h+='<span style="opacity:.85">'+svcN2+' le '+fmt(rdvObj2.date)+' à '+rdvObj2.time;
   if(sty2) h+=' avec '+sty2.n;
   h+='</span></div>';
@@ -40198,7 +40201,7 @@ function sendRdvConfirmation(rdvObj){
 
   var h='<div class="mbg"><div class="mbox" onclick="event.stopPropagation()" style="max-width:400px">';
   h+='<h2 style="color:var(--gold)">\u2709 Confirmation de RDV</h2>';
-  h+='<div style="font-size:13px;color:var(--text2);margin-bottom:14px">Envoyer une confirmation \u00e0 <strong>'+clN+'</strong> pour :<br>';
+  h+='<div style="font-size:13px;color:var(--text2);margin-bottom:14px">Envoyer une confirmation \u00e0 <strong>'+_lxH(clN)+'</strong> pour :<br>';
   h+='<strong>'+svcN+'</strong> le <strong>'+fmt(rdvObj.date)+'</strong> \u00e0 <strong>'+rdvObj.time+'</strong>';
   if(sty)h+=' avec <strong>'+sty.n+'</strong>';
   h+='</div>';
