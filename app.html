@@ -30331,15 +30331,17 @@ function oM(type,pf){
     
     // Client selection with search
     h+='<div style="font-size:13px;color:var(--gold);font-weight:700;margin-bottom:6px">\ud83d\udc64 S\u00e9lection du client</div>';
-    h+='<div style="display:flex;gap:6px;align-items:center;margin-bottom:8px">';
+    h+='<div id="rdvSearchRow" style="display:flex;gap:6px;align-items:center;margin-bottom:8px">';
     h+='<input type="text" id="rdvSearch" autocomplete="off" inputmode="search" enterkeyhint="search" placeholder="\ud83d\udd0d Rechercher un client..." oninput="filterRdvClients(this.value)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();this.blur();}" style="flex:1">';
     h+='<button class="btn bg" style="width:40px;height:40px;border-radius:50%;font-size:20px;padding:0;flex-shrink:0" title="Créer un nouveau client (le RDV sera conservé)" onclick="_openClientFromRdv()">+</button>';
     h+='</div>';
-    // Passage tiles with icons (like encaissement)
-    h+='<div style="display:flex;gap:6px;margin-bottom:10px">';
-    var passages=[{k:"H",l:"Homme",ico:"\ud83d\udc68",col:"#2196f3",bg:"rgba(33,150,243,.12)"},{k:"F",l:"Femme",ico:"\ud83d\udc69",col:"#e91e63",bg:"rgba(233,30,99,.12)"},{k:"E",l:"Enfant",ico:"\ud83e\uddd2",col:"#ff9800",bg:"rgba(255,152,0,.12)"}];
+    // 2026-12-07 (7.0.7) : encadré « CLIENT » (fiche choisie), puis séparateur et boutons « Passage … » (client sans fiche)
+    h+='<div id="rdvClientBox" style="display:none"></div>';
+    h+=_lxPassageSepHtml();
+    h+='<div id="rdvPassageBtns" style="display:flex;gap:6px;margin-bottom:10px">';
+    var passages=[{k:"H",l:"Passage homme",ico:"\ud83d\udc68",col:"#2196f3",bg:"rgba(33,150,243,.12)"},{k:"F",l:"Passage femme",ico:"\ud83d\udc69",col:"#e91e63",bg:"rgba(233,30,99,.12)"},{k:"E",l:"Passage enfant",ico:"\ud83e\uddd2",col:"#ff9800",bg:"rgba(255,152,0,.12)"}];
     for(var pi=0;pi<passages.length;pi++){var pp=passages[pi];
-      h+='<button onclick="pickRdvPassage(\''+pp.k+'\')" style="flex:1;padding:12px 8px;border-radius:10px;border:1.5px solid '+pp.col+'33;background:'+pp.bg+';cursor:pointer;text-align:center">';
+      h+='<button type="button" onclick="pickRdvPassage(\''+pp.k+'\')" style="flex:1;min-width:0;padding:12px 4px;border-radius:10px;border:1.5px solid '+pp.col+'33;background:'+pp.bg+';cursor:pointer;text-align:center">';
       h+='<div style="font-size:24px;margin-bottom:2px">'+pp.ico+'</div>';
       h+='<div style="font-size:11px;font-weight:700;color:'+pp.col+'">'+pp.l+'</div></button>';
     }
@@ -30944,6 +30946,7 @@ function pickRdvClient(cId){
   }catch(_eCh){}
   document.getElementById("rdvSearch").value=cName(cl);
   document.getElementById("rdvClientList").style.display="none";
+  _rdvClientBoxMontrer(cl); // 2026-12-07 (7.0.7) : fiche choisie bien visible, boutons de passage en retrait
   // Update info card
   var info=document.getElementById("rdvClientInfo");
   if(info){
@@ -30984,12 +30987,63 @@ function pickRdvClient(cId){
   window._rdvPassage=null;
 }
 
+// 2026-12-07 (7.0.7) : boutons « Passage homme / femme / enfant » = client de passage, SANS fiche. Si une fiche est déjà
+// choisie (#mc), on demande avant de la remplacer (avant : elle était effacée sans prévenir). Rien d'autre ne change :
+// valeur enregistrée = window._rdvPassage "passage-H/F/E", #mc vide.
+function _lxPassageSepHtml(){
+  return '<div style="display:flex;align-items:center;gap:8px;margin:2px 0 8px;font-size:11px;color:var(--text3)"><span style="flex:1;height:1px;background:rgba(255,255,255,.14)"></span><span style="text-align:center">ou client de passage, sans fiche</span><span style="flex:1;height:1px;background:rgba(255,255,255,.14)"></span></div>';
+}
+// Fenêtre de question AJOUTÉE AU <body> (jamais dans #modal) : le formulaire ouvert dessous n'est ni fermé ni modifié.
+// nom = nom de la fiche (échappé ici), type = H|F|E, sujet = "Le rendez-vous" / "La vente".
+function lxPassageDemander(nom,type,sujet,onGarder,onPasser){
+  var ancien=document.getElementById("lxPassageAsk"); if(ancien&&ancien.parentNode) ancien.parentNode.removeChild(ancien);
+  var qui=(type==="F")?"une cliente de passage":(type==="E")?"un enfant de passage":"un client de passage";
+  var n=_lxH(nom), fem=(sujet==="La vente");
+  var o=document.createElement("div"); o.id="lxPassageAsk"; o.setAttribute("role","dialog"); o.setAttribute("aria-modal","true");
+  o.style.cssText="position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.72);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px";
+  o.innerHTML='<div style="background:#12141e;border:1.5px solid rgba(200,168,78,.55);border-radius:16px;padding:22px 20px;max-width:380px;width:100%;box-sizing:border-box;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.6)">'
+    +'<div style="font-family:Georgia,serif;font-size:18px;font-weight:800;color:#fff;margin-bottom:10px;overflow-wrap:anywhere">Remplacer '+n+' ?</div>'
+    +'<div style="font-size:13px;color:rgba(255,255,255,.75);line-height:1.5;margin-bottom:18px;overflow-wrap:anywhere">'+(fem?'La vente sera enregistrée':'Le rendez-vous sera enregistré')+' pour '+qui+', sans fiche. '+(fem?'Elle ne sera pas rattachée':'Il ne sera pas rattaché')+' à '+n+'.</div>'
+    +'<div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" id="lxPassageGarder" style="flex:1 1 140px;min-width:0;padding:12px 10px;border-radius:10px;border:none;background:linear-gradient(135deg,#c8a84e,#e8c873);color:#111;font-weight:800;font-size:13px;cursor:pointer;overflow-wrap:anywhere">Garder '+n+'</button>'
+    +'<button type="button" id="lxPassageOk" style="flex:1 1 120px;min-width:0;padding:12px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.06);color:#fff;font-weight:700;font-size:13px;cursor:pointer">Client de passage</button></div></div>';
+  var fin=function(cb){ document.removeEventListener("keydown",clav,true); if(o.parentNode) o.parentNode.removeChild(o); if(typeof cb==="function") cb(); };
+  var clav=function(e){ if(e.key==="Escape"){ e.stopPropagation(); e.preventDefault(); fin(onGarder); } };
+  document.addEventListener("keydown",clav,true);
+  o.addEventListener("click",function(e){ if(e.target===o) fin(onGarder); });
+  document.body.appendChild(o);
+  o.querySelector("#lxPassageGarder").addEventListener("click",function(){ fin(onGarder); });
+  o.querySelector("#lxPassageOk").addEventListener("click",function(){ fin(onPasser); });
+  try{ o.querySelector("#lxPassageGarder").focus(); }catch(_e){}
+}
+function _rdvClientBoxMontrer(cl){
+  var box=document.getElementById("rdvClientBox"), row=document.getElementById("rdvSearchRow"), btns=document.getElementById("rdvPassageBtns");
+  if(!box) return;
+  box.innerHTML='<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;margin-bottom:8px;border-radius:10px;border:1.5px solid rgba(200,168,78,.7);background:rgba(200,168,78,.1)"><span style="color:var(--gold);font-size:18px;flex-shrink:0">\u2713</span><div style="flex:1;min-width:0"><div style="font-size:10px;letter-spacing:1.5px;color:var(--gold);font-weight:700">CLIENT</div><div style="font-size:15px;font-weight:800;overflow-wrap:anywhere">'+cNameH(cl)+'</div></div><button type="button" onclick="rdvClientChanger()" style="background:none;border:none;color:var(--gold);text-decoration:underline;cursor:pointer;font-size:13px;flex-shrink:0;padding:6px">Changer</button></div>';
+  box.style.display="block"; if(row) row.style.display="none"; if(btns) btns.style.opacity=".6";
+}
+function rdvClientChanger(){
+  var mc=document.getElementById("mc"); if(mc) mc.value="";
+  var box=document.getElementById("rdvClientBox"), row=document.getElementById("rdvSearchRow"), btns=document.getElementById("rdvPassageBtns");
+  if(box){ box.style.display="none"; box.innerHTML=""; } if(row) row.style.display="flex"; if(btns) btns.style.opacity="";
+  var sr=document.getElementById("rdvSearch"); if(sr){ sr.value=""; try{ sr.focus(); }catch(_e){} }
+  var l=document.getElementById("rdvClientList"); if(l) l.style.display="none";
+  var info=document.getElementById("rdvClientInfo"); if(info) info.innerHTML='<div style="color:var(--text3);font-style:italic">Aucun client s\u00e9lectionn\u00e9</div>';
+  window._rdvPassage=null;
+}
 function pickRdvPassage(type){
+  var mc=document.getElementById("mc"), cur=mc?mc.value:"";
+  if(cur){ var cl=gC(cur); lxPassageDemander(cl?cName(cl):"ce client",type,"Le rendez-vous",null,function(){ _rdvPassageAppliquer(type); }); return; }
+  _rdvPassageAppliquer(type);
+}
+function _rdvPassageAppliquer(type){
   var labels={"H":"Client de passage homme","F":"Client de passage femme","E":"Client de passage enfant"};
   document.getElementById("mc").value="";
   document.getElementById("rdvSearch").value=labels[type]||"";
   document.getElementById("rdvClientList").style.display="none";
   window._rdvPassage="passage-"+type;
+  // 2026-12-07 (7.0.7) : plus de fiche choisie -> encadré « CLIENT » retiré, recherche réaffichée
+  var _bx=document.getElementById("rdvClientBox"), _rw=document.getElementById("rdvSearchRow"), _bt=document.getElementById("rdvPassageBtns");
+  if(_bx){ _bx.style.display="none"; _bx.innerHTML=""; } if(_rw) _rw.style.display="flex"; if(_bt) _bt.style.opacity="";
   // Update info card
   var info=document.getElementById("rdvClientInfo");
   if(info){info.innerHTML='<div style="font-weight:700;font-size:15px">'+labels[type]+'</div>';}
@@ -31142,18 +31196,25 @@ function renderRdv2ndBody(){
   if(!window._rdv2nd.when) window._rdv2nd.when = "same";
   var st2=window._rdv2nd;
   var h='';
-  // Client picker (passage tiles + search)
+  // Client picker (recherche, fiche choisie, puis client de passage sans fiche)
+  // 2026-12-07 (7.0.7) : recherche d'abord, encadré « CLIENT » si fiche choisie, séparateur, boutons « Passage … » (nom échappé)
+  var _fiche2=!!(st2.cId && String(st2.cId).indexOf("passage-")!==0);
   h+='<div style="font-size:11px;color:#a29bfe;font-weight:700;margin-bottom:4px;letter-spacing:1px;text-transform:uppercase">2nd Client</div>';
-  h+='<div style="display:flex;gap:6px;margin-bottom:6px">';
-  var passages2=[{k:"H",l:"Homme",c:"#2196f3"},{k:"F",l:"Femme",c:"#e91e63"},{k:"E",l:"Enfant",c:"#ff9800"}];
+  if(_fiche2){
+    h+='<div id="rdv2ndPicked" style="display:flex;align-items:center;gap:10px;padding:8px 10px;margin-bottom:8px;border-radius:10px;border:1.5px solid rgba(200,168,78,.7);background:rgba(200,168,78,.1)"><span style="color:var(--gold);font-size:16px;flex-shrink:0">\u2713</span><div style="flex:1;min-width:0"><div style="font-size:10px;letter-spacing:1.5px;color:var(--gold);font-weight:700">CLIENT</div><div style="font-size:14px;font-weight:800;color:#fff;overflow-wrap:anywhere">'+_lxH(st2.cName)+'</div></div><button type="button" onclick="rdv2ndChanger()" style="background:none;border:none;color:var(--gold);text-decoration:underline;cursor:pointer;font-size:13px;flex-shrink:0;padding:6px">Changer</button></div>';
+  } else {
+    h+='<input type="text" id="rdv2ndSearch" autocomplete="off" inputmode="search" enterkeyhint="search" placeholder="🔍 Rechercher un client..." oninput="filterRdv2ndClients(this.value)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();this.blur();}" style="width:100%;padding:8px;margin-bottom:6px;font-size:13px">';
+    h+='<div id="rdv2ndClientList" style="max-height:120px;overflow-y:auto;border:1px solid var(--border2);border-radius:6px;display:none;margin-bottom:6px"></div>';
+    h+='<div id="rdv2ndPicked" style="font-size:12px;color:#a29bfe;margin-bottom:6px">'+(st2.cName?'✓ <strong>'+_lxH(st2.cName)+'</strong>':'<em style="color:rgba(255,255,255,.4)">Aucun client sélectionné</em>')+'</div>';
+  }
+  h+=_lxPassageSepHtml();
+  h+='<div style="display:flex;gap:6px;margin-bottom:8px'+(_fiche2?';opacity:.6':'')+'">';
+  var passages2=[{k:"H",l:"Passage homme",c:"#2196f3"},{k:"F",l:"Passage femme",c:"#e91e63"},{k:"E",l:"Passage enfant",c:"#ff9800"}];
   passages2.forEach(function(p){
     var sel = st2.passType===p.k;
-    h+='<button onclick="pickRdv2ndPassage(\''+p.k+'\')" style="flex:1;padding:8px 6px;border-radius:8px;border:1.5px solid '+(sel?p.c:'rgba(255,255,255,.1)')+';background:'+(sel?p.c+'22':'rgba(255,255,255,.04)')+';color:'+(sel?p.c:'rgba(255,255,255,.6)')+';font-size:11px;font-weight:700;cursor:pointer">'+p.l+'</button>';
+    h+='<button type="button" onclick="pickRdv2ndPassage(\''+p.k+'\')" style="flex:1;min-width:0;padding:8px 2px;border-radius:8px;border:1.5px solid '+(sel?p.c:'rgba(255,255,255,.1)')+';background:'+(sel?p.c+'22':'rgba(255,255,255,.04)')+';color:'+(sel?p.c:'rgba(255,255,255,.6)')+';font-size:11px;font-weight:700;cursor:pointer">'+p.l+'</button>';
   });
   h+='</div>';
-  h+='<input type="text" id="rdv2ndSearch" autocomplete="off" inputmode="search" enterkeyhint="search" placeholder="🔍 Ou rechercher un client connu..." oninput="filterRdv2ndClients(this.value)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();this.blur();}" style="width:100%;padding:8px;margin-bottom:6px;font-size:13px">';
-  h+='<div id="rdv2ndClientList" style="max-height:120px;overflow-y:auto;border:1px solid var(--border2);border-radius:6px;display:none;margin-bottom:6px"></div>';
-  h+='<div id="rdv2ndPicked" style="font-size:12px;color:#a29bfe;margin-bottom:8px">'+(st2.cName?'✓ <strong>'+st2.cName+'</strong>':'<em style="color:rgba(255,255,255,.4)">Aucun client sélectionné</em>')+'</div>';
   // 2nd collab
   h+='<div style="font-size:11px;color:#a29bfe;font-weight:700;margin:6px 0 4px;letter-spacing:1px;text-transform:uppercase">'+(typeof getCollabLabel==="function"?getCollabLabel():"Coiffeuse")+'</div>';
   h+='<select id="rdv2ndStSel" onchange="window._rdv2nd.stId=+this.value" style="width:100%;padding:8px;margin-bottom:8px;font-size:13px">';
@@ -31275,12 +31336,27 @@ function _rdv2ndPlaceOnPlanning(){
 }
 
 function pickRdv2ndPassage(type){
+  // 2026-12-07 (7.0.7) : fiche déjà choisie pour le 2nd client -> question avant de la remplacer par un client de passage
+  var _st=window._rdv2nd;
+  if(_st && _st.cId && String(_st.cId).indexOf("passage-")!==0){
+    lxPassageDemander(_st.cName||"ce client",type,"Le rendez-vous",null,function(){ _rdv2ndPassageAppliquer(type); });
+    return;
+  }
+  _rdv2ndPassageAppliquer(type);
+}
+function _rdv2ndPassageAppliquer(type){
   var labels={H:"Client de passage Homme",F:"Client de passage Femme",E:"Client de passage Enfant"};
   if(!window._rdv2nd) window._rdv2nd={};
   window._rdv2nd.cId="passage-"+type;
   window._rdv2nd.cName=labels[type];
   window._rdv2nd.passType=type;
   renderRdv2ndBody();
+}
+function rdv2ndChanger(){
+  if(!window._rdv2nd) window._rdv2nd={};
+  window._rdv2nd.cId=null; window._rdv2nd.cName=""; window._rdv2nd.passType=null;
+  renderRdv2ndBody();
+  var sr=document.getElementById("rdv2ndSearch"); if(sr){ try{ sr.focus(); }catch(_e){} }
 }
 // FIX 2026-05-15 : change le timing du 2ème RDV ('same' ou 'planning')
 function _setRdv2ndWhen(when){
@@ -32587,17 +32663,10 @@ function showCaisse(){
     h+='<div style="background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:14px;min-width:0;display:flex;flex-direction:column">';
     h+='<div style="text-align:center;font-family:var(--f1);font-size:13px;font-weight:700;color:var(--gold);margin-bottom:10px;letter-spacing:.5px">Pour qui ?</div>';
 
-    // Passage chips
-    h+='<div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-bottom:10px">';
-    var passages=[{k:"F",l:"Femme",ico:"\ud83d\udc69",col:"#e91e63"},{k:"H",l:"Homme",ico:"\ud83d\udc68",col:"#2196f3"},{k:"E",l:"Enfant",ico:"\ud83e\uddd2",col:"#ff9800"}];
-    for(var p=0;p<passages.length;p++){
-      var pp=passages[p];
-      var pSel=!_tk.cId&&_tk.passType===pp.k;
-      h+='<div onclick="pickTkClient(null,\''+pp.k+'\')" style="cursor:pointer;text-align:center;padding:8px 10px;border-radius:10px;border:1.5px solid '+(pSel?pp.col:'rgba(255,255,255,.1)')+';background:'+(pSel?pp.col+'22':'rgba(255,255,255,.04)')+';min-width:52px">';
-      h+='<div style="font-size:18px">'+pp.ico+'</div>';
-      h+='<div style="font-size:10px;font-weight:700;color:'+(pSel?pp.col:'rgba(255,255,255,.5)')+';margin-top:2px">'+pp.l+'</div></div>';
+    // 2026-12-07 (7.0.7) : fiche choisie -> encadré « CLIENT » (le client choisi n'était visible que dans la liste, parfois hors écran)
+    if(_tk.cId&&gC(_tk.cId)){
+      h+='<div style="display:flex;align-items:center;gap:8px;padding:8px 10px;margin-bottom:10px;border-radius:10px;border:1.5px solid rgba(200,168,78,.7);background:rgba(200,168,78,.1)"><span style="color:var(--gold);font-size:16px;flex-shrink:0">\u2713</span><div style="flex:1;min-width:0"><div style="font-size:10px;letter-spacing:1.5px;color:var(--gold);font-weight:700">CLIENT</div><div style="font-size:14px;font-weight:800;color:#fff;overflow-wrap:anywhere">'+cNameH(gC(_tk.cId))+'</div></div><button type="button" onclick="pickTkClient(null)" style="background:none;border:none;color:var(--gold);text-decoration:underline;cursor:pointer;font-size:12px;flex-shrink:0;padding:6px">Changer</button></div>';
     }
-    h+='</div>';
 
     // Search
     h+='<input id="tkSearch" autocomplete="off" inputmode="search" enterkeyhint="search" placeholder="\ud83d\udd0d Rechercher un client..." oninput="filterTkClients(this.value)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();this.blur();}" style="width:100%;background:rgba(255,255,255,.08)!important;border:1px solid rgba(255,255,255,.12)!important;border-radius:10px;padding:9px 12px;font-size:12px;color:#fff!important;margin-bottom:8px">';
@@ -32619,6 +32688,18 @@ function showCaisse(){
 
     // New client button
     h+='<button style="width:100%;padding:8px;margin-top:6px;font-size:11px;font-weight:700;border:1px dashed rgba(255,255,255,.15);border-radius:8px;background:transparent;cursor:pointer;color:rgba(255,255,255,.5)" onclick="window._fromCaisse=true;oM(\'client\')">\u2795 Nouveau client</button>';
+    // 2026-12-07 (7.0.7) : séparateur puis boutons « Passage … » (client sans fiche) ; question avant de remplacer une fiche choisie
+    h+=_lxPassageSepHtml();
+    h+='<div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-bottom:4px'+(_tk.cId?';opacity:.6':'')+'">';
+    var passages=[{k:"F",l:"Passage femme",ico:"\ud83d\udc69",col:"#e91e63"},{k:"H",l:"Passage homme",ico:"\ud83d\udc68",col:"#2196f3"},{k:"E",l:"Passage enfant",ico:"\ud83e\uddd2",col:"#ff9800"}];
+    for(var p=0;p<passages.length;p++){
+      var pp=passages[p];
+      var pSel=!_tk.cId&&_tk.passType===pp.k;
+      h+='<div onclick="pickTkClient(null,\''+pp.k+'\')" style="cursor:pointer;text-align:center;padding:8px 6px;border-radius:10px;border:1.5px solid '+(pSel?pp.col:'rgba(255,255,255,.1)')+';background:'+(pSel?pp.col+'22':'rgba(255,255,255,.04)')+';flex:1 1 0;min-width:76px">';
+      h+='<div style="font-size:18px">'+pp.ico+'</div>';
+      h+='<div style="font-size:10px;font-weight:700;color:'+(pSel?pp.col:'rgba(255,255,255,.5)')+';margin-top:2px">'+pp.l+'</div></div>';
+    }
+    h+='</div>';
     h+='</div>';
 
     h+='</div>'; // end grid
@@ -34528,6 +34609,11 @@ function convertPassageToClient(){
 }
 
 function pickTkClient(cId,passType){
+  // 2026-12-07 (7.0.7) : une fiche est déjà choisie et l'on touche « Passage … » -> question avant de la remplacer
+  if(!cId&&passType&&_tk.cId&&gC(_tk.cId)){
+    lxPassageDemander(cName(gC(_tk.cId)),passType,"La vente",null,function(){ _tk.cId=null; _tk.passType=passType; showCaisse(); });
+    return;
+  }
   _tk.cId=cId;
   _tk.passType=passType||null;
   showCaisse();
@@ -37460,7 +37546,7 @@ function exportTicketsCSV(){
 // (caractères 3, 7, 13 et 19 de la signature base64url), version du logiciel, nombre de lignes,
 // duplicatas numérotés. La signature est calculée côté serveur ; le ticket papier en reprend l'extrait.
 // =====================================================================
-var LX_VERSION="7.0.6", LX_CAISSE="C01"; // 2026-11-18 (7.0.6, MINEURE, « Promos ») : pose automatique, à l'ajout d'un article en promo, d'une remise de ligne EXISTANTE (it.remise, modifiable ou retirable, tracée) ; remise d'une réservation en ligne en promo reprise du serveur (rdv_online.promo_detail) sur la ligne, sans nouveau calcul ; trois corrections de la remise de ligne (plus de double affichage « REMISE TICKET », remise suivie à la quantité, fusion des lignes) ; aucune donnée nouvelle enregistrée dans le ticket (items, raw_data, ticket_html : ticket imprimé « Remise ») ; formats d'empreinte, chaînage, signature et numérotation inchangés ; // 2026-11-12 (7.0.5, MINEURE) : compteur local des n° de ticket jamais repoussé par la série du serveur (900001+, paiements en ligne) ni par une ligne 90000x refusée (au chargement, nextTicketNum, _lxProchainTkNum) ; rien d'autre ne change (enregistré, scellé, imprimé, exporté) ; 2026-11-07 (7.0.4, MINEURE) : impression directe USB ESC/POS + tiroir-caisse ouvert seulement pour les espèces ; mode désactivé par défaut = impression inchangée ; contenu du ticket inchangé (texte tiré de buildTicketHTML après n° légal / signature / enregistrement du duplicata) ; 2026-11-06 (7.0.3, MINEURE) : impression plus rapide — la signature n'est plus attendue 3,5 s (elle n'arrivait jamais à temps), le n° légal garde son attente ; contenu imprimé inchangé ; // 2026-11-06 (7.0.2, MINEURE) : réglages d'impression par appareil (A4 couleur / noir et blanc, ticket 80 / 58 mm, taille du texte, logo converti, aperçu Luxyra, format des Z, ticket d'essai sans valeur), rappel de la note de prestation dès 25 € ; MISE EN PAGE SEULEMENT, contenu du ticket inchangé (buildTicketHTML, classes CSS ajoutées), aucune donnée ni fonction NF525 modifiée ; // 2026-11-06 (7.0.1, MINEURE, accord d'Alexandre) : original imprimé une seule fois puis duplicata enregistré (reçu de fin d'encaissement), n° légal et signature aussi sur l'original d'une vente directe, « Conserver 6 ans » retiré du ticket client, commune d'une prestation à domicile ; aucun format d'empreinte, chaînage, signature, numérotation ni fonction serveur modifié ; // 2026-11-05 (7.0.0) : VERSION MAJEURE (BOI § 340) — requalification des évolutions de sécurisation 6.4 → 6.8.10, nouvelle attestation (racine 7), aucun changement fonctionnel de la caisse ; // 2026-11-05 (6.8.10) : contre-audits 6.8.9 / franchise et audit des problèmes anciens — trace serveur des tickets provisoires renvoyée (JET 125), liste des provisoires figée dans la Z, bons cadeaux à 0 % conservés, table unique des moyens de paiement, n° légal dans le compte client, duplicata de Z strict, PS retiré, config en objet. // 2026-11-05 (6.8.9) : audit v2 — trame « simulation » en mode test, prix unitaire, suivi des tickets provisoires, purge d'essai sans coupure de déclencheur. // 2026-11-05 (6.8.8) : n° légal imprimé, notice et contrôle serveur des archives (audit du 05/11). // 2026-10-29 (-9) : 6.8.7 = factures clients, réserves du contre-audit du lot 4 (lot 4b) : bon à usage unique = ligne « Bon cadeau … (réglé lors de l'achat du bon) » (jamais une remise, TVA acquittée à la vente du bon), remise de ligne détaillée (prix unitaire brut, remise, net) sur la facture et le XML EN 16931, numérotation F-/A- unique expliquée ; aucun calcul de caisse modifié (version MINEURE, dossier docs/dossier-attestation-version-mineure-6.8.7.md) ; 2026-10-28 (-8) : 6.8.6 = protections après enregistrement (lot 4 de l'audit indépendant : M4 colonnes figées des tickets, annulation = contre-ticket ; M10 bons cadeaux : solde dérivé des tickets, journal scellé ; M9 conditions des devis ; mineurs : FEC test, rapport / FEC, lien bon-ticket, Stripe, arrondis, factures clients). // 2026-10-28 : 6.8.5 = règle TVA UNIQUE dans tous les documents (lot 3 de l'audit indépendant, constats M1/M2/M3) : HT et TVA = somme, par taux, des montants enregistrés sur chaque ticket (Z, clôtures, rapport, Excel, ZIP, FEC, EBP / Quadratus, e-mail au comptable, statistiques) ; une ligne de TVA par taux sur le ticket imprimé et le duplicata ; ventilation figée dans le ticket (raw_data.lxTva, hors empreinte) ; documents d'une période passée calculés avec les valeurs ENREGISTRÉES (jamais au taux actuel). Formats d'empreinte, chaînage, signatures, numérotation et JET inchangés (BOI-TVA-DECLA-30-10-30 § 340 : version MINEURE). 2026-10-28 (-6) : 6.8.4 = corrections du contre-audit 3 (6.8.0 à 6.8.3 jamais publiées) : forçage de clôture soumis à un délai serveur de 5 minutes entre deux contrôles (contrôle refait au moment du forçage, heure possible affichée), journées retenues de plus de 60 jours signalées sur la carte « Caisse » (déblocage par l'administrateur Luxyra). 2026-10-28 (-5) : 6.8.3 = corrections du contre-audit final (6.8.0 à 6.8.2 jamais publiées) : journée retenue (ventes encaissées non transmises) -> Z refusée avec cause et marche à suivre, forçage tracé par un administrateur (lx_z_forcer), clôtures dans l'ordre des dates, carte « Caisse » de l'accueil ; date réelle d'une vente reportée SCELLÉE dans le ticket (items[0].lxRep, champ couvert par l'empreinte, format inchangé) ; exports à la date du journal avec la liste des ventes reportées ; seuil de version du serveur 6.8.3 (BOI-TVA-DECLA-30-10-30 § 340 : version MINEURE). 2026-10-28 (-4) : 6.8.2 = corrections du contre-audit (6.8.0 et 6.8.1 jamais publiées) : un ticket encaissé n'est plus jamais abandonné par la file de secours (vente d'une journée déjà close enregistrée sur la journée ouverte, date réelle de vente en mention ; clôture forcée = ticket gardé en file), seuil de version de référence du serveur ; formats de hash, chaînage, signatures et clôtures inchangés (BOI-TVA-DECLA-30-10-30 § 340 : version MINEURE). 2026-10-28 (-3) : 6.8.1 = corrections de l'audit de la 6.8.0 (jamais publiée) : version transmise dans chaque ticket (raw_data.lxVersion) et contrôlée par le serveur, série de n° imprimés propre au serveur (900001+) exclue du compteur des appareils ; formats de hash, chaînage et signatures inchangés (BOI-TVA-DECLA-30-10-30 § 340). 2026-10-28 (-2) : 6.8.0 = version MINEURE (recettes encaissées en ligne enregistrées par le serveur au paiement confirmé, avec la MÊME chaîne de numérotation, empreinte, sceau et signature ; BOI-TVA-DECLA-30-10-30 § 340 : aucune fonction d'inaltérabilité, de sécurisation, de conservation ou d'archivage modifiée). 6.7.0 = version MINEURE (bons cadeaux à usage unique / multiple, CGI art. 256 ter) : formats de hash, chaînage et signatures inchangés (BOI-TVA-DECLA-30-10-30 § 340)
+var LX_VERSION="7.0.7", LX_CAISSE="C01"; // 2026-12-07 (7.0.7, MINEURE) : échappement à l'affichage du nom du client et du collaborateur dans le ticket et six fenêtres de la caisse ; boutons « client de passage » nommés et confirmation avant de remplacer une fiche choisie (rendez-vous, rendez-vous groupé, encaissement) ; aucune donnée, empreinte, chaînage, signature ni numérotation modifié. // 2026-11-18 (7.0.6, MINEURE, « Promos ») : pose automatique, à l'ajout d'un article en promo, d'une remise de ligne EXISTANTE (it.remise, modifiable ou retirable, tracée) ; remise d'une réservation en ligne en promo reprise du serveur (rdv_online.promo_detail) sur la ligne, sans nouveau calcul ; trois corrections de la remise de ligne (plus de double affichage « REMISE TICKET », remise suivie à la quantité, fusion des lignes) ; aucune donnée nouvelle enregistrée dans le ticket (items, raw_data, ticket_html : ticket imprimé « Remise ») ; formats d'empreinte, chaînage, signature et numérotation inchangés ; // 2026-11-12 (7.0.5, MINEURE) : compteur local des n° de ticket jamais repoussé par la série du serveur (900001+, paiements en ligne) ni par une ligne 90000x refusée (au chargement, nextTicketNum, _lxProchainTkNum) ; rien d'autre ne change (enregistré, scellé, imprimé, exporté) ; 2026-11-07 (7.0.4, MINEURE) : impression directe USB ESC/POS + tiroir-caisse ouvert seulement pour les espèces ; mode désactivé par défaut = impression inchangée ; contenu du ticket inchangé (texte tiré de buildTicketHTML après n° légal / signature / enregistrement du duplicata) ; 2026-11-06 (7.0.3, MINEURE) : impression plus rapide — la signature n'est plus attendue 3,5 s (elle n'arrivait jamais à temps), le n° légal garde son attente ; contenu imprimé inchangé ; // 2026-11-06 (7.0.2, MINEURE) : réglages d'impression par appareil (A4 couleur / noir et blanc, ticket 80 / 58 mm, taille du texte, logo converti, aperçu Luxyra, format des Z, ticket d'essai sans valeur), rappel de la note de prestation dès 25 € ; MISE EN PAGE SEULEMENT, contenu du ticket inchangé (buildTicketHTML, classes CSS ajoutées), aucune donnée ni fonction NF525 modifiée ; // 2026-11-06 (7.0.1, MINEURE, accord d'Alexandre) : original imprimé une seule fois puis duplicata enregistré (reçu de fin d'encaissement), n° légal et signature aussi sur l'original d'une vente directe, « Conserver 6 ans » retiré du ticket client, commune d'une prestation à domicile ; aucun format d'empreinte, chaînage, signature, numérotation ni fonction serveur modifié ; // 2026-11-05 (7.0.0) : VERSION MAJEURE (BOI § 340) — requalification des évolutions de sécurisation 6.4 → 6.8.10, nouvelle attestation (racine 7), aucun changement fonctionnel de la caisse ; // 2026-11-05 (6.8.10) : contre-audits 6.8.9 / franchise et audit des problèmes anciens — trace serveur des tickets provisoires renvoyée (JET 125), liste des provisoires figée dans la Z, bons cadeaux à 0 % conservés, table unique des moyens de paiement, n° légal dans le compte client, duplicata de Z strict, PS retiré, config en objet. // 2026-11-05 (6.8.9) : audit v2 — trame « simulation » en mode test, prix unitaire, suivi des tickets provisoires, purge d'essai sans coupure de déclencheur. // 2026-11-05 (6.8.8) : n° légal imprimé, notice et contrôle serveur des archives (audit du 05/11). // 2026-10-29 (-9) : 6.8.7 = factures clients, réserves du contre-audit du lot 4 (lot 4b) : bon à usage unique = ligne « Bon cadeau … (réglé lors de l'achat du bon) » (jamais une remise, TVA acquittée à la vente du bon), remise de ligne détaillée (prix unitaire brut, remise, net) sur la facture et le XML EN 16931, numérotation F-/A- unique expliquée ; aucun calcul de caisse modifié (version MINEURE, dossier docs/dossier-attestation-version-mineure-6.8.7.md) ; 2026-10-28 (-8) : 6.8.6 = protections après enregistrement (lot 4 de l'audit indépendant : M4 colonnes figées des tickets, annulation = contre-ticket ; M10 bons cadeaux : solde dérivé des tickets, journal scellé ; M9 conditions des devis ; mineurs : FEC test, rapport / FEC, lien bon-ticket, Stripe, arrondis, factures clients). // 2026-10-28 : 6.8.5 = règle TVA UNIQUE dans tous les documents (lot 3 de l'audit indépendant, constats M1/M2/M3) : HT et TVA = somme, par taux, des montants enregistrés sur chaque ticket (Z, clôtures, rapport, Excel, ZIP, FEC, EBP / Quadratus, e-mail au comptable, statistiques) ; une ligne de TVA par taux sur le ticket imprimé et le duplicata ; ventilation figée dans le ticket (raw_data.lxTva, hors empreinte) ; documents d'une période passée calculés avec les valeurs ENREGISTRÉES (jamais au taux actuel). Formats d'empreinte, chaînage, signatures, numérotation et JET inchangés (BOI-TVA-DECLA-30-10-30 § 340 : version MINEURE). 2026-10-28 (-6) : 6.8.4 = corrections du contre-audit 3 (6.8.0 à 6.8.3 jamais publiées) : forçage de clôture soumis à un délai serveur de 5 minutes entre deux contrôles (contrôle refait au moment du forçage, heure possible affichée), journées retenues de plus de 60 jours signalées sur la carte « Caisse » (déblocage par l'administrateur Luxyra). 2026-10-28 (-5) : 6.8.3 = corrections du contre-audit final (6.8.0 à 6.8.2 jamais publiées) : journée retenue (ventes encaissées non transmises) -> Z refusée avec cause et marche à suivre, forçage tracé par un administrateur (lx_z_forcer), clôtures dans l'ordre des dates, carte « Caisse » de l'accueil ; date réelle d'une vente reportée SCELLÉE dans le ticket (items[0].lxRep, champ couvert par l'empreinte, format inchangé) ; exports à la date du journal avec la liste des ventes reportées ; seuil de version du serveur 6.8.3 (BOI-TVA-DECLA-30-10-30 § 340 : version MINEURE). 2026-10-28 (-4) : 6.8.2 = corrections du contre-audit (6.8.0 et 6.8.1 jamais publiées) : un ticket encaissé n'est plus jamais abandonné par la file de secours (vente d'une journée déjà close enregistrée sur la journée ouverte, date réelle de vente en mention ; clôture forcée = ticket gardé en file), seuil de version de référence du serveur ; formats de hash, chaînage, signatures et clôtures inchangés (BOI-TVA-DECLA-30-10-30 § 340 : version MINEURE). 2026-10-28 (-3) : 6.8.1 = corrections de l'audit de la 6.8.0 (jamais publiée) : version transmise dans chaque ticket (raw_data.lxVersion) et contrôlée par le serveur, série de n° imprimés propre au serveur (900001+) exclue du compteur des appareils ; formats de hash, chaînage et signatures inchangés (BOI-TVA-DECLA-30-10-30 § 340). 2026-10-28 (-2) : 6.8.0 = version MINEURE (recettes encaissées en ligne enregistrées par le serveur au paiement confirmé, avec la MÊME chaîne de numérotation, empreinte, sceau et signature ; BOI-TVA-DECLA-30-10-30 § 340 : aucune fonction d'inaltérabilité, de sécurisation, de conservation ou d'archivage modifiée). 6.7.0 = version MINEURE (bons cadeaux à usage unique / multiple, CGI art. 256 ter) : formats de hash, chaînage et signatures inchangés (BOI-TVA-DECLA-30-10-30 § 340)
 window.LX_SIG_CACHE=window.LX_SIG_CACHE||{};
 function _lxSigExtrait(sg){ sg=String(sg||""); return [3,7,13,19].map(function(i){ return sg.charAt(i-1)||""; }).join(""); }
 async function _lxSignerMaintenant(){
