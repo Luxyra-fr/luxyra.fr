@@ -30,6 +30,7 @@ input{width:100%;padding:13px 14px;border-radius:12px;border:1px solid rgba(255,
 .foot{font-size:12px;color:var(--text2);text-align:center;margin-top:18px;line-height:1.7}.foot a{color:var(--gold)}
 @media(min-width:700px){.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.grid .card{margin:0}}
 </style>
+<style>.lxm-i{width:18px;height:18px;vertical-align:-4px;margin-right:5px;color:#e9cb7a;pointer-events:none}</style>
 </head>
 <body>
 <div class="wrap">
@@ -64,12 +65,14 @@ input{width:100%;padding:13px 14px;border-radius:12px;border:1px solid rgba(255,
 </div>
 <script>
 (function(){
-  var M=[["","Tous"],["coiffure","✂️ Coiffure"],["barbier","💈 Barbier"],["esthetique","💆 Esthétique"],["ongles","💅 Ongles"],["regard","👁️ Cils & sourcils"],["maquillage","💄 Maquillage"],["tatouage","🖋️ Tatouage"],["spa","🌿 Spa"],["bien_etre","🧘 Bien-être"]];
+  var M=[["","Tous"],["coiffure","Coiffure"],["barbier","Barbier"],["esthetique","Esthétique"],["ongles","Ongles"],["regard","Cils & sourcils"],["maquillage","Maquillage"],["tatouage","Tatouage"],["spa","Spa"],["bien_etre","Bien-être"]];
+  // 15/12/2026 : icônes des métiers (fichier /lx-metiers.svg) à la place des emojis
+  function ico(k){ return k?'<svg class="lxm-i" viewBox="0 0 64 64" aria-hidden="true"><use href="/lx-metiers.svg?v=1#'+String(k).replace("_","-")+'"/></svg>':""; }
   var choix=""; try{ choix=localStorage.getItem("lx_app_metier")||""; }catch(e){}
   var ville=document.getElementById("ville"); try{ ville.value=localStorage.getItem("lx_app_ville")||""; }catch(e){}
   function esc(t){ return String(t==null?"":t).replace(/[&<>"]/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
   function lien(){ var p=new URLSearchParams(); if(choix) p.set("metier",choix); if(ville.value.trim()) p.set("ville",ville.value.trim()); document.getElementById("go").href="/recherche.html"+(p.toString()?"?"+p:""); try{ localStorage.setItem("lx_app_metier",choix); localStorage.setItem("lx_app_ville",ville.value.trim()); }catch(e){} }
-  function pills(){ document.getElementById("metiers").innerHTML=M.map(function(m){ return '<button class="pill'+(m[0]===choix?' on':'')+'" data-m="'+m[0]+'">'+m[1]+'</button>'; }).join(""); }
+  function pills(){ document.getElementById("metiers").innerHTML=M.map(function(m){ return '<button class="pill'+(m[0]===choix?' on':'')+'" data-m="'+m[0]+'">'+ico(m[0])+esc(m[1])+'</button>'; }).join(""); }
   document.getElementById("metiers").addEventListener("click",function(e){ var b=e.target.closest(".pill"); if(!b) return; choix=b.getAttribute("data-m"); pills(); lien(); });
   ville.addEventListener("input",lien); pills(); lien();
   var acc=null; try{ acc=JSON.parse(localStorage.getItem("lx_account")||"null"); }catch(e){}
