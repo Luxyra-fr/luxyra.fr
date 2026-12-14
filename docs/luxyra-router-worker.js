@@ -76,6 +76,8 @@ async function lxAudienceCleDebit(request) {
 // Robots, préchargements et navigateurs « Do Not Track » / « Global Privacy Control » ne sont pas comptés.
 // Jamais bloquant : exécuté après la réponse (ctx.waitUntil), toute erreur est ignorée.
 // ============================================================
+// 15/12/2026 : scripts du site public (jamais chargés par la caisse ni l'administration) servis avec un numéro de version
+const LX_JS_VERSIONNES = new Set(["/lx-client-app.js", "/lx-play-banner.js"]);
 const LX_AUD_BOTS = /bot|crawl|spider|slurp|preview|facebookexternalhit|embedly|whatsapp|telegram|discord|headless|lighthouse|pingdom|uptime|monitor|curl|wget|python|axios|node-fetch|undici|go-http|java\/|libwww|httpclient|okhttp|scrapy|semrush|ahrefs|mj12|petal|yandex|baidu|applebot|duckduck|inspectiontool|gtmetrix|statuscake|feedfetcher|validator/i;
 const LX_AUD_ANNUAIRE = { "coiffeur": "coiffure", "institut-de-beaute": "esthetique", "spa-massage": "spa", "onglerie": "ongles", "extension-de-cils": "regard", "barbier": "barbier" };
 const LX_AUD_EXCLUS = new Set(["app", "app-play", "admin", "admin-twa", "proposal", "acompte", "reset-password", "clear", "bons-cadeaux-success",
@@ -9694,9 +9696,20 @@ Sitemap: https://luxyra.fr/sitemap.xml
     cf: { cacheTtl: 0, cacheEverything: false }
   });
   const newHeaders = new Headers(originRes.headers);
-  if (path.endsWith(".html") || path.endsWith(".js")) {
+  if (path.endsWith(".html")) {
     newHeaders.set("Cache-Control", "no-cache, no-store, must-revalidate");
     newHeaders.set("Pragma", "no-cache");
+  } else if (path.endsWith(".js")) {
+    // 15/12/2026 : scripts gardés par le navigateur mais TOUJOURS revalidés avant usage (« no-cache » = demande
+    // conditionnelle à chaque chargement ; jamais de code périmé, la caisse reste toujours à jour). Seuls deux scripts du
+    // site public, appelés avec un numéro de version (?v=…), peuvent être gardés sans revalidation : leur adresse change
+    // à chaque modification.
+    if (LX_JS_VERSIONNES.has(path) && /(^|[?&])v=[\w.-]+/.test(url.search || "")) {
+      newHeaders.set("Cache-Control", "public, max-age=2592000, immutable");
+    } else {
+      newHeaders.set("Cache-Control", "no-cache");
+    }
+    newHeaders.delete("Pragma");
   }
   return new Response(originRes.body, { status: originRes.status, headers: newHeaders });
 }
