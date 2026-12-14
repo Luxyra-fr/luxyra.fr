@@ -301,9 +301,15 @@ function lxAdrSaisie(v){
   _lxAdrT=setTimeout(lxAdrListe,250);
 }
 async function lxAdrListe(){
-  var q=String(DATA._adrQ||"").trim(), res;
-  try{ res=await lxAdrChercher(q,{suivi:true}); }
-  catch(e){ if(e && e.name==="AbortError" && String(DATA._adrQ||"").trim()!==q) return; // remplacée par une saisie plus récente
+  var q=String(DATA._adrQ||"").trim(), res, _b0=document.getElementById("adrListe");
+  if(_b0 && !_b0.innerHTML){ _b0.innerHTML='<div style="padding:11px 12px;font-size:13px;color:var(--text3)">Recherche en cours\u2026</div>'; _b0.style.display="block"; }
+  // Deux essais avant de passer à la saisie à la main : un premier appel lent ou coupé ne doit pas suffire
+  for(var _n=0;_n<2;_n++){
+    try{ res=await lxAdrChercher(q,{suivi:true}); break; }
+    catch(e){ if(String(DATA._adrQ||"").trim()!==q) return; // remplacée par une saisie plus récente
+      if(_n===0) continue; }
+  }
+  if(!res){
     saveFields1(); DATA._adrMode="manuel"; DATA._adrMsg="La recherche d\u2019adresse est momentan\u00e9ment indisponible : saisissez votre adresse ci-dessous."; if(!DATA.adresse) DATA.adresse=q; render(); return; }
   if(String(DATA._adrQ||"").trim()!==q) return;
   _lxAdrRes=res;
