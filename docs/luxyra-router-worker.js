@@ -8894,6 +8894,9 @@ function lxAnnAdr(a) {
   const s = String(a || "").toLowerCase().replace(/(^|[\s\-'’])([a-zà-ÿ])/g, (_m, p, c) => p + c.toUpperCase());
   return lxAnnPetits(s).replace(/[A-Za-zÀ-ÿ]+/g, (w) => LX_ANN_ACCENTS[w.toLowerCase()] || w);
 }
+// nom de prestation saisi tout en capitales -> « Coupe brushing court » (affichage seulement)
+function lxAnnPrest(n) { let s = String(n || "").trim().replace(/\s{2,}/g, " ").slice(0, 40); if (s.length > 3 && s === s.toUpperCase()) s = s.charAt(0) + s.slice(1).toLowerCase(); return s; }
+function lxAnnPrix(p) { const n = Number(p) || 0; return (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(".", ",")) + " €"; }
 function lxAnnNom(n) {
   const s = lxAnnPetits(String(n || "").trim());
   return s.replace(/(^|\s)([A-Za-z]{2,3})(?=\s|$)/g, (m, e, w) => (/[aeiouyAEIOUY]/.test(w) ? m : e + w.toUpperCase()));
@@ -8937,6 +8940,9 @@ h2{font-family:var(--f2);font-weight:700;font-size:28px;color:#fff;margin:38px 0
 .ct{flex:1;min-width:0}.nm{font-size:17px;font-weight:700;color:#fff}.nm a{color:#fff}.ad{font-size:13.5px;color:var(--text2)}
 .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}.tag{font-size:11.5px;padding:3px 9px;border-radius:20px;background:rgba(212,168,67,.1);color:var(--gold-l)}.tag.g{background:rgba(255,255,255,.05);color:var(--text3)}
 .stars{color:var(--gold);font-size:13px;margin-left:4px}
+.carte.lx{position:relative;border:1.5px solid var(--gold);box-shadow:0 0 0 4px rgba(200,168,78,.10);margin-top:18px}
+.lxb{position:absolute;top:-11px;left:18px;background:linear-gradient(135deg,var(--gold),var(--gold2));color:#0a0a0a;font-weight:800;font-size:11.5px;letter-spacing:.04em;padding:4px 12px;border-radius:20px}
+.pr{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.pr span{border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:6px 10px;font-size:12.5px}.pr b{color:var(--gold)}
 .act{display:flex;flex-direction:column;gap:8px;align-items:flex-end}
 .btn{display:inline-block;background:linear-gradient(135deg,var(--gold),var(--gold2));color:#0a0a0a!important;font-weight:800;padding:11px 22px;border-radius:30px;font-size:14px;white-space:nowrap;text-decoration:none!important}
 .btn2{font-size:12.5px;color:var(--text2)}
@@ -9007,6 +9013,16 @@ async function lxAnnuairePage(metierSlug, villeSlug) {
         const parId = {}; for (const c of cf) parId[c.salon_id] = c;
         for (const x of lx) x._cfg = parId[x.id] || {};
       } catch (_) {}
+      // 14/12/2026 : 3 premières prestations visibles sur le site de l'établissement (son propre ordre), avec leur tarif
+      try {
+        const sv = (await lxSeoFetch(`services?salon_id=in.(${lx.map((x) => x.id).join(",")})&or=(actif.is.null,actif.eq.true)&select=salon_id,nom,prix,ordre,show_site,prix_sur_devis,prix_a_partir_de&order=ordre.asc.nullslast,id.asc&limit=1000`)) || [];
+        const parS = {};
+        for (const v of sv) {
+          if (v.show_site === false || v.prix_sur_devis === true || !(Number(v.prix) > 0) || !String(v.nom || "").trim()) continue;
+          (parS[v.salon_id] = parS[v.salon_id] || []).length < 3 && parS[v.salon_id].push(v);
+        }
+        for (const x of lx) x._prest = parS[x.id] || [];
+      } catch (_) {}
     }
   } catch (_) {}
   const lxIds = new Set(lx.map((s) => s.id));
@@ -9027,7 +9043,7 @@ async function lxAnnuairePage(metierSlug, villeSlug) {
     for (const s of lx) {
       const note = Number(s.note_moyenne) > 0 && Number(s.nb_avis) > 0 ? `<span class="stars">${lxAnnEtoiles(s.note_moyenne)}</span> <span style="font-size:12.5px;color:var(--text2)">${Number(s.note_moyenne).toFixed(1).replace(".", ",")} · ${s.nb_avis} avis</span>` : "";
       const adr = String(s.mode_activite || "") === "domicile" ? `À domicile · ${lxEsc(s.ville || villeNom)}` : lxEsc(lxAnnAdr([s.adresse, s.cp, s.ville].filter(Boolean).join(" ")));
-      body += `<div class="carte lx"><div class="av">${lxEsc(lxAnnInit(s.nom))}</div><div class="ct"><div class="nm"><a href="/${lxEsc(s.slug)}">${lxEsc(s.nom)}</a> ${note}</div><div class="ad">${adr}</div><div class="tags"><span class="tag">Réservation 24 h/24</span>${lxAnnEngagements(s._cfg, s).tags.map((t) => `<span class="tag">${lxEsc(t)}</span>`).join("")}</div></div><div class="act"><a class="btn" href="/${lxEsc(s.slug)}/reserver">Réserver</a><a class="btn2" href="/${lxEsc(s.slug)}">Voir le salon</a></div></div>`;
+      body += `<div class="carte lx"><div class="lxb">✓ RÉSERVATION EN LIGNE</div><div class="av">${lxEsc(lxAnnInit(s.nom))}</div><div class="ct"><div class="nm"><a href="/${lxEsc(s.slug)}">${lxEsc(s.nom)}</a> ${note}</div><div class="ad">${adr}</div><div class="tags"><span class="tag">Réservation 24 h/24</span>${lxAnnEngagements(s._cfg, s).tags.map((t) => `<span class="tag">${lxEsc(t)}</span>`).join("")}</div>${(s._prest && s._prest.length) ? `<div class="pr">${s._prest.map((v) => `<span>${lxEsc(lxAnnPrest(v.nom))} <b>${v.prix_a_partir_de ? "à partir de " : ""}${lxEsc(lxAnnPrix(v.prix))}</b></span>`).join("")}</div>` : ""}</div><div class="act"><a class="btn" href="/${lxEsc(s.slug)}/reserver">Réserver</a><a class="btn2" href="/${lxEsc(s.slug)}">Voir le salon</a></div></div>`;
     }
   }
   if (autres.length) {
