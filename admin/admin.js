@@ -627,7 +627,7 @@ async function loadMigrations(){
 // (le chat — CHAT_*, rChat… — teste _currentTab==='communication' && _currentSub==='chat' ; il n'est pas modifié ici).
 // La rubrique « Communication » (SMS, e-mails) a la clé « diffusion ».
 var LX_MENU=[
-  {id:'tableau',icon:'📊',label:'Tableau de bord',subs:[]},
+  {id:'tableau',icon:'📊',label:'Aujourd’hui',subs:[]},
   {id:'audience',icon:'📈',label:'Audience & clients',subs:[]},
   {id:'salons',icon:'🏠',label:'Établissements',subs:[
     {id:'liste',label:'Liste & fiches'},{id:'inscriptions',label:'Inscriptions',badge:'inscriptions'},
@@ -1044,6 +1044,7 @@ async function lxTdbCharger(force){
     if(res[0].error){ window._TDBerr=res[0].error.message||"erreur"; window._TDB=lxTdbLocal(); }
     else { window._TDBerr=null; window._TDB=res[0].data||{}; }
     window._TDBbrevo=res[1]; window._brevoDernier=res[1]; window._TDBgh=res[2]; window._TDBt=Date.now();
+    try{ var rc=await _sb.from('support_conversations').select('id',{count:'exact',head:true}).neq('status','resolved').eq('unread_count_admin',0).lt('last_message_at',new Date(Date.now()-3*864e5).toISOString()); window._TDBclasser=rc.error?0:(rc.count||0); }catch(eC){ window._TDBclasser=0; }
   }catch(e){ window._TDBerr=String(e&&e.message||e); window._TDB=lxTdbLocal(); }
   window._TDBload=false;
   lxTdbRendu(); lxMenuRendu();
@@ -1083,44 +1084,61 @@ function lxTdbRendu(){
   if(nouveaux.length) A.push({niveau:'info',texte:nouveaux.length+' nouvel(aux) établissement(s) à accueillir (étape « Nouveau »)',page:'salons/liste',af:{etape:'nouveau'}});
   if(window._SALON_HEALTH){ var sf=SALONS.filter(function(s){var hh=_salonHealthOf(s.id);return hh&&hh.score!=null&&hh.score<40&&mrrOf(s)>0&&(Date.now()-new Date(s.created).getTime())>14*864e5;}); if(sf.length) A.push({niveau:'attention',texte:sf.length+' client(s) avec une santé faible (< 40) : '+sf.map(function(x){return x.nom;}).join(', '),page:'salons/liste',af:{tri:'sante'}}); }
   if(d.local){ var rp=SALONS.filter(function(s){var su2=asSuivi(s.id);return su2.rappel_le&&su2.rappel_le<=auj;}); if(rp.length) A.push({niveau:'info',texte:rp.length+' rappel(s) prévu(s)',page:'salons/liste',af:{rappel:'1',tri:'rappel'}}); }
-  if(smsFr!=null && smsFr<C.seuil) A.push({niveau:'attention',texte:'Crédits Brevo bas : ≈ '+smsFr+' SMS restants',page:'diffusion/sms'});
+  if(smsFr!=null && smsFr<C.seuil) A.push({niveau:'attention',texte:'Crédits SMS : environ '+smsFr+' envois restants',page:'diffusion/sms'});
   if(sv && !sv.erreur && !sv.ok) A.push({niveau:'grave',texte:'Sauvegarde de nuit en échec ou en retard',page:'qualite/sauvegardes'});
   var ord={grave:0,attention:1,info:2}; A.sort(function(a,b){return ((a.niveau in ord)?ord[a.niveau]:2)-((b.niveau in ord)?ord[b.niveau]:2);});
   var col={grave:'#ef5350',attention:'#ff9800',info:'#64b5f6'}, lib={grave:'GRAVE',attention:'À VOIR',info:'INFO'};
   window._TDBalertes=A;
-  h+='<div class="card"><h3>🎯 Alertes du jour <span style="color:var(--text3);font-weight:500">('+A.length+')</span></h3>';
-  if(!A.length) h+='<div style="padding:14px;text-align:center;color:#66bb6a;font-weight:700">✨ Rien à signaler aujourd’hui.</div>';
-  A.forEach(function(a,i){
-    h+='<div class="lx-ligne-alerte" data-lx-click="lxAlerteOuvrir('+saNum(i)+')" style="display:flex;gap:10px;align-items:center;padding:10px 4px;min-height:40px;border-top:1px solid var(--border);cursor:pointer">'+
-      '<span style="font-size:10px;font-weight:800;padding:2px 7px;border-radius:5px;background:'+col[a.niveau]+'22;color:'+col[a.niveau]+';white-space:nowrap">'+lib[a.niveau]+'</span>'+
-      '<span style="flex:1;font-size:13px">'+saEsc(a.texte)+'</span><span style="color:var(--text3)">→</span></div>';
-  });
-  h+='<div style="font-size:11px;color:var(--text3);margin-top:8px">Calculé le '+(d.genere_le?saEsc(new Date(d.genere_le).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})):'—')+'.</div></div>';
-
-  // 2) LES 4 CARTES CLÉS
-  h+='<div class="kpi-row">';
-  h+=_tdbCarte({label:'Revenu mensuel',valeur:fmtM(m.total||0),couleur:'var(--gold)',icone:'💰',page:'revenus/mrr',
-    sous:saEsc(ab.payants||0)+' payant(s)'+(ab.offerts?' · '+saEsc(ab.offerts)+' offert(s)':'')+(ab.actifs!=null&&ab.actifs!==ab.payants?' sur '+saEsc(ab.actifs)+' actif(s)':'')+' · offerts et tests à 0 € · '+(v==null?'pas encore de relevé à 30 j':(v>=0?'+':'')+fmtM(v)+' depuis le relevé du '+fmtD(m.ref_mois))});
-  var i7=(d.inscrits_7j!=null?d.inscrits_7j:SALONS.filter(function(s){return !/^\s*(salon|luxyra)\s+d[eé]mo/i.test(s.nom||'')&&(Date.now()-new Date(s.created).getTime())<7*864e5;}).length);
-  h+=_tdbCarte({label:'Nouveaux inscrits (7 j)',valeur:saEsc(i7),couleur:i7?'var(--green)':'var(--text2)',icone:'🆕',page:'salons/liste',
-    sous:saEsc(ab.essais||0)+' essai(s) en cours'+(ab.offerts?' · '+saEsc(ab.offerts)+' offert(s)':'')+(ab.tests?' · '+saEsc(ab.tests)+' compte(s) de test, exclus des chiffres':'')});
-  h+=_tdbCarte({label:'Essais : fin sous 7 j / terminés',valeur:'<span style="color:'+(e7.length?'var(--orange)':'var(--text2)')+'">'+saEsc(e7.length)+'</span> <span style="color:var(--text3)">/</span> <span style="color:'+(nc.length?'var(--red)':'var(--text2)')+'">'+saEsc(nc.length)+'</span>',icone:'⏰',page:'revenus/impayes',
-    sous:'finissent bientôt / terminés sans abonnement (90 j)'});
+  // ===== 14/12/2026 : page « Aujourd'hui » (proposition 1 validée) : À traiter (chaque point avec son action), En ordre, Chiffres =====
   var bsr=bo?(bo.sans_reponse||0):0, sup=(su.non_lus||0)+bsr;
-  h+=_tdbCarte({label:'Support en attente',valeur:saEsc(sup),couleur:sup?'var(--red)':'var(--text2)',icone:'💬',page:'communication/chat',extra:su.non_lus?'nonlus':null,
-    sous:saEsc(su.non_lus||0)+' non lu(s) · '+saEsc(bsr)+' transmis par le bot'+(pa?' · plus ancien : '+saEsc(pa.heures)+' h':'')});
+  var _pt={grave:'var(--red)',attention:'var(--orange)',info:'var(--text3)'};
+  var _ligne=function(coul,titre,sous,bouton,clic,plein){
+    return '<div style="display:flex;gap:14px;align-items:center;padding:14px 4px;border-top:1px solid var(--border)">'+
+      '<span style="width:8px;height:8px;border-radius:50%;flex:none;background:'+coul+'"></span>'+
+      '<div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600">'+titre+'</div>'+(sous?'<div style="font-size:12.5px;color:var(--text2)">'+sous+'</div>':'')+'</div>'+
+      (bouton?'<button type="button" class="tb-btn'+(plein?' primary':'')+'" style="white-space:nowrap" data-lx-click="'+clic+'">'+bouton+'</button>':'')+'</div>';
+  };
+  var T=[];
+  A.forEach(function(x,i){ T.push(_ligne(_pt[x.niveau]||_pt.info, saEsc(x.texte), '', 'Ouvrir', 'lxAlerteOuvrir('+saNum(i)+')', x.niveau==='grave')); });
+  var stLib={trial:'essai',suspended:'compte suspendu',cancelled:'résilié',expired:'expiré'};
+  nc.slice(0,8).forEach(function(x){
+    var su3=asSuivi(x.id)||{}, perdu=su3.etape==='perdu';
+    if(perdu) return; // classé « Perdu » dans le suivi : plus à traiter
+    T.push(_ligne('var(--orange)', saEsc(x.nom)+' — essai terminé sans abonnement', saEsc(stLib[x.statut]||x.statut||'')+' · terminé il y a '+saEsc(x.depuis_jours)+' j'+(su3.rappel_le?' · rappel prévu le '+fmtD(su3.rappel_le):''), 'Ouvrir la fiche', 'openD(\''+saJs(x.id)+'\')'));
+  });
+  var cl=window._TDBclasser||0;
+  if(cl>0) T.push(_ligne('var(--text3)', cl+' échange'+(cl>1?'s ont':' a')+' reçu '+(cl>1?'leur':'sa')+' réponse', 'Aucun n\'attend de réponse depuis 3 jours : '+(cl>1?'ils peuvent être classés':'il peut être classé')+'.', 'Voir', 'lxAller(\'communication/chat\')'));
+  h+='<div style="font-size:13.5px;color:var(--text2);margin:-4px 0 16px">'+(T.length?T.length+' point'+(T.length>1?'s demandent':' demande')+' votre attention ; tout le reste est en ordre.':'Rien ne demande votre attention aujourd\'hui.')+'</div>';
+  h+='<div class="card"><h3 style="letter-spacing:1px">À traiter <span style="color:var(--text3);font-weight:500">('+T.length+')</span></h3>'+
+     (T.length?T.join(''):'<div style="padding:14px 4px;color:var(--green);font-weight:600;border-top:1px solid var(--border)">Tout est traité.</div>')+
+     '<div style="font-size:11px;color:var(--text3);margin-top:8px">Calculé le '+(d.genere_le?saEsc(new Date(d.genere_le).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})):'—')+'.</div></div>';
+
+  // En ordre : quatre contrôles permanents (un contrôle en défaut apparaît aussi dans « À traiter »)
+  var _etat=function(ok,titre,sous,page){
+    var c=ok===true?'var(--green)':(ok===false?'var(--orange)':'var(--text3)');
+    return '<button type="button" class="kpi" data-lx-click="lxAller(\''+saJs(page)+'\')" style="cursor:pointer;display:flex;gap:10px;align-items:center;text-align:left" title="Ouvrir : '+saEsc(titre)+'">'+
+      '<span style="width:8px;height:8px;border-radius:50%;flex:none;background:'+c+'"></span><span><span style="display:block;font-size:13px;font-weight:600;color:var(--text)">'+saEsc(titre)+'</span><span style="font-size:12px;color:var(--text2)">'+sous+'</span></span></button>';
+  };
+  var nfOk=nf&&nf.verdict?nf.verdict==='ok':null;
+  var svOk=(sv&&!sv.erreur)?!!sv.ok:(nuit.ok===true?true:(nuit.ok===false?false:null));
+  h+='<div style="font-size:11px;letter-spacing:2px;color:var(--text3);font-weight:600;margin:22px 0 10px">EN ORDRE</div><div class="kpi-row">';
+  h+=_etat(nfOk,'Conformité de la caisse',nfOk===true?'Contrôles de la nuit conformes':(nfOk===false?saEsc((nf&&nf.problemes)||'')+' point(s) à voir':'non vérifiée'),'qualite/nf525');
+  h+=_etat(svOk,'Sauvegardes',(sv&&sv.dernier_termine)?'Dernière : '+saEsc(new Date(sv.dernier_termine.debut).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})):(svOk===true?'Tâches de nuit conformes':(svOk===false?'à vérifier':'non vérifiées')),'qualite/sauvegardes');
+  h+=_etat(imp.length===0,'Paiements',imp.length?imp.length+' impayé(s)':'Aucun impayé','revenus/impayes');
+  h+=_etat(sup===0,'Assistance',sup?sup+' demande(s) en attente':'Aucune demande en attente','communication/chat');
   h+='</div>';
 
-  // 3) ESSAIS TERMINÉS NON CONVERTIS
-  h+='<div class="card"><h3>🧭 Essais terminés non convertis <span style="color:var(--text3);font-weight:500">('+nc.length+')</span></h3>';
-  if(!nc.length) h+='<div style="padding:10px;color:var(--text3);font-size:13px">Aucun essai terminé sans abonnement sur les 90 derniers jours.</div>';
-  var stLib={trial:'essai',suspended:'suspendu',cancelled:'résilié',expired:'expiré'};
-  nc.slice(0,8).forEach(function(x){
-    h+='<div data-lx-click="openD(\''+saJs(x.id)+'\')" style="display:flex;gap:10px;align-items:center;padding:10px 4px;min-height:40px;border-top:1px solid var(--border);cursor:pointer">'+
-      '<span style="flex:1;font-size:13px;font-weight:600">'+saEsc(x.nom)+'</span>'+
-      '<span style="font-size:12px;color:var(--text3)">'+saEsc(stLib[x.statut]||x.statut||'')+' · fini il y a '+saEsc(x.depuis_jours)+' j</span><span style="color:var(--text3)">→</span></div>';
-  });
-  if(nc.length>8) h+='<div style="font-size:12px;color:var(--text3);padding-top:6px">… et '+(nc.length-8)+' autre(s)</div>';
+  // Chiffres
+  var i7=(d.inscrits_7j!=null?d.inscrits_7j:SALONS.filter(function(s){return !/^\s*(salon|luxyra)\s+d[eé]mo/i.test(s.nom||'')&&(Date.now()-new Date(s.created).getTime())<7*864e5;}).length);
+  var ca30=null; if(window._SALON_HEALTH){ ca30=0; SALONS.forEach(function(s){ if(lxCategorie(s)==='test') return; var hh=_salonHealthOf(s.id); if(hh&&hh.ca_30d) ca30+=Number(hh.ca_30d)||0; }); }
+  h+='<div style="font-size:11px;letter-spacing:2px;color:var(--text3);font-weight:600;margin:22px 0 10px">CHIFFRES</div><div class="kpi-row">';
+  h+=_tdbCarte({label:'Revenu mensuel',valeur:fmtM(m.total||0),couleur:'var(--gold)',page:'revenus/mrr',
+    sous:saEsc(ab.payants||0)+' abonnement(s) payant(s)'+(ab.offerts?' · '+saEsc(ab.offerts)+' offert(s)':'')+(v==null?'':' · '+(v>=0?'+':'')+fmtM(v)+' depuis le '+fmtD(m.ref_mois))});
+  h+=_tdbCarte({label:'Établissements actifs',valeur:saEsc(ab.actifs!=null?ab.actifs:(ab.payants||0)),page:'salons/liste',
+    sous:saEsc(i7)+' inscription(s) sur 7 jours'+(ab.tests?' · comptes de test exclus':'')});
+  h+=_tdbCarte({label:'Encaissé par vos clients (30 j)',valeur:ca30==null?'—':fmtM(ca30),page:'qualite/clotures',sous:'chiffre d\'affaires passé en caisse'});
+  h+=_tdbCarte({label:'Essais',valeur:saEsc(ab.essais||0),couleur:e7.length?'var(--orange)':'var(--text)',page:'revenus/impayes',
+    sous:saEsc(e7.length)+' se termine(nt) sous 7 jours'});
   h+='</div>';
 
   // 4) LE RESTE, REPLIABLE
@@ -1145,7 +1163,7 @@ function lxTdbRendu(){
     sous:bv.error?saEsc(bv.error):(smsFr!=null?'≈ '+saEsc(smsFr.toLocaleString('fr-FR'))+' SMS France (estimation)':'—')});
   r+='</div>';
   var ouvert=false; try{ ouvert=localStorage.getItem('lx_tdb_plus')==='1'; }catch(e){}
-  h+='<details class="card lx-replie"'+(ouvert?' open':'')+' data-lx-toggle="lxTdbPlusMemo(this.open)"><summary style="cursor:pointer;font-weight:700;min-height:40px;display:flex;align-items:center">📊 Autres indicateurs (impayés, bot, à réparer, NF525, sauvegarde, Brevo)</summary><div style="margin-top:10px">'+r+'</div></details>';
+  h+='<details class="card lx-replie"'+(ouvert?' open':'')+' data-lx-toggle="lxTdbPlusMemo(this.open)"><summary style="cursor:pointer;font-weight:700;min-height:40px;display:flex;align-items:center">Détail des indicateurs</summary><div style="margin-top:10px">'+r+'</div></details>';
   el.innerHTML=h;
 }
 function lxAlerteOuvrir(i){
@@ -1155,7 +1173,7 @@ function lxAlerteOuvrir(i){
 }
 function rTableau(){
   var now=new Date();
-  var h='<div class="topbar"><h1>Tableau de bord <span>Chiffres et alertes du jour</span></h1><div style="display:flex;gap:8px;align-items:center"><span style="font-size:12px;color:var(--text3);font-family:var(--mono)">'+fmtD(now.toISOString())+'</span><button class="tb-btn" data-lx-click="lxTdbCharger(true)">⟳ Actualiser</button></div></div>';
+  var h='<div class="topbar"><h1>Aujourd’hui <span>Ce qui demande votre attention, puis les chiffres</span></h1><div style="display:flex;gap:8px;align-items:center"><span style="font-size:12px;color:var(--text3);font-family:var(--mono)">'+fmtD(now.toISOString())+'</span><button class="tb-btn" data-lx-click="lxTdbCharger(true)">⟳ Actualiser</button></div></div>';
   // Invitation à abonner CET appareil aux notifications push (abonnement réel vérifié, service /admin/)
   if(window._lxAdminPushOk===undefined && !window._lxAdminPushChk && ("serviceWorker" in navigator) && ("PushManager" in window)){
     window._lxAdminPushChk=true;
@@ -2061,7 +2079,7 @@ function rClaude(){
   h+='<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px">';
   h+='<label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" id="lxCdUrg" style="width:auto"> Urgent</label>';
   h+='<button class="btn gold" style="margin-left:auto" data-lx-click="lxCdEnvoyer()">Envoyer à Claude</button></div>';
-  h+='<div style="font-size:11px;color:var(--text3);margin-top:8px;line-height:1.5">Traitement automatique toutes les 2 h de 6 h à 19 h (PC allumé avec Claude ouvert). Pour l\'urgent en direct : Dispatch depuis l\'appli Claude du téléphone. Tout ce qui touche la caisse, les données des établissements, les e-mails/SMS aux clients ou les paiements attend ton OK ici.</div>';
+  h+='<div style="font-size:11px;color:var(--text3);margin-top:8px;line-height:1.5">Les demandes écrites ici sont reprises par Claude à sa prochaine session de travail. Pour une demande urgente, ouvrez une conversation avec Claude depuis votre téléphone. Tout ce qui touche la caisse, les données des établissements, les e-mails/SMS aux clients ou les paiements attend ton OK ici.</div>';
   h+='</div>';
   h+='<div id="lxCdListe" style="color:var(--text3)">Chargement…</div></div>';
   setTimeout(lxCdCharger,30);
