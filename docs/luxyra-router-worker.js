@@ -127,30 +127,77 @@ async function lxAudienceEmpreinte(request) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip + "|" + (request.headers.get("user-agent") || "")));
   return Array.from(new Uint8Array(d)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
-function lxAudienceVue(request, url, rep, env, ctx) {
-  if (!ctx || typeof ctx.waitUntil !== "function" || !env || !env.SUPABASE_SERVICE_KEY) return;
-  if (url.hostname !== "luxyra.fr" || request.method !== "GET" || !rep || rep.status !== 200) return;
-  if (!/text\/html/i.test(rep.headers.get("content-type") || "")) return;
-  if (lxAudienceRefuse(request)) return;
-  const page = lxAudiencePage(url.pathname);
-  if (!page) return;
+// 14/12/2026 : mesure fiabilisée. Une page vue n'est plus comptée à l'envoi de la page (les robots qui se font passer
+// pour un navigateur gonflaient les chiffres) mais quand le navigateur confirme l'affichage : un petit script ajouté à la
+// page appelle POST /api/audience/vue après 1,5 s d'affichage réel. Toujours sans cookie ni traceur ni identifiant.
+// À l'envoi de la page on ne tient plus que trois compteurs journaliers (lx_audience_brut) : page servie à un navigateur
+// apparent, robot déclaré écarté, accès depuis un centre de données écarté.
+const LX_AUD_IA = /chatgpt|gptbot|oai-search|openai|claude|anthropic|perplexity|cohere|bytedance|bytespider|meta-external|ccbot|diffbot|dataforseo|googleother|google-extended|amazonbot|youbot|mistral|phind|kagi|timpi|omgili|imagesift|playwright|puppeteer|selenium|phantomjs|httrack|scraper|fetch\/|http_request|guzzle|ruby|perl|php\//i;
+// Hébergeurs et centres de données (un particulier n'arrive pas de là). Akamai, Cloudflare et Fastly ne sont PAS listés :
+// le Relais privé d'Apple (iPhone, Mac) sort par leurs réseaux.
+const LX_AUD_CENTRES = /amazon|aws|google|microsoft|azure|ovh|digitalocean|hetzner|linode|vultr|scaleway|online s\.?a\.?s|contabo|leaseweb|alibaba|tencent|oracle|datacamp|m247|choopa|hostinger|ionos|gcore|huawei|bytedance|facebook|meta platforms|servers|server|hosting|hosted|datacenter|data center|colocation|vps|cloud|dedicated|cdn77|packet|equinix|zenlayer|psychz|quadranet|colocrossing|netcup|strato|aruba|hostwinds|interserver|limestone|worldstream|serverius|g-core|kamatera|upcloud|latitude|oxylabs|bright data|proxy/i;
+function lxAudienceCentre(request) {
+  try { const o = String((request.cf && request.cf.asOrganization) || ""); return !!o && LX_AUD_CENTRES.test(o); } catch (_) { return false; }
+}
+function lxAudienceRobotDeclare(request) {
   const ua = request.headers.get("user-agent") || "";
-  const args = { p_page: page, p_source: lxAudienceSource(request.headers.get("referer") || ""),
-                 p_appareil: /Mobi|Android|iPhone|iPad|iPod/i.test(ua) ? "mobile" : "ordinateur", p_ph: null };
-  const ann = page === "recherche" ? url.pathname.toLowerCase().match(/^\/([a-z-]+)\/([a-z0-9-]{2,80})\/?$/) : null;
+  return !ua || LX_AUD_BOTS.test(ua) || LX_AUD_IA.test(ua);
+}
+function lxAudienceBrut(env, nature) {
+  return fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rpc/lx_audience_brut`, { method: "POST", headers: _sbHeaders(env), body: JSON.stringify({ p_nature: nature }) }).catch(() => null);
+}
+const LX_AUD_SCRIPT = '<script>(function(){try{if(navigator.webdriver)return;var e=function(){try{navigator.sendBeacon("/api/audience/vue",new Blob([JSON.stringify({p:location.pathname,r:document.referrer||""})],{type:"application/json"}))}catch(_){}};var v=function(){if(document.visibilityState==="visible"){document.removeEventListener("visibilitychange",v);setTimeout(e,1500)}};if(document.visibilityState==="visible")setTimeout(e,1500);else document.addEventListener("visibilitychange",v)}catch(_){}})();</script>';
+// À l'envoi d'une page : compteur journalier + ajout du script de confirmation. Rend la réponse (modifiée ou non).
+function lxAudienceVue(request, url, rep, env, ctx) {
+  if (!ctx || typeof ctx.waitUntil !== "function" || !env || !env.SUPABASE_SERVICE_KEY) return rep;
+  if (url.hostname !== "luxyra.fr" || request.method !== "GET" || !rep || rep.status !== 200) return rep;
+  if (!/text\/html/i.test(rep.headers.get("content-type") || "")) return rep;
+  if (!lxAudiencePage(url.pathname)) return rep;
+  if (/prefetch|prerender/i.test(request.headers.get("sec-purpose") || request.headers.get("purpose") || "")) return rep;
+  if (request.headers.get("dnt") === "1" || request.headers.get("sec-gpc") === "1") return rep;
+  const nature = lxAudienceRobotDeclare(request) ? "robot_declare" : (lxAudienceCentre(request) ? "centre_donnees" : "page");
   ctx.waitUntil((async () => {
-    try {
-      args.p_ph = await lxAudienceEmpreinte(request);
-      // 03/11 (contre-audit 77e2ca4) : table de limitation à part, clé = IP hachée avec le sel du jour
-      if (!checkRateLimitAud("aud:" + (await lxAudienceCleDebit(request)), 120)) return;
-      await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rpc/lx_audience_vue`, { method: "POST", headers: _sbHeaders(env), body: JSON.stringify(args) });
-      if (ann && LX_AUD_ANNUAIRE[ann[1]]) {
-        await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rpc/lx_audience_recherche`, { method: "POST", headers: _sbHeaders(env),
-          body: JSON.stringify(Object.assign({ p_origine: "annuaire", p_metier: LX_AUD_ANNUAIRE[ann[1]], p_ville: ann[2], p_nb: null },
-            lxAudCommuneArgs(await lxAudienceCommune(ann[2])))) });
-      }
-    } catch (_) { /* jamais bloquant */ }
+    try { if (checkRateLimitAud("audb:" + (await lxAudienceCleDebit(request)), 240)) await lxAudienceBrut(env, nature); } catch (_) { /* jamais bloquant */ }
   })());
+  if (nature !== "page") return rep;
+  // pas d'ajout sur une page qui porte sa propre règle de sécurité de contenu (le script y serait refusé)
+  if (rep.headers.get("content-security-policy") || typeof HTMLRewriter === "undefined") return rep;
+  try {
+    return new HTMLRewriter().on("body", { element(el) { el.append(LX_AUD_SCRIPT, { html: true }); } }).transform(rep);
+  } catch (_) { return rep; }
+}
+// POST /api/audience/vue {p, r} — envoyé par la page elle-même après 1,5 s d'affichage réel (aucun cookie, aucun identifiant).
+async function handleAudienceVue(request, env, ctx) {
+  const vide = new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+  try {
+    if (lxAudienceRefuse(request) || LX_AUD_IA.test(request.headers.get("user-agent") || "") || lxAudienceCentre(request) || !env.SUPABASE_SERVICE_KEY) return vide;
+    const sfs = request.headers.get("sec-fetch-site") || "", org = request.headers.get("origin") || "";
+    if (!(sfs === "same-origin" || org === "https://luxyra.fr")) return vide;
+    const b = await request.json().catch(() => ({}));
+    const chemin = String((b && b.p) || "").slice(0, 200);
+    if (!chemin.startsWith("/")) return vide;
+    const page = lxAudiencePage(chemin);
+    if (!page) return vide;
+    const ua = request.headers.get("user-agent") || "";
+    const args = { p_page: page, p_source: lxAudienceSource(String((b && b.r) || "").slice(0, 300)),
+                   p_appareil: /Mobi|Android|iPhone|iPad|iPod/i.test(ua) ? "mobile" : "ordinateur", p_ph: null };
+    const ann = page === "recherche" ? chemin.toLowerCase().match(/^\/([a-z-]+)\/([a-z0-9-]{2,80})\/?$/) : null;
+    const travail = (async () => {
+      try {
+        args.p_ph = await lxAudienceEmpreinte(request);
+        // 03/11 (contre-audit 77e2ca4) : table de limitation à part, clé = IP hachée avec le sel du jour
+        if (!checkRateLimitAud("aud:" + (await lxAudienceCleDebit(request)), 120)) return;
+        await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rpc/lx_audience_vue`, { method: "POST", headers: _sbHeaders(env), body: JSON.stringify(args) });
+        if (ann && LX_AUD_ANNUAIRE[ann[1]]) {
+          await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rpc/lx_audience_recherche`, { method: "POST", headers: _sbHeaders(env),
+            body: JSON.stringify(Object.assign({ p_origine: "annuaire", p_metier: LX_AUD_ANNUAIRE[ann[1]], p_ville: ann[2], p_nb: null },
+              lxAudCommuneArgs(await lxAudienceCommune(ann[2])))) });
+        }
+      } catch (_) { /* jamais bloquant */ }
+    })();
+    if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(travail); else await travail;
+  } catch (_) { /* jamais bloquant */ }
+  return vide;
 }
 // POST /api/audience/recherche {metier, ville, nb} — envoyé par recherche.html après une recherche (aucun cookie, aucun
 // identifiant) ; la base ne garde que métier connu + commune connue (sinon « autre ») + « avec / sans résultat ».
@@ -638,9 +685,10 @@ export default {
     if (_uA.hostname === "admin.luxyra.fr") return lxEntetesAdmin(await this._fetchPrincipal(request, env), _uA.pathname);
     // 03/11/2026 (contre-audit 77e2ca4) : recherche d'audience traitée ici pour disposer de ctx (réponse 204 immédiate)
     if (_uA.hostname === "luxyra.fr" && _uA.pathname === "/api/audience/recherche" && request.method === "POST") return await handleAudienceRecherche(request, env, ctx);
+    if (_uA.hostname === "luxyra.fr" && _uA.pathname === "/api/audience/vue" && request.method === "POST") return await handleAudienceVue(request, env, ctx);
     const _rep = await this._fetchPrincipal(request, env);
     // 03/11/2026 : mesure d'audience côté serveur (après la réponse, jamais bloquante ; voir lxAudienceVue)
-    try { lxAudienceVue(request, _uA, _rep, env, ctx); } catch (_) {}
+    try { return lxAudienceVue(request, _uA, _rep, env, ctx) || _rep; } catch (_) {}
     return _rep;
   },
   async _fetchPrincipal(request, env) {
@@ -8836,7 +8884,20 @@ const LX_ANN_METIERS = {
 };
 function lxAnnSlug(s) { return String(s || "").replace(/œ/gi, "oe").replace(/æ/gi, "ae").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/['’]/g, "-").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""); }
 function lxAnnInit(n) { const m = String(n || "?").trim().match(/[A-Za-zÀ-ÿ0-9]/); return (m ? m[0] : "?").toUpperCase(); }
-function lxAnnAdr(a) { return String(a || "").toLowerCase().replace(/(^|[\s\-'’])([a-zà-ÿ])/g, (_m, p, c) => p + c.toUpperCase()); }
+// 14/12/2026 : typographie de l'annuaire (données brutes Sirene, en capitales et sans accents).
+// Petits mots en minuscules (« Rue du Marché »), accents rétablis sur les mots courants des noms de voies (adresses seulement),
+// espace autour d'un tiret isolé, sigles sans voyelle en capitales dans les enseignes (« JM Coiffure »). Aucune donnée modifiée en base.
+const LX_ANN_PETITS = /(\s)(Du|De|Des|La|Le|Les|Et|Au|Aux|En|Sur|Sous|À)(?=\s)/g;
+const LX_ANN_ACCENTS = { marechal: "Maréchal", general: "Général", generaux: "Généraux", eglise: "Église", republique: "République", liberation: "Libération", president: "Président", marche: "Marché", foret: "Forêt", moliere: "Molière", poincare: "Poincaré", faienceries: "Faïenceries", faiencerie: "Faïencerie", ecole: "École", ecoles: "Écoles", hotel: "Hôtel", chateau: "Château", abbe: "Abbé", etang: "Étang", hopital: "Hôpital", lycee: "Lycée", college: "Collège", egalite: "Égalité", liberte: "Liberté", fraternite: "Fraternité", resistance: "Résistance", deportes: "Déportés", armee: "Armée", cite: "Cité", theatre: "Théâtre", chene: "Chêne", chenes: "Chênes", pecheurs: "Pêcheurs", fevrier: "Février", aout: "Août", decembre: "Décembre", prefecture: "Préfecture", cathedrale: "Cathédrale", universite: "Université", verrerie: "Verrerie", pre: "Pré", pres: "Prés", evêche: "Évêché", eveche: "Évêché", zone: "Zone", allee: "Allée", allees: "Allées", carriere: "Carrière", carrieres: "Carrières", riviere: "Rivière", fontaine: "Fontaine", vallee: "Vallée", scierie: "Scierie", acacias: "Acacias", cimetiere: "Cimetière", frere: "Frère", freres: "Frères", pere: "Père", mere: "Mère", leon: "Léon", emile: "Émile", etienne: "Étienne", edouard: "Édouard", eugene: "Eugène", helene: "Hélène", rene: "René", andre: "André", francois: "François", jerome: "Jérôme", clemenceau: "Clemenceau", pasteur: "Pasteur", gambetta: "Gambetta", kleber: "Kléber", jaures: "Jaurès", peri: "Péri", zola: "Zola" };
+function lxAnnPetits(s) { return s.replace(LX_ANN_PETITS, (_m, e, w) => e + w.toLowerCase()).replace(/(\s)(D|L)(['’])/g, (_m, e, w, q) => e + w.toLowerCase() + q).replace(/\s+-(?=\S)|(?<=\S)-\s+/g, " - ").replace(/\s{2,}/g, " "); }
+function lxAnnAdr(a) {
+  const s = String(a || "").toLowerCase().replace(/(^|[\s\-'’])([a-zà-ÿ])/g, (_m, p, c) => p + c.toUpperCase());
+  return lxAnnPetits(s).replace(/[A-Za-zÀ-ÿ]+/g, (w) => LX_ANN_ACCENTS[w.toLowerCase()] || w);
+}
+function lxAnnNom(n) {
+  const s = lxAnnPetits(String(n || "").trim());
+  return s.replace(/(^|\s)([A-Za-z]{2,3})(?=\s|$)/g, (m, e, w) => (/[aeiouyAEIOUY]/.test(w) ? m : e + w.toUpperCase()));
+}
 async function lxAnnRpc(fn, args) {
   try {
     const r = await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rpc/${fn}`, {
@@ -8973,7 +9034,7 @@ async function lxAnnuairePage(metierSlug, villeSlug) {
     body += `<h2>${lxEsc(lx.length ? "Autres établissements" : M.pluriel)} à ${lxEsc(villeNom)}</h2>`;
     for (const e of autres) {
       const q = `siret=${encodeURIComponent(e.siret)}`;
-      body += `<div class="carte"><div class="av">${lxEsc(lxAnnInit(e.nom))}</div><div class="ct"><div class="nm">${lxEsc(e.nom)}</div><div class="ad">${lxEsc(lxAnnAdr([e.adresse, e.cp, e.ville].filter(Boolean).join(" ")))}</div><div class="tags"><span class="tag g">Réservation en ligne pas encore disponible</span></div></div><div class="act"><a class="claim" href="/annuaire-gerant?${q}" rel="nofollow">C'est votre établissement ? Activez la réservation →</a><a href="#" class="btn2" style="font-size:11.5px;color:var(--text3)" onclick="lxFerme(this,'${lxEsc(e.siret)}');return false;" rel="nofollow">Établissement fermé ? Le signaler</a></div></div>`;
+      body += `<div class="carte"><div class="av">${lxEsc(lxAnnInit(e.nom))}</div><div class="ct"><div class="nm">${lxEsc(lxAnnNom(e.nom))}</div><div class="ad">${lxEsc(lxAnnAdr([e.adresse, e.cp, e.ville].filter(Boolean).join(" ")))}</div><div class="tags"><span class="tag g">Réservation en ligne pas encore disponible</span></div></div><div class="act"><a class="claim" href="/annuaire-gerant?${q}" rel="nofollow">C'est votre établissement ? Activez la réservation →</a><a href="#" class="btn2" style="font-size:11.5px;color:var(--text3)" onclick="lxFerme(this,'${lxEsc(e.siret)}');return false;" rel="nofollow">Établissement fermé ? Le signaler</a></div></div>`;
     }
   }
   body += `<h2>Pourquoi réserver avec Luxyra</h2><div class="atouts"><div class="at"><i>⏱</i><b>En quelques secondes</b><span>Choisissez la prestation et l'horaire, 24 h/24, même quand le salon est fermé.</span></div><div class="at"><i>🔔</i><b>Confirmation par e-mail</b><span>Vous êtes prévenu dès que le rendez-vous est confirmé (tout de suite ou après validation par l'établissement, selon ses réglages), et un rappel arrive avant le rendez-vous si l'établissement l'a activé.</span></div><div class="at"><i>📱</i><b>Tout au même endroit</b><span>Retrouvez vos rendez-vous depuis votre espace ou l'application, et annulez-les en ligne quand l'établissement le permet.</span></div></div>`;

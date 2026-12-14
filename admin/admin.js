@@ -6229,8 +6229,29 @@ async function lxAudCharger(){
   var r=await _sb.rpc('admin_audience',{p_jours:A.jours});
   if(r.error){ el.innerHTML='<div class="card" style="color:var(--red)">❌ '+saEsc(r.error.message)+'<div style="font-size:11px;color:var(--text3);margin-top:6px">RPC admin_audience : appliquer docs/migrations_1103_audience/audience.sql.</div></div>'; return; }
   A.d=r.data||{}; A._dj=A.jours;
+  // 14/12/2026 : fiabilité des chiffres (robots écartés) ; sans cette RPC, le reste s'affiche comme avant
+  A.f=null; try{ var rf=await _sb.rpc('admin_audience_fiabilite',{p_jours:A.jours}); if(!rf.error) A.f=rf.data||null; }catch(_eF){}
   if(A.onglet==='clients' && !A.liste) await lxAudClientsCharger(true);
   lxAudDessiner();
+}
+// 14/12/2026 : bloc « Fiabilité des chiffres ». Depuis la date f.depuis, une page vue n'est comptée que si le navigateur
+// confirme l'affichage ; on montre le volume écarté (robots déclarés, centres de données, pages servies jamais affichées).
+function _lxAudFiab(f, detail){
+  if(!f) return '';
+  var st='font-size:12.5px;line-height:1.6;margin-bottom:12px';
+  if(!f.depuis) return '<div class="card" style="'+st+';border-color:rgba(255,193,7,.45);background:rgba(255,193,7,.06)"><b>Fiabilité des chiffres</b><br>Les visites affichées incluent encore des robots. Le filtrage démarre dès la mise en ligne de la nouvelle mesure.</div>';
+  var serv=Number(f.servies)||0, conf=Number(f.confirmees)||0, rd=Number(f.robots_declares)||0, cd=Number(f.centres_donnees)||0;
+  var sans=Math.max(0, serv-conf), ecart=rd+cd+sans, tot=conf+ecart;
+  var h='<div class="card" style="'+st+';border-color:rgba(76,175,80,.35);background:rgba(76,175,80,.06)"><b>Fiabilité des chiffres</b><br>'+
+    'Depuis le '+_lxDt(f.depuis)+', une page vue est comptée seulement quand le navigateur du visiteur confirme l’affichage. Les robots sont écartés.';
+  h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px">'+
+    _lxAudKpi('Pages vues réelles',_lxAudN(conf),tot?_lxAudPct(conf,tot)+' % du trafic reçu':'','up')+
+    _lxAudKpi('Robots écartés',_lxAudN(ecart),tot?_lxAudPct(ecart,tot)+' % du trafic reçu':'','')+'</div>';
+  if(detail){
+    h+='<div style="margin-top:8px;color:var(--text2)">Détail des accès écartés : '+_lxAudN(rd)+' robots déclarés (moteurs, outils, IA) · '+_lxAudN(cd)+' accès depuis des centres de données · '+_lxAudN(sans)+' pages envoyées mais jamais affichées par un navigateur.</div>';
+  }
+  if((Number(f.vues_avant)||0)>0) h+='<div style="margin-top:8px;color:var(--text3)">La période affichée contient aussi '+_lxAudN(f.vues_avant)+' pages vues comptées avant le '+_lxDt(f.depuis)+', robots inclus : ces anciens chiffres sont surévalués et ne peuvent pas être recalculés.</div>';
+  return h+'</div>';
 }
 function _lxAudKpi(label,val,sous,cls){ return '<div class="kpi"><div class="kpi-label">'+saEsc(label)+'</div><div class="kpi-value" style="font-size:24px">'+val+'</div>'+(sous?'<div class="kpi-sub" style="'+(cls==='up'?'color:var(--green)':cls==='dn'?'color:var(--red)':'')+'">'+sous+'</div>':'')+'</div>'; }
 function _lxAudLignes(arr,lib,cle,tot){ if(!arr||!arr.length) return '<div style="font-size:12px;color:var(--text3)">Pas encore de données.</div>'; var mx=Math.max.apply(null,arr.map(function(x){return Number(x[cle])||0;}))||1;
@@ -6244,6 +6265,7 @@ function lxAudDessiner(){
   var depuis=d.mesure_depuis?'Mesure des visites active depuis le '+_lxDt(d.mesure_depuis)+'.':'Mesure des visites : démarre avec la mise en ligne, aucune donnée encore.';
   // 03/11 (contre-audit) : évolution seulement si la période précédente est entièrement mesurée
   var evo=(d.prec_complete && d.visiteurs_prec>0)?Math.round((d.visiteurs-d.visiteurs_prec)*100/d.visiteurs_prec):null;
+  if(A.onglet==='ensemble' || A.onglet==='visites') h+=_lxAudFiab(A.f, A.onglet==='visites');
   if(A.onglet==='ensemble'){
     h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:12px">'+
       _lxAudKpi('Comptes clients',_lxAudN(c.total),'+'+_lxAudN(c.nouveaux)+' sur la période','up')+

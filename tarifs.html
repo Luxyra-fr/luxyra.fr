@@ -361,7 +361,7 @@ footer{border-top:1px solid var(--border);padding:50px 24px 30px;background:var(
       <span class="founder-discount">−40 %</span>
     </div>
     <div class="founder-counter">
-      Plus que <strong id="founderRemaining">—</strong> places sur <strong id="founderTotal">100</strong>
+      <span id="founderCounterTxt">Offre limitée aux 100 premiers établissements Pro</span>
     </div>
     <p class="founder-fine">Prix garanti sans augmentation tant que votre abonnement Pro reste actif sans interruption (<a href="/cgv" style="color:inherit">CGV art. 5 bis</a>). En échange, partagez votre retour d'expérience après quelques mois — c'est notre meilleur soutien.</p>
   </div>
@@ -606,7 +606,7 @@ footer{border-top:1px solid var(--border);padding:50px 24px 30px;background:var(
     <a href="/blog/micro-entreprise-ou-societe-caisse-et-comptabilite">Micro-entreprise ou société</a>
   </div>
   <div class="f-links" style="margin-top:6px"><span style="opacity:.7">Logiciel par métier :</span> <a href="/logiciel-coiffure">Coiffure</a> <a href="/logiciel-barbier">Barbier</a> <a href="/logiciel-institut-beaute">Institut de beauté</a> <a href="/logiciel-onglerie">Onglerie</a> <a href="/logiciel-cils-sourcils">Cils & sourcils</a> <a href="/logiciel-maquilleuse">Maquillage</a> <a href="/logiciel-tatouage-piercing">Tatouage & piercing</a> <a href="/logiciel-spa-massage">Spa & massages</a> <a href="/logiciel-bien-etre">Bien-être</a></div>
-  <div class="f-copy">© 2026 Luxyra · Logiciel de gestion beauté · Made in France</div>
+  <div class="f-copy">Logiciel de gestion beauté · Made in France</div>
 </footer>
 
 <script>
@@ -680,6 +680,9 @@ footer{border-top:1px solid var(--border);padding:50px 24px 30px;background:var(
       var tEl = document.getElementById("founderTotal");
       if (rEl) rEl.textContent = remaining;
       if (tEl) tEl.textContent = total;
+      // 14/12/2026 : sans script, la page affiche une phrase complète (plus de tiret vide) ; avec script, le décompte réel
+      var cEl = document.getElementById("founderCounterTxt");
+      if (cEl) cEl.innerHTML = 'Plus que <strong>' + Number(remaining) + '</strong> places sur <strong>' + Number(total) + '</strong>';
     }
     // 2. Card Pro : remplace le prix par 14,99€ avec 24,99€ barré au-dessus
     var proPrice = document.getElementById("proPriceAmount");
