@@ -231,9 +231,26 @@ function renderStep1(){
   }
   h+='</div><div style="font-size:11.5px;color:var(--text3);margin-top:6px">Votre établissement apparaîtra aussi dans ces métiers (recherche, pages par ville) et l\u2019application s\u2019adapte à toutes vos activités.</div></div>';
   h+='<div class="fg"><label for="fMode">Mode d\u2019activit\u00e9</label><select id="fMode" onchange="saveFields1();DATA.modeActivite=this.value;render()"><option value="salon"'+(DATA.modeActivite==="salon"?" selected":"")+'>En \u00e9tablissement</option><option value="domicile"'+(DATA.modeActivite==="domicile"?" selected":"")+'>\u00c0 domicile</option><option value="mixte"'+(DATA.modeActivite==="mixte"?" selected":"")+'>Mixte</option></select></div>';
-  h+='<div class="fg"><label for="fAdresse">'+(DATA.modeActivite==="domicile"?'Adresse professionnelle':'Adresse')+' *</label><input id="fAdresse" value="'+esc(DATA.adresse)+'" placeholder="'+(DATA.modeActivite==="domicile"?'Adresse de votre entreprise (non affich\u00e9e publiquement)':'Adresse de l\u2019\u00e9tablissement')+'"></div>';
-  h+='<div class="fg-row"><div class="fg"><label for="fCp">Code postal *</label><input id="fCp" value="'+esc(DATA.cp)+'" placeholder="Code postal" maxlength="5" autocomplete="postal-code"></div>';
-  h+='<div class="fg"><label for="fVille">Ville *</label><input id="fVille" value="'+esc(DATA.ville)+'" placeholder="Ville" autocomplete="address-level2"></div></div>';
+  // 14/12/2026 : adresse choisie dans la liste officielle (Base Adresse Nationale) -> même écriture pour tous les établissements
+  var _adrLbl=(DATA.modeActivite==="domicile"?'Adresse professionnelle':'Adresse de l\u2019\u00e9tablissement');
+  if(lxAdrAuto()){
+    h+='<div class="fg"><label for="fAdrQ">'+_adrLbl+' *</label>';
+    if(DATA._adrOk && DATA.adresse){
+      h+='<div style="border:1px solid rgba(76,175,80,.45);background:rgba(76,175,80,.07);border-radius:10px;padding:12px;font-size:14px;line-height:1.5"><div style="color:#7fd197;font-size:12px;font-weight:700;margin-bottom:2px">\u2713 Adresse v\u00e9rifi\u00e9e</div>'+esc(DATA.adresse)+', '+esc(DATA.cp)+' '+esc(DATA.ville)+'<br><a href="#" onclick="lxAdrModifier();return false" style="color:var(--gold);font-size:12.5px">Modifier</a></div>';
+    } else {
+      h+='<input id="fAdrQ" value="'+esc(DATA._adrQ||[DATA.adresse,DATA.cp,DATA.ville].filter(Boolean).join(" "))+'" placeholder="Num\u00e9ro et rue, ville" autocomplete="off" oninput="lxAdrSaisie(this.value)">';
+      h+='<div id="adrListe" style="display:none;border:1px solid var(--line);border-radius:10px;margin-top:6px;overflow:hidden"></div>';
+      h+='<div id="adrMsg" style="font-size:12px;line-height:1.5;margin-top:6px;color:var(--text3)">'+(DATA.modeActivite==="domicile"?'Adresse de votre entreprise (non affich\u00e9e publiquement). ':'')+'Saisissez votre adresse puis choisissez-la dans la liste.</div>';
+      h+='<div style="margin-top:6px"><a href="#" onclick="lxAdrManuel(true);return false" style="color:var(--gold);font-size:12.5px">Mon adresse n\u2019appara\u00eet pas</a></div>';
+    }
+    h+='</div>';
+  } else {
+    if(DATA._adrMsg) h+='<div style="font-size:12px;line-height:1.5;margin:0 0 8px;color:var(--text3)">'+esc(DATA._adrMsg)+'</div>';
+    h+='<div class="fg"><label for="fAdresse">'+(DATA.modeActivite==="domicile"?'Adresse professionnelle':'Adresse')+' *</label><input id="fAdresse" value="'+esc(DATA.adresse)+'" placeholder="'+(DATA.modeActivite==="domicile"?'Adresse de votre entreprise (non affich\u00e9e publiquement)':'Adresse de l\u2019\u00e9tablissement')+'"></div>';
+    h+='<div class="fg-row"><div class="fg"><label for="fCp">Code postal *</label><input id="fCp" value="'+esc(DATA.cp)+'" placeholder="Code postal" maxlength="5" autocomplete="postal-code"></div>';
+    h+='<div class="fg"><label for="fVille">Ville *</label><input id="fVille" value="'+esc(DATA.ville)+'" placeholder="Ville" autocomplete="address-level2"></div></div>';
+    if((DATA.pays||"France")==="France") h+='<div style="margin:-6px 0 12px"><a href="#" onclick="lxAdrManuel(false);return false" style="color:var(--gold);font-size:12.5px">Rechercher mon adresse dans la liste officielle</a></div>';
+  }
   h+='<div class="fg"><label for="fTel">T\u00e9l\u00e9phone *</label><input id="fTel" type="tel" value="'+esc(DATA.tel)+'" placeholder="Num\u00e9ro de t\u00e9l\u00e9phone"></div>';
   h+='<div class="fg"><label for="fPays">Pays *</label><select id="fPays" onchange="saveFields1();DATA.pays=this.value;render()"><option value="France"'+(DATA.pays==="France"?" selected":"")+'>France</option><option value="Belgique"'+(DATA.pays==="Belgique"?" selected":"")+'>Belgique</option><option value="Luxembourg"'+(DATA.pays==="Luxembourg"?" selected":"")+'>Luxembourg</option></select></div>';
   var _idLbl=DATA.pays==="Belgique"?"N° d'entreprise (BCE)":(DATA.pays==="Luxembourg"?"N° de TVA / matricule":"SIRET");
@@ -259,6 +276,64 @@ function renderStep1(){
 
 // === SIRET -> fiche officielle (2026-10-09) ===
 var _lxSiretT=null;
+// ===== 14/12/2026 : adresse choisie dans la liste officielle (Base Adresse Nationale, service public) =====
+// France seulement. Sortie de secours : « Mon adresse n'apparaît pas » (saisie à la main) ; service indisponible -> saisie à la main.
+var LX_ADR_URL="https://data.geopf.fr/geocodage/search?index=address&";
+var _lxAdrT=null, _lxAdrCtl=null, _lxAdrRes=[];
+function lxAdrAuto(){ return (DATA.pays||"France")==="France" && DATA._adrMode!=="manuel"; }
+async function lxAdrChercher(q, opts){
+  var ctl=new AbortController(), to=setTimeout(function(){ctl.abort();},5000);
+  if(opts && opts.suivi){ try{ if(_lxAdrCtl) _lxAdrCtl.abort(); }catch(_e){} _lxAdrCtl=ctl; }
+  try{
+    var r=await fetch(LX_ADR_URL+"q="+encodeURIComponent(q)+"&limit="+((opts&&opts.limit)||6)+"&autocomplete="+((opts&&opts.exact)?0:1)+((opts&&opts.cp)?"&postcode="+encodeURIComponent(opts.cp):""),{signal:ctl.signal});
+    if(!r.ok) throw new Error("http "+r.status);
+    var d=await r.json();
+    return ((d&&d.features)||[]).map(function(f){ var p=f.properties||{}, g=(f.geometry&&f.geometry.coordinates)||[];
+      return {nom:String(p.name||""), cp:String(p.postcode||""), ville:String(p.city||""), type:String(p.type||""), score:Number(p.score)||0, lng:Number(g[0]), lat:Number(g[1]), label:String(p.label||"")}; })
+      .filter(function(x){ return x.nom && /^\d{5}$/.test(x.cp) && x.ville && x.type!=="municipality"; });
+  } finally { clearTimeout(to); }
+}
+function lxAdrSaisie(v){
+  DATA._adrQ=String(v||"");
+  clearTimeout(_lxAdrT);
+  var box=document.getElementById("adrListe");
+  if(DATA._adrQ.trim().length<3){ if(box){ box.style.display="none"; box.innerHTML=""; } return; }
+  _lxAdrT=setTimeout(lxAdrListe,250);
+}
+async function lxAdrListe(){
+  var q=String(DATA._adrQ||"").trim(), res;
+  try{ res=await lxAdrChercher(q,{suivi:true}); }
+  catch(e){ if(e && e.name==="AbortError" && String(DATA._adrQ||"").trim()!==q) return; // remplacée par une saisie plus récente
+    saveFields1(); DATA._adrMode="manuel"; DATA._adrMsg="La recherche d\u2019adresse est momentan\u00e9ment indisponible : saisissez votre adresse ci-dessous."; if(!DATA.adresse) DATA.adresse=q; render(); return; }
+  if(String(DATA._adrQ||"").trim()!==q) return;
+  _lxAdrRes=res;
+  var box=document.getElementById("adrListe"); if(!box) return;
+  if(!res.length){ box.innerHTML='<div style="padding:11px 12px;font-size:13px;color:var(--text3)">Aucune adresse trouv\u00e9e. V\u00e9rifiez la saisie, ou cliquez sur \u00ab Mon adresse n\u2019appara\u00eet pas \u00bb.</div>'; box.style.display="block"; return; }
+  box.innerHTML=res.map(function(x,i){ return '<div onclick="lxAdrChoisir('+i+')" style="padding:11px 12px;font-size:14px;cursor:pointer;'+(i?'border-top:1px solid var(--line)':'')+'">'+esc(x.nom)+'<div style="font-size:12px;color:var(--text3)">'+esc(x.cp)+' '+esc(x.ville)+'</div></div>'; }).join("");
+  box.style.display="block";
+}
+function lxAdrAppliquer(x){ DATA.adresse=x.nom; DATA.cp=x.cp; DATA.ville=x.ville; DATA._adrOk=true; DATA._adrMsg="";
+  DATA._adrGeo=(isFinite(x.lat)&&isFinite(x.lng))?{lat:x.lat,lng:x.lng,score:x.score,label:x.label}:null; }
+function lxAdrChoisir(i){ var x=_lxAdrRes[i]; if(!x) return; saveFields1(); lxAdrAppliquer(x); render(); }
+function lxAdrModifier(){ saveFields1(); DATA._adrQ=[DATA.adresse,DATA.cp,DATA.ville].filter(Boolean).join(" "); DATA._adrOk=false; DATA._adrGeo=null; DATA.adresse=""; DATA.cp=""; DATA.ville=""; render();
+  var e=document.getElementById("fAdrQ"); if(e){ e.focus(); lxAdrSaisie(e.value); } }
+function lxAdrManuel(oui){ saveFields1(); DATA._adrMsg="";
+  if(oui){ DATA._adrMode="manuel"; DATA._adrOk=false; DATA._adrGeo=null; if(!DATA.adresse) DATA.adresse=String(DATA._adrQ||"").trim(); }
+  else { DATA._adrMode="auto"; DATA._adrQ=[DATA.adresse,DATA.cp,DATA.ville].filter(Boolean).join(" "); DATA._adrOk=false; DATA._adrGeo=null; DATA.adresse=""; DATA.cp=""; DATA.ville=""; }
+  render();
+  if(!oui){ var e=document.getElementById("fAdrQ"); if(e && e.value.trim().length>=3) lxAdrSaisie(e.value); } }
+// Adresse venue du répertoire des entreprises (en capitales) : remplacée par son écriture officielle si elle est reconnue
+// sans ambiguïté (même code postal) ; sinon elle est proposée dans le champ de recherche et le choix reste à faire.
+async function lxAdrDepuisSiret(){
+  var a=DATA.adresse, c=DATA.cp, v=DATA.ville, ok=null;
+  try{ var res=await lxAdrChercher([a,v].filter(Boolean).join(" "),{limit:1,exact:true,cp:c}); var x=res[0];
+    if(x && x.score>=0.8 && x.cp===c && (x.type==="housenumber"||x.type==="street")) ok=x;
+  }catch(e){ DATA._adrMode="manuel"; return; } // service indisponible : l'adresse du répertoire reste, modifiable à la main
+  if(ok){ lxAdrAppliquer(ok); return; }
+  DATA._adrQ=[a,c,v].filter(Boolean).join(" "); DATA._adrOk=false; DATA.adresse=""; DATA.cp=""; DATA.ville="";
+  setTimeout(function(){ var e=document.getElementById("fAdrQ"); if(e) lxAdrSaisie(e.value); },50);
+}
+
 function lxSiretSaisie(v,force){
   var s=String(v||"").replace(/\D+/g,"");
   DATA.siret=s;
@@ -286,6 +361,7 @@ async function lxSiretChercher(s){
     if(d.dirigeant_nom && !DATA.gerantNom){ DATA.gerantNom=d.dirigeant_nom.charAt(0)+d.dirigeant_nom.slice(1).toLowerCase(); }
     if(d.dirigeant_prenom && !DATA.gerantPrenom){ DATA.gerantPrenom=d.dirigeant_prenom.charAt(0)+d.dirigeant_prenom.slice(1).toLowerCase(); }
     DATA._siretInfo=d; DATA._siretOk=true;
+    if(rempli.indexOf("adresse")>=0 && lxAdrAuto()) await lxAdrDepuisSiret();
     DATA._siretMsg='<span style="color:#4caf50">\u2705 <b>'+esc(d.raison_sociale||d.nom||"Entreprise")+'</b> \u2014 active'+(d.date_creation?' depuis '+new Date(d.date_creation).getFullYear():'')+(d.forme_libelle?' \u2022 '+esc(d.forme_libelle):'')+'</span>'+(rempli.length?'<br><span style="opacity:.75">Rempli automatiquement : '+rempli.join(", ")+'. V\u00e9rifiez et corrigez si besoin.</span>':'')+(d.non_diffusible?'<br><span style="opacity:.75">Fiche partiellement priv\u00e9e au r\u00e9pertoire : compl\u00e9tez les champs manquants.</span>':'');
     render();
   }catch(e){ if(el) el.innerHTML='<span style="opacity:.7">V\u00e9rification automatique indisponible, remplissez \u00e0 la main.</span>'; }
@@ -300,6 +376,7 @@ function nextStep1(){
     if(DATA._siretInfo && DATA._siretInfo.siret===DATA.siret && DATA._siretInfo.actif===false){showErr("Cet \u00e9tablissement est ferm\u00e9 au r\u00e9pertoire officiel : v\u00e9rifiez votre SIRET.");return;} }
   else if(_id.replace(/[^A-Za-z0-9]/g,"").length<8){showErr("Le numéro d'entreprise est obligatoire");return;}
   // 2026-11-11 : adresse, code postal, ville et t\u00e9l\u00e9phone obligatoires (une inscription arrivait sans aucun moyen de rappel)
+  if(lxAdrAuto() && !(DATA._adrOk && DATA.adresse.trim())){showErr("Choisissez votre adresse dans la liste propos\u00e9e, ou cliquez sur \u00ab Mon adresse n\u2019appara\u00eet pas \u00bb.");return;}
   if(!DATA.adresse.trim()){showErr("L\u2019adresse est obligatoire");return;}
   if(DATA.pays==="France" ? !/^\d{5}$/.test(DATA.cp.trim()) : DATA.cp.trim().length<4){showErr(DATA.pays==="France"?"Le code postal est obligatoire (5 chiffres)":"Le code postal est obligatoire");return;}
   if(!DATA.ville.trim()){showErr("La ville est obligatoire");return;}
@@ -311,9 +388,12 @@ function nextStep1(){
 
 function saveFields1(){
   DATA.nom=(document.getElementById("fNom")||{}).value||"";
-  DATA.adresse=(document.getElementById("fAdresse")||{}).value||"";
-  DATA.cp=(document.getElementById("fCp")||{}).value||"";
-  DATA.ville=(document.getElementById("fVille")||{}).value||"";
+  // 14/12/2026 : les trois champs n'existent qu'en saisie à la main ; sinon l'adresse vient de la liste officielle
+  var _eA=document.getElementById("fAdresse"), _eC=document.getElementById("fCp"), _eV=document.getElementById("fVille"), _eQ=document.getElementById("fAdrQ");
+  if(_eA){ DATA.adresse=_eA.value||""; DATA._adrOk=false; DATA._adrGeo=null; } // saisie à la main : plus « vérifiée »
+  if(_eC) DATA.cp=_eC.value||"";
+  if(_eV) DATA.ville=_eV.value||"";
+  if(_eQ) DATA._adrQ=_eQ.value||"";
   DATA.tel=(document.getElementById("fTel")||{}).value||"";
   DATA.pays=(document.getElementById("fPays")||{}).value||DATA.pays||"France";
   DATA.siret=DATA.enCoursImmat?"":((document.getElementById("fSiret")||{}).value||"");
@@ -565,7 +645,7 @@ async function doSubmit(){
     // 4.5 Géocodage automatique via BAN (api.adresse.data.gouv.fr).
     // Best-effort : si BAN échoue ou ne trouve pas, on enregistre quand même
     // le salon (sans coords) — il pourra ajuster manuellement dans Paramètres.
-    var _geo = await geocodeBANSafe(DATA.adresse.trim(), DATA.cp.trim(), DATA.ville.trim());
+    var _geo = (DATA._adrGeo && DATA._adrOk && lxAdrAuto()) ? DATA._adrGeo : await geocodeBANSafe(DATA.adresse.trim(), DATA.cp.trim(), DATA.ville.trim());
 
     // 5. Create salon with signature
     // Store signature for signed PDF download
