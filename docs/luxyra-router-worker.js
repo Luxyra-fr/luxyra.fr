@@ -9186,9 +9186,11 @@ async function lxBuildSalonSeo(slug, reserverIntent) {
 
     // ---- Titre (unique par salon, metier + ville = la requete locale visee) ----
     const lieu = ville ? ` à ${ville}` : "";
+    // 14/12/2026 : titre de 60 caractères au plus (au-delà, Google le coupe) — la fin est raccourcie, jamais le nom ni la ville
+    const lxTitreCourt = (liste) => liste.find((t) => t.length <= 60) || liste[liste.length - 1];
     const title = reserverIntent
-      ? `Réserver chez ${nom} — ${m.noun}${lieu} | Prendre rendez-vous`
-      : `${nom} — ${m.noun}${lieu} | Réserver en ligne`;
+      ? lxTitreCourt([`Réserver chez ${nom} — ${m.noun}${lieu} | Prendre rendez-vous`, `Réserver chez ${nom} — ${m.noun}${lieu}`, `Réserver chez ${nom}${lieu}`])
+      : lxTitreCourt([`${nom} — ${m.noun}${lieu} | Réserver en ligne`, `${nom} — ${m.noun}${lieu} | Réserver`, `${nom} — ${m.noun}${lieu}`]);
 
     // ---- Description (~150 car., naturelle) ----
     let desc = `${nom}${sousTitre ? ", " + sousTitre : ""}, ${m.noun.toLowerCase()}${lieu}${cp ? " (" + cp + ")" : ""}. `
@@ -9210,9 +9212,9 @@ async function lxBuildSalonSeo(slug, reserverIntent) {
               opens: String(v.o),
               closes: String(v.c),
             });
-            ohRows.push(`<li><strong>${LX_SEO_DOW_FR[d]}</strong> : ${lxEsc(v.o)} – ${lxEsc(v.c)}</li>`);
+            ohRows.push(`<li>${LX_SEO_DOW_FR[d]} : ${lxEsc(v.o)} – ${lxEsc(v.c)}</li>`);
           } else {
-            ohRows.push(`<li><strong>${LX_SEO_DOW_FR[d]}</strong> : Fermé</li>`);
+            ohRows.push(`<li>${LX_SEO_DOW_FR[d]} : Fermé</li>`);
           }
         }
       }
@@ -9263,7 +9265,7 @@ async function lxBuildSalonSeo(slug, reserverIntent) {
       offers.push(offer);
       const prixTxt = devis ? "Sur devis" : `${apartir ? "à partir de " : ""}${prix.toFixed(2).replace(".", ",")} €`;
       svcRowsHtml.push(
-        `<li>${lxEsc(sv.nom)}${sv.categorie ? ` <em>(${lxEsc(sv.categorie)})</em>` : ""} — <strong>${prixTxt}</strong>${dureeMin > 0 ? ` · ${dureeMin} min` : ""}</li>`
+        `<li>${lxEsc(sv.nom)}${sv.categorie ? ` <em>(${lxEsc(sv.categorie)})</em>` : ""} — ${prixTxt}${dureeMin > 0 ? ` · ${dureeMin} min` : ""}</li>`
       );
     }
     const priceRange = (isFinite(minP) && isFinite(maxP))
@@ -9358,11 +9360,15 @@ async function lxBuildSalonSeo(slug, reserverIntent) {
     let body = `<section id="lx-seo-content" style="max-width:920px;margin:0 auto;padding:40px 20px 60px;font-family:Georgia,'Times New Roman',serif;line-height:1.65;color:#d8d8dc">`;
     body += `<h1 style="font-size:28px;color:#c8a84e;margin:0 0 6px">${lxEsc(nom)} — ${lxEsc(m.noun)}${ville ? " à " + lxEsc(ville) : ""}</h1>`;
     if (sousTitre) body += `<p style="margin:0 0 18px;font-style:italic;color:#a9a9b2">${lxEsc(sousTitre)}</p>`;
+    // 14/12/2026 : phrases complètes en français (mots du titre repris dans le texte, langue reconnue par les moteurs)
+    const _nbP = svcRowsHtml.length;
+    body += `<p>Bienvenue chez ${lxEsc(nom)}, ${lxEsc(m.noun.toLowerCase())}${ville ? " à " + lxEsc(ville) : ""}${cp ? " (" + lxEsc(cp) + ")" : ""}. Sur cette page, vous trouvez ${_nbP ? "les prestations proposées avec leurs tarifs et leurs durées, " : ""}${ohSchema.length ? "les horaires d'ouverture, " : ""}${adresse ? "l'adresse de l'établissement, " : ""}et vous pouvez réserver votre rendez-vous en ligne à tout moment.</p>`;
     if (cfg.slogan) body += `<p style="margin:0 0 18px;color:#a9a9b2">${lxEsc(cfg.slogan)}</p>`;
     if (cfg.description_salon) body += `<p>${lxEsc(cfg.description_salon)}</p>`;
     if (adresse || ville) {
       body += `<h2 style="font-size:20px;color:#c8a84e;margin:26px 0 8px">Adresse</h2>`;
-      body += `<address style="font-style:normal">${lxEsc(adresse)}${cp ? ", " + lxEsc(cp) : ""}${ville ? " " + lxEsc(ville) : ""}, France</address>`;
+      body += `<address style="font-style:normal">${adresse ? lxEsc(adresse) + ", " : ""}${cp ? lxEsc(cp) + " " : ""}${lxEsc(ville)}${ville ? ", " : ""}France</address>`;
+      if (adresse && ville) body += `<p><a href="https://www.google.com/maps/dir/?api=1&amp;destination=${encodeURIComponent([adresse, cp, ville].filter(Boolean).join(" "))}" rel="noopener nofollow" style="color:#c8a84e">Voir l'itinéraire vers ${lxEsc(nom)}</a></p>`;
     }
     if (s.tel) {
       body += `<p><strong>Téléphone :</strong> <a href="tel:${lxEsc(String(s.tel).replace(/\s+/g, ""))}" style="color:#c8a84e">${lxEsc(s.tel)}</a></p>`;
@@ -9373,12 +9379,25 @@ async function lxBuildSalonSeo(slug, reserverIntent) {
     }
     if (svcRowsHtml.length) {
       body += `<h2 style="font-size:20px;color:#c8a84e;margin:26px 0 8px">Prestations et tarifs${ville ? " à " + lxEsc(ville) : ""}</h2>`;
+      body += `<p>${lxEsc(nom)} vous propose ${_nbP} prestation${_nbP > 1 ? "s" : ""}${ville ? " à " + lxEsc(ville) : ""}${isFinite(minP) ? `, à partir de ${minP.toFixed(2).replace(".", ",")} €` : ""}. Chaque prestation peut être réservée en ligne.</p>`;
       body += `<ul style="padding-left:20px;margin:0">${svcRowsHtml.join("")}</ul>`;
     }
     body += `<h2 style="font-size:20px;color:#c8a84e;margin:26px 0 8px">Réservation en ligne</h2>`;
     // 2026-10-14 audit : promesses tirées des réglages de l'établissement (avant : « Confirmation immédiate » pour tous)
     body += `<p>Prenez rendez-vous chez <strong>${lxEsc(nom)}</strong>${ville ? " à " + lxEsc(ville) : ""} en ligne, 24h/24 et 7j/7. ${lxAnnEngagements(cfg, s).phrase}</p>`;
     body += `<p><a href="${lxEsc(canonical)}/reserver" style="display:inline-block;padding:14px 28px;background:#c8a84e;color:#0a0a0a;text-decoration:none;font-weight:700;border-radius:8px">Prendre rendez-vous</a></p>`;
+    // 14/12/2026 : liens internes (annuaire de la ville, recherche, accueil)
+    {
+      const _prio = ["barbier", "onglerie", "extension-de-cils", "coiffeur", "institut-de-beaute", "spa-massage"];
+      const _ann = _prio.find((k) => LX_ANN_METIERS[k] && LX_ANN_METIERS[k].luxyra.indexOf(s.metier) >= 0);
+      const _vs = ville ? lxAnnSlug(ville) : "";
+      const _liens = [];
+      if (_ann && _vs) _liens.push(`<a href="/${_ann}/${_vs}" style="color:#c8a84e">${lxEsc(LX_ANN_METIERS[_ann].pluriel)} à ${lxEsc(ville)}</a>`);
+      if (_ann) _liens.push(`<a href="/${_ann}" style="color:#c8a84e">${lxEsc(LX_ANN_METIERS[_ann].pluriel)} par ville</a>`);
+      _liens.push(`<a href="/recherche" style="color:#c8a84e">Trouver un établissement près de chez vous</a>`);
+      _liens.push(`<a href="/" style="color:#c8a84e">Réservation beauté en ligne</a>`);
+      body += `<h2 style="font-size:20px;color:#c8a84e;margin:26px 0 8px">À découvrir également</h2><p>${_liens.join(" · ")}</p>`;
+    }
     body += `<p style="font-size:12px;color:#7a7a84;margin-top:32px">Propulsé par <a href="https://luxyra.fr" style="color:#7a7a84">Luxyra</a> — caisse et réservation en ligne pour salons.</p>`;
     body += `</section>`;
 
