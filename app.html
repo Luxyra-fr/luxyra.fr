@@ -12437,11 +12437,12 @@ function lxSmDemandeEcran(d){
   lxSmFilCharger(d.id);
 }
 function lxSmFaireProposition(id){ var d=getDemande(id); if(!d) return; window._lxSmFil=null; cM(); lxSmOuvrir(d); }
-// refus d'une demande en attente : message facultatif envoyé dans le fil (le client est prévenu par e-mail), puis demande annulée
+// refus d'une demande en attente : RPC lx_sm_fil_refuser_etab (mot facultatif dans le fil + statut, une transaction) ;
+// le client reçoit TOUJOURS l'e-mail « demande non retenue » (déclencheur serveur, décision du dirigeant du 15/12/2026)
 function lxSmRefuserDemande(id){
   var d=getDemande(id); if(!d) return;
   var h='<div class="mbg" id="lxSmRefus" style="z-index:260" onclick="if(event.target===this)this.remove()"><div class="mbox" onclick="event.stopPropagation()" style="max-width:460px"><h3 style="margin:0 0 8px">Refuser la demande ?</h3>';
-  h+='<div style="font-size:13px;color:var(--text2);margin-bottom:10px">Le client ne pourra plus vous écrire sur cette demande. Écrivez-lui un mot si vous le souhaitez : il le recevra par e-mail.</div>';
+  h+='<div style="font-size:13px;color:var(--text2);margin-bottom:10px">Le client est prévenu par e-mail et ne pourra plus vous écrire sur cette demande. Vous pouvez ajouter un mot : il figurera dans l’e-mail.</div>';
   h+='<textarea id="lxSmRefusTxt" maxlength="1000" rows="3" placeholder="Message au client (facultatif)" style="width:100%;box-sizing:border-box;padding:10px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.15);color:#fff;font-family:inherit"></textarea>';
   h+='<div id="lxSmRefusErr" style="color:#ff9b8f;font-size:13px;margin-top:6px"></div><div style="display:flex;gap:8px;margin-top:12px"><button class="btn bs" style="flex:1" onclick="document.getElementById(\'lxSmRefus\').remove()">Garder la demande</button><button class="btn bs" id="lxSmRefusGo" style="flex:1;color:#f87171;border-color:rgba(248,113,113,.4)" onclick="lxSmRefuserConfirmer(\''+id+'\')">Refuser la demande</button></div></div></div>';
   var w=document.createElement("div"); w.innerHTML=h; document.body.appendChild(w.firstChild);
@@ -12450,10 +12451,16 @@ async function lxSmRefuserConfirmer(id){
   var b=document.getElementById("lxSmRefusGo"), e=document.getElementById("lxSmRefusErr"), t=document.getElementById("lxSmRefusTxt"), txt=t?t.value.trim():"";
   if(b){ b.disabled=true; b.textContent="Envoi…"; }
   try{
-    if(txt){ var m=await _sb.rpc("lx_sm_fil_envoyer_etab",{p_demande:id,p_texte:txt,p_photo:null,p_photo_type:null}); if(m.error) throw new Error(m.error.message); }
-    var r=await _sb.from("rdv_demandes").update({status:"cancelled_by_salon"}).eq("id",id).eq("salon_id",_salonId).eq("status","pending").select("id");
-    if(r.error) throw new Error(r.error.message);
-    if(!r.data||!r.data.length) throw new Error("La demande n’est plus en attente (elle a peut-être déjà reçu une proposition).");
+    var m=await _sb.rpc("lx_sm_fil_refuser_etab",{p_demande:id,p_texte:txt||null});
+    if(m.error){
+      // base pas encore à jour (fonction absente) : refus sans mot, comme l'annulation existante
+      var _abs=/PGRST202|42883/.test(String(m.error.code||""))||/could not find the function|does not exist/i.test(String(m.error.message||""));
+      if(!_abs) throw new Error(m.error.message||"Refus non enregistré");
+      if(txt) throw new Error("Le mot au client n’est pas encore disponible : videz le message pour refuser la demande.");
+      var r=await _sb.from("rdv_demandes").update({status:"cancelled_by_salon"}).eq("id",id).eq("salon_id",_salonId).eq("status","pending").select("id");
+      if(r.error) throw new Error(r.error.message);
+      if(!r.data||!r.data.length) throw new Error("La demande n’est plus en attente (elle a peut-être déjà reçu une proposition).");
+    }
     var w=document.getElementById("lxSmRefus"); if(w) w.remove();
     window._lxSmFil=null; cM(); if(typeof toast==="function") toast("Demande refusée","success");
     await loadRdvDemandes(); if(window._currentPage==="home") try{ document.getElementById("app").innerHTML=rHome(); }catch(_){ }
@@ -16728,7 +16735,17 @@ function _normalizeSocialUrl(input, platform){
 var LX_ADR_URL="https://data.geopf.fr/geocodage/search?index=address&";
 var _lxAdrRT=null, _lxAdrRCtl=null, _lxAdrRRes=[];
 window._lxAdrR=window._lxAdrR||{mode:"vue",q:"",msg:"",ok:false};
-function lxAdrRegFrance(){ var p=window._lxPays||(typeof SALON_CONFIG!=="undefined"&&SALON_CONFIG&&SALON_CONFIG.pays)||"France"; return p==="France"; }
+function lxAdrRegFrance(){ lxAdrRegPays(); var p=window._lxPays||(typeof SALON_CONFIG!=="undefined"&&SALON_CONFIG&&SALON_CONFIG.pays)||"France"; return p==="France"; }
+// contre-vérification 15/12/2026 : window._lxPays n'est rempli que par le contrôle d'attestation (pas toujours) -> lu une fois
+// dans salons.config_json pour qu'un établissement belge ou luxembourgeois ait directement la saisie à la main
+var _lxAdrRPaysLu=false;
+function lxAdrRegPays(){
+  if(_lxAdrRPaysLu||window._lxPays||typeof _sb==="undefined"||!_sb||!window._salonId) return; _lxAdrRPaysLu=true;
+  try{ Promise.resolve(_sb.from("salons").select("config_json").eq("id",window._salonId).maybeSingle()).then(function(r){
+    try{ var cj=r&&r.data&&r.data.config_json; if(typeof cj==="string") cj=JSON.parse(cj);
+      if(cj&&cj.pays&&!window._lxPays){ window._lxPays=cj.pays; if(cj.pays!=="France") lxAdrRRendre(); } }catch(_){ }
+  }).catch(function(){}); }catch(_){ }
+}
 function lxAdrRegHtml(){
   var S=window.SALON||{}, st=window._lxAdrR, e=_lxEsc, h="";
   var actuelle=[S.adr,[S.cp,S.ville].filter(Boolean).join(" ")].filter(Boolean).join(", ");

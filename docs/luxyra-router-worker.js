@@ -4730,6 +4730,31 @@ function lxSmMessageMail(d, salon, msgs, url) {
     + `\n\nLire et répondre : ${url}\n\n${nomSalon}`;
   return { sujet: `${nomSalon} vous a écrit au sujet de votre demande`, html: lxMailLayout(corps, { salon: nomSalon }), texte };
 }
+// 15/12/2026 (7.0.8) : e-mail « demande non retenue » (refus d'une demande en attente par l'établissement), TOUJOURS envoyé
+// (décision du dirigeant). Messages de l'établissement non lus repris (3 derniers, texte échappé). Pas de SMS.
+function lxSmRefusMail(d, salon, msgs, url) {
+  const prenom = String(d.client_prenom || "").trim();
+  const nomSalon = String(salon.nom || "L'établissement");
+  const derniers = msgs.slice(-3);
+  const demande = d.demande_text ? `« ${ccEsc(String(d.demande_text).slice(0, 140))}${String(d.demande_text).length > 140 ? "…" : ""} »` : "";
+  const bloc = derniers.map((m) => {
+    const t = String(m.texte || "").trim();
+    const txt = t ? ccEsc(t.length > 600 ? t.slice(0, 600) + "…" : t).replace(/\n/g, "<br>") : "";
+    return `<div style="border-left:3px solid #c8a84e;background:#fbf9f4;border-radius:8px;padding:10px 14px;margin:0 0 10px;color:#333;font-size:15px">${txt}${m.photo ? `<div style="color:#8a6a1a;font-size:13px;margin-top:${txt ? 6 : 0}px">Photo jointe : à voir sur la page de votre demande.</div>` : ""}</div>`;
+  }).join("");
+  const corps = `<div style="text-align:center;margin:-6px 0 18px"><span style="display:inline-block;border:1px solid #c8a84e;background:#fbf6e8;color:#8a6a1a;border-radius:20px;padding:6px 16px;font-size:13px;font-weight:700">Demande non retenue</span></div>`
+    + `<p style="font-weight:700;margin:0 0 10px">Bonjour${prenom ? " " + ccEsc(prenom) : ""},</p>`
+    + `<p style="margin:0 0 14px"><b>${ccEsc(nomSalon)}</b> ne peut pas donner suite à votre demande ${demande}. Aucun rendez-vous n'est réservé et rien ne vous a été débité.</p>`
+    + (bloc ? `<p style="margin:0 0 8px">${derniers.length > 1 ? "Ses messages" : "Son message"} :</p>` + bloc : "")
+    + (url ? lxMailBouton("Voir ma demande", url) : "")
+    + `<p style="font-size:13px;color:#777;margin:0">Vous souhaitez un autre rendez-vous ? Réservez en ligne ou contactez l'établissement.</p>`
+    + lxSmPiedSalon(salon);
+  const texte = `Bonjour${prenom ? " " + prenom : ""},\n\n${nomSalon} ne peut pas donner suite à votre demande. Aucun rendez-vous n'est réservé et rien ne vous a été débité.`
+    + (derniers.length ? "\n\n" + derniers.map((m) => "« " + String(m.texte || "").trim().slice(0, 600) + (m.photo ? " [photo jointe]" : "") + " »").join("\n\n") : "")
+    + (url ? `\n\nVoir ma demande : ${url}` : "") + `\n\n${nomSalon}`;
+  return { sujet: `Votre demande sur mesure — ${nomSalon}`, html: lxMailLayout(corps, { salon: nomSalon }), texte, sms: null,
+    notif: { titre: "Demande non retenue", texte: `${nomSalon} ne peut pas donner suite à votre demande`, url: url || "https://luxyra.fr/compte" } };
+}
 async function lxSmNotifierMessage(env, demandeId) {
   const r = await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rdv_demandes?id=eq.${encodeURIComponent(demandeId)}&select=id,salon_id,client_prenom,client_nom,client_email,client_luxyra_id,demande_text&limit=1`, { headers: _sbHeaders(env) });
   const a = r.ok ? await r.json() : [];
@@ -4775,7 +4800,7 @@ async function lxSmNotifier(env, demandeId, type) {
   const a = r.ok ? await r.json() : [];
   const d = Array.isArray(a) ? a[0] : null;
   if (!d) return { ok: false, erreur: "demande introuvable" };
-  const attendu = { proposition: "proposed", relance: "proposed", expiree: "expired", confirmation: "confirmed" }[type];
+  const attendu = { proposition: "proposed", relance: "proposed", expiree: "expired", confirmation: "confirmed", refus: "cancelled_by_salon" }[type];
   if (d.status !== attendu) return { ok: true, ignore: "statut " + d.status };
   const ro = await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rdv_demande_options?demande_id=eq.${encodeURIComponent(d.id)}&envoi=eq.${Number(d.envoi) || 1}&select=*&order=rang.asc`, { headers: _sbHeaders(env) });
   const opts = ro.ok ? await ro.json() : [];
@@ -4785,7 +4810,16 @@ async function lxSmNotifier(env, demandeId, type) {
     const rr = await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rdv_online?id=eq.${d.rdv_online_id}&select=acompte_paye,exec_avant_retractation&limit=1`, { headers: _sbHeaders(env) });
     const ra = rr.ok ? await rr.json() : []; rdv = ra[0] || null;
   }
-  const m = lxSmMessage(type, d, Array.isArray(opts) ? opts : [], salon, rdv);
+  // 15/12/2026 (7.0.8, décision du dirigeant) : demande refusée par l'établissement -> e-mail TOUJOURS envoyé, avec les
+  // messages de l'établissement non lus (le mot de refus en fait partie) ; fil absent (base non migrée) -> e-mail sans messages.
+  let _refusDernier = null;
+  let m;
+  if (type === "refus") {
+    let msgs = [], jeton = "";
+    try { const f = await lxSmRpc(env, "lx_sm_fil_email_donnees", { p_demande: d.id }); if (f.erreur === undefined && f.data && f.data.ok) { msgs = Array.isArray(f.data.messages) ? f.data.messages : []; jeton = String(f.data.jeton || ""); } } catch (_) {}
+    if (msgs.length) _refusDernier = msgs[msgs.length - 1].id;
+    m = lxSmRefusMail(d, salon, msgs, jeton ? `https://luxyra.fr/proposal.html?f=${encodeURIComponent(jeton)}` : "");
+  } else m = lxSmMessage(type, d, Array.isArray(opts) ? opts : [], salon, rdv);
   const res = { ok: true, type, email: "absent", sms: "non", notif: false };
   const email = String(d.client_email || "").trim();
   // 2026-10-30 : adresse marquée « rejetée » (faute de frappe) -> pas d'e-mail en vain, SMS à la place (ci-dessous)
@@ -4799,7 +4833,7 @@ async function lxSmNotifier(env, demandeId, type) {
       let envoi = null;
       try { envoi = await brevoSendEmail(env, { to: email, toName: [d.client_prenom, d.client_nom].filter(Boolean).join(" "), senderName: String(salon.nom || "Luxyra").slice(0, 70), replyTo: salon.email || undefined, subject: m.sujet, htmlContent: m.html, textContent: m.texte }); }
       catch (e) { envoi = { code: "exception", message: String((e && e.message) || e) }; }
-      if (envoi && envoi.messageId) res.email = "envoye";
+      if (envoi && envoi.messageId) { res.email = "envoye"; if (_refusDernier) { try { await lxSmRpc(env, "lx_sm_fil_email_fait", { p_demande: d.id, p_dernier: _refusDernier }); } catch (_) {} } }
       else {
         res.email = "echec";
         if (resa.cle) { try { await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/messaging_log?dedup_key=eq.${encodeURIComponent(resa.cle)}`, { method: "DELETE", headers: _sbHeaders(env) }); } catch (_) {} }
@@ -5016,7 +5050,7 @@ async function handleRdvOnlineConfirmationAuto(request, env) {
 async function handleRdvDemandeNotifier(request, env) {
   if (!(await lxIsInternal(request, env))) return jsonResponse({ error: "Accès refusé" }, 403);
   const { demande_id, type } = await readJsonBody(request);
-  if (!/^[0-9a-f-]{36}$/i.test(String(demande_id || "")) || !["proposition", "confirmation", "relance", "expiree", "message"].includes(String(type))) return jsonResponse({ error: "Paramètres invalides" }, 400);
+  if (!/^[0-9a-f-]{36}$/i.test(String(demande_id || "")) || !["proposition", "confirmation", "relance", "expiree", "message", "refus"].includes(String(type))) return jsonResponse({ error: "Paramètres invalides" }, 400);
   // 15/12/2026 (7.0.8) : « message » = nouveau(x) message(s) de l'établissement dans le fil de la demande (e-mail regroupé par la base)
   if (String(type) === "message") {
     try { return jsonResponse(await lxSmNotifierMessage(env, String(demande_id))); }
