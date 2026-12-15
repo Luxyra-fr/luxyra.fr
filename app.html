@@ -12249,8 +12249,8 @@ function lxSmListe(){
 
 // ============================================================================
 // 15/12/2026 (7.0.8) : FIL D'ÉCHANGE d'une demande sur mesure (maquette « proposition A » validée).
-// Lecture : RPC lx_sm_fil_lire_etab ; envoi : lx_sm_fil_envoyer_etab (texte <= 1 000 caractères et / ou UNE photo
-// JPEG / PNG / WebP déposée d'abord dans le seau privé « demande-photos ») ; lu : lx_sm_fil_marquer_lu_etab.
+// Lecture : RPC lx_sm_fil_lire_etab ; envoi : lx_sm_fil_envoyer_etab (texte <= 1 000 caractères) ; avec UNE photo
+// JPEG / PNG / WebP : edge rdv-demande-fil « envoyer_etab » (contrôle serveur, dépôt, message) ; lu : lx_sm_fil_marquer_lu_etab.
 // Toutes les règles (fil ouvert ou fermé, plafonds, débit, photo) sont contrôlées par la base. Tout texte est échappé.
 // Base pas encore à jour (fonction absente) : aucun fil affiché, le reste de l'écran fonctionne comme avant.
 // ============================================================================
@@ -12293,8 +12293,33 @@ function lxSmFilSurNotif(){
   _lxSmFilNotifT=setTimeout(async function(){
     await lxSmFilNonLus();
     var s=window._lxSmFil; if(s&&document.getElementById("lxSmFil")) lxSmFilCharger(s.id,true);
-    if(window._currentPage==="home"&&typeof rHome==="function"){ try{ document.getElementById("app").innerHTML=rHome(); }catch(_){} }
+    // 15/12/2026 (7.0.8, correctif) : seul le bandeau des demandes sur mesure de l'accueil est mis à jour (plus de
+    // rHome complet : une saisie en cours sur l'accueil garde son contenu et son curseur)
+    if(window._currentPage==="home"){ try{ var _b=document.getElementById("lxSmAccueil"); if(_b){ var _n=lxSmAccueilBandeau(); if(_b.innerHTML!==_n) _b.innerHTML=_n; } }catch(_){} }
   },400);
+}
+// === Bandeau "Demandes sur mesure en attente" de l'accueil ===
+// 15/12/2026 (7.0.8, correctif) : sorti de rHome pour être mis à jour SEUL à l'arrivée d'une notification
+// (lxSmFilSurNotif), sans redessiner l'accueil. Même contenu qu'avant.
+function lxSmAccueilBandeau(){
+  var h='';
+  var pendingDemandes = (window.RDV_DEMANDES||[]).filter(function(x){return x.status==="pending";});
+  var _smEnCours = (window.RDV_DEMANDES||[]).filter(function(x){return x.status==="proposed";}); // 2026-10-30 (sur mesure v2) : propositions en attente du client
+  var _smNL = (typeof lxSmFilTotal==="function") ? lxSmFilTotal() : 0; // 15/12/2026 (7.0.8) : messages du client non lus
+  var _smNLd = _smNL ? (window.RDV_DEMANDES||[]).filter(function(x){ return lxSmFilNb(x.id)>0; }) : [];
+  if(pendingDemandes.length || _smEnCours.length || _smNL){
+    var _smClic = (_smNLd.length===1 && pendingDemandes.length<=1 && !_smEnCours.length) ? 'openDemande(\''+_smNLd[0].id+'\')' : (pendingDemandes.length===1 && !_smEnCours.length && !_smNL ? 'openDemande(\''+pendingDemandes[0].id+'\')' : 'lxSmListe()');
+    h+='<div style="background:#17130a;border:1.5px solid rgba(200,168,78,.6);box-shadow:0 4px 18px rgba(0,0,0,.5);border-radius:14px;padding:14px 16px;margin-bottom:12px;display:flex;align-items:center;gap:12px;cursor:pointer" onclick="'+_smClic+'">';
+    h+='<div style="font-size:32px">✨</div>';
+    try{ _lxSmFilCss(); }catch(_){}
+    h+='<div style="flex:1"><div style="font-weight:800;font-size:15px;color:var(--gold)">'+(pendingDemandes.length?pendingDemandes.length+' demande'+(pendingDemandes.length>1?"s":"")+' sur mesure à traiter':'Demandes sur mesure')+(_smEnCours.length?' · '+_smEnCours.length+' proposition'+(_smEnCours.length>1?"s":"")+' en attente du client':'')+(_smNL?lxSmFilPastille(_smNL):'')+'</div>';
+    if(pendingDemandes.length) h+='<div style="font-size:12px;color:rgba(255,255,255,.85);margin-top:2px">'+_lxEsc((pendingDemandes[0].client_prenom||"")+" "+(pendingDemandes[0].client_nom||""))+" — "+_lxEsc((pendingDemandes[0].demande_text||"").slice(0,60))+(pendingDemandes[0].demande_text&&pendingDemandes[0].demande_text.length>60?"…":"")+'</div>';
+    else h+='<div style="font-size:12px;color:rgba(255,255,255,.85);margin-top:2px">Voir le suivi : vue, choix du client, acompte payé</div>';
+    h+='</div>';
+    h+='<div style="color:var(--gold);font-size:18px">›</div>';
+    h+='</div>';
+  }
+  return h;
 }
 // emplacement du fil dans un écran ; lxSmFilCharger(id) le remplit ensuite
 function lxSmFilBloc(){ _lxSmFilCss(); return '<div class="lxsm-fil" id="lxSmFil" style="display:none"></div>'; }
@@ -12396,23 +12421,33 @@ async function lxSmFilChoisirPhoto(inp){
   if(blob.size>3145728){ s.err="Photo trop lourde : 3 Mo au maximum."; lxSmFilRendre(); return; }
   s.err=""; s.photo={blob:blob,type:type,nom:String(f.name||"photo").slice(0,60)}; lxSmFilRendre();
 }
-function _lxSmFilUuid(){ if(window.crypto&&crypto.randomUUID) return crypto.randomUUID(); var b=crypto.getRandomValues(new Uint8Array(16)); b[6]=(b[6]&15)|64; b[8]=(b[8]&63)|128; var h=Array.prototype.map.call(b,function(x){ return ("0"+x.toString(16)).slice(-2); }).join(""); return h.slice(0,8)+"-"+h.slice(8,12)+"-"+h.slice(12,16)+"-"+h.slice(16,20)+"-"+h.slice(20); }
+// photo de l'établissement -> base64 (envoyée à l'edge rdv-demande-fil, qui relit le type réel et la taille)
+function _lxSmFilB64(blob){ return new Promise(function(ok,ko){ var r=new FileReader(); r.onload=function(){ ok(String(r.result||"").replace(/^data:[^,]*,/,"")); }; r.onerror=function(){ ko(new Error("Photo illisible")); }; r.readAsDataURL(blob); }); }
 async function lxSmFilEnvoyer(){
   var s=window._lxSmFil; if(!s||s.envoi) return;
   var t=document.getElementById("lxSmFilTxt"), texte=t?t.value.trim():"";
   if(!texte&&!s.photo){ s.err="Écrivez un message ou joignez une photo."; lxSmFilRendre(); return; }
   if(texte.length>1000){ s.err="Message trop long : 1 000 caractères au maximum."; lxSmFilRendre(); return; }
   s.envoi=true; s.err=""; s.brouillon=t?t.value:""; lxSmFilRendre();
-  var d=getDemande(s.id)||{}, chemin=null, type=null;
   try{
+    var data;
     if(s.photo){
-      type=s.photo.type; chemin=(d.salon_id||_salonId)+"/"+s.id+"/"+_lxSmFilUuid()+"."+({"image/jpeg":"jpg","image/png":"png","image/webp":"webp"})[type];
-      var up=await _sb.storage.from("demande-photos").upload(chemin,s.photo.blob,{contentType:type,upsert:false,cacheControl:"3600"});
-      if(up.error) throw new Error("Photo non envoyée : "+up.error.message);
+      // 15/12/2026 (7.0.8, correctif) : la photo passe par le serveur (edge rdv-demande-fil, action « envoyer_etab ») qui
+      // contrôle le type réel et la taille, la dépose puis enregistre le message ; plus de dépôt direct dans le seau.
+      var ses=await _sb.auth.getSession(); var tok=ses&&ses.data&&ses.data.session?ses.data.session.access_token:null;
+      if(!tok) throw new Error("Session expirée : reconnectez-vous.");
+      var b64=await _lxSmFilB64(s.photo.blob);
+      var rp=await fetch(SB_URL_GLOBAL+"/functions/v1/rdv-demande-fil",{method:"POST",headers:{"Content-Type":"application/json","apikey":SB_KEY_GLOBAL,"Authorization":"Bearer "+tok},
+        body:JSON.stringify({action:"envoyer_etab",demande_id:s.id,texte:texte,photo:{data:b64,type:s.photo.type}})});
+      var jp=await rp.json().catch(function(){ return {}; });
+      if(!rp.ok) throw new Error(jp.error||"Photo non envoyée, réessayez dans un instant.");
+      data=jp;
+    } else {
+      var r=await _sb.rpc("lx_sm_fil_envoyer_etab",{p_demande:s.id,p_texte:texte,p_photo:null,p_photo_type:null});
+      if(r.error) throw new Error(r.error.message||"Message non envoyé");
+      data=r.data;
     }
-    var r=await _sb.rpc("lx_sm_fil_envoyer_etab",{p_demande:s.id,p_texte:texte,p_photo:chemin,p_photo_type:type});
-    if(r.error){ if(chemin){ try{ await _sb.storage.from("demande-photos").remove([chemin]); }catch(_){ } } throw new Error(r.error.message||"Message non envoyé"); }
-    s.data=r.data; s.photo=null; s.brouillon=""; s.envoi=false; var t2=document.getElementById("lxSmFilTxt"); if(t2) t2.value="";
+    s.data=data; s.photo=null; s.brouillon=""; s.envoi=false; var t2=document.getElementById("lxSmFilTxt"); if(t2) t2.value="";
     lxSmFilRendre();
   }catch(e){ s.envoi=false; s.err=String((e&&e.message)||e); lxSmFilRendre(); }
 }
@@ -12545,23 +12580,8 @@ function rHome(){
   try{ if(!_lxNbBandeaux && !window._lxVueAdmin && (typeof hasPermission!=="function"||hasPermission("settings")) && localStorage.getItem("lx_parr_masque")!=="1" && !window.LX_PARR_MASQUE){
     h+='<div style="display:flex;align-items:center;gap:10px;background:#17130a;border:1.5px solid rgba(200,168,78,.6);box-shadow:0 4px 18px rgba(0,0,0,.5);border-radius:14px;padding:10px 12px;margin-bottom:12px"><div style="font-size:22px">\ud83c\udf81</div><div style="flex:1;cursor:pointer" onclick="window._settTab=\'parrainage\';go(\'settings\')"><div style="font-weight:800;font-size:13px;color:var(--gold)">Parrainez un professionnel, gagnez 1 mois offert</div><div style="font-size:12px;color:rgba(255,255,255,.85)">Votre code et un message pr\u00eat \u00e0 envoyer \u203a</div></div><button onclick="try{localStorage.setItem(\'lx_parr_masque\',\'1\');window.LX_PARR_MASQUE=true;try{_sb.rpc(\'lx_masquer_bandeau_parrainage\').then(function(){},function(){})}catch(_e){}}catch(e){};go(\'home\')" title="Masquer" style="background:none;border:none;color:var(--text3);font-size:16px;cursor:pointer">\u2715</button></div>';
   } }catch(_eP){}
-  // === Bandeau "Demandes sur mesure en attente" ===
-  var pendingDemandes = (window.RDV_DEMANDES||[]).filter(function(x){return x.status==="pending";});
-  var _smEnCours = (window.RDV_DEMANDES||[]).filter(function(x){return x.status==="proposed";}); // 2026-10-30 (sur mesure v2) : propositions en attente du client
-  var _smNL = (typeof lxSmFilTotal==="function") ? lxSmFilTotal() : 0; // 15/12/2026 (7.0.8) : messages du client non lus
-  var _smNLd = _smNL ? (window.RDV_DEMANDES||[]).filter(function(x){ return lxSmFilNb(x.id)>0; }) : [];
-  if(pendingDemandes.length || _smEnCours.length || _smNL){
-    var _smClic = (_smNLd.length===1 && pendingDemandes.length<=1 && !_smEnCours.length) ? 'openDemande(\''+_smNLd[0].id+'\')' : (pendingDemandes.length===1 && !_smEnCours.length && !_smNL ? 'openDemande(\''+pendingDemandes[0].id+'\')' : 'lxSmListe()');
-    h+='<div style="background:#17130a;border:1.5px solid rgba(200,168,78,.6);box-shadow:0 4px 18px rgba(0,0,0,.5);border-radius:14px;padding:14px 16px;margin-bottom:12px;display:flex;align-items:center;gap:12px;cursor:pointer" onclick="'+_smClic+'">';
-    h+='<div style="font-size:32px">✨</div>';
-    try{ _lxSmFilCss(); }catch(_){}
-    h+='<div style="flex:1"><div style="font-weight:800;font-size:15px;color:var(--gold)">'+(pendingDemandes.length?pendingDemandes.length+' demande'+(pendingDemandes.length>1?"s":"")+' sur mesure à traiter':'Demandes sur mesure')+(_smEnCours.length?' · '+_smEnCours.length+' proposition'+(_smEnCours.length>1?"s":"")+' en attente du client':'')+(_smNL?lxSmFilPastille(_smNL):'')+'</div>';
-    if(pendingDemandes.length) h+='<div style="font-size:12px;color:rgba(255,255,255,.85);margin-top:2px">'+_lxEsc((pendingDemandes[0].client_prenom||"")+" "+(pendingDemandes[0].client_nom||""))+" — "+_lxEsc((pendingDemandes[0].demande_text||"").slice(0,60))+(pendingDemandes[0].demande_text&&pendingDemandes[0].demande_text.length>60?"…":"")+'</div>';
-    else h+='<div style="font-size:12px;color:rgba(255,255,255,.85);margin-top:2px">Voir le suivi : vue, choix du client, acompte payé</div>';
-    h+='</div>';
-    h+='<div style="color:var(--gold);font-size:18px">›</div>';
-    h+='</div>';
-  }
+  // === Bandeau "Demandes sur mesure en attente" === (15/12/2026 : conteneur mis à jour seul par lxSmFilSurNotif)
+  h+='<div id="lxSmAccueil">'+lxSmAccueilBandeau()+'</div>';
   // Data
   // FIX 2026-07-11 : exclut le contre-ticket d une annulation MEME JOUR (paire nette a zero,
   // comme la cloture Z) -> le CA/nb de l accueil ne perd plus le montant en double.
@@ -19763,6 +19783,7 @@ function rgpdDeleteClient(cId){
   htm+='\u274c Les commentaires et l\u0027adresse des rendez-vous seront effac\u00e9s<br>';
   htm+='\u274c Les points de fid\u00e9lit\u00e9 seront perdus pour votre \u00e9tablissement<br>';
   htm+='\u274c Les r\u00e9servations en ligne seront anonymis\u00e9es<br>';
+  htm+='\u274c Les demandes sur mesure seront anonymis\u00e9es, leurs messages et photos supprim\u00e9s<br>'; // 15/12/2026 (7.0.8, correctif)
   htm+='\u2139\ufe0f Les tickets de caisse sont conserv\u00e9s (obligation fiscale) et restent rattach\u00e9s \u00e0 la fiche anonyme<br>';
   htm+='\u2139\ufe0f Le compte client Luxyra et les donn\u00e9es dans d\u0027autres salons ne sont pas affect\u00e9s</div></div>';
   htm+='<div style="font-size:13px;color:rgba(255,255,255,.5);margin-bottom:10px;text-align:center">Pour confirmer, tapez <strong style="color:#ef5350">SUPPRIMER</strong> ci-dessous :</div>';
