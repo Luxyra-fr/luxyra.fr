@@ -4702,6 +4702,74 @@ function lxSmMessage(type, d, opts, salon, rdv) {
     sms: null, notif: { titre: "Rendez-vous confirmé", texte: `${nomSalon} : ${lxSmDateFr(o.date_rdv, true)} à ${String(o.heure_rdv || "").slice(0, 5)}`, url: "https://luxyra.fr/compte" } };
 }
 
+// 15/12/2026 (7.0.8) : e-mail « L'établissement vous a écrit » (fil d'échange d'une demande sur mesure).
+// Appelé par la base (lx_prive.sm_fil_email_planifier / sm_fil_emails_en_attente : au plus un appel par demande et par
+// tranche de 10 minutes). Contenu : les messages de l'établissement NON LUS par le client (3 derniers, texte échappé),
+// bouton vers la page de suivi (jeton propre au fil). Rien si tout a déjà été lu. Anti-doublon : clé messaging_log
+// « <salon>|sur_mesure_message|<demande>|<dernier message> ». Pas de SMS. Notification de l'espace client (+ push si
+// l'application client est installée) par lx_notifier_client, comme les autres envois « sur mesure ».
+function lxSmMessageMail(d, salon, msgs, url) {
+  const prenom = String(d.client_prenom || "").trim();
+  const nomSalon = String(salon.nom || "L'établissement");
+  const derniers = msgs.slice(-3);
+  const bloc = derniers.map((m) => {
+    const t = String(m.texte || "").trim();
+    const txt = t ? ccEsc(t.length > 600 ? t.slice(0, 600) + "…" : t).replace(/\n/g, "<br>") : "";
+    return `<div style="border-left:3px solid #c8a84e;background:#fbf9f4;border-radius:8px;padding:10px 14px;margin:0 0 10px;color:#333;font-size:15px">${txt}${m.photo ? `<div style="color:#8a6a1a;font-size:13px;margin-top:${txt ? 6 : 0}px">Photo jointe : à voir sur la page de votre demande.</div>` : ""}</div>`;
+  }).join("");
+  const plus = msgs.length > derniers.length ? `<p style="font-size:13px;color:#777;margin:0 0 10px">${msgs.length - derniers.length} message(s) précédent(s) à lire sur la page de votre demande.</p>` : "";
+  const demande = d.demande_text ? `« ${ccEsc(String(d.demande_text).slice(0, 140))}${String(d.demande_text).length > 140 ? "…" : ""} »` : "";
+  const corps = `<div style="text-align:center;margin:-6px 0 18px"><span style="display:inline-block;border:1px solid #c8a84e;background:#fbf6e8;color:#8a6a1a;border-radius:20px;padding:6px 16px;font-size:13px;font-weight:700">${msgs.length > 1 ? "Nouveaux messages" : "Nouveau message"} sur votre demande</span></div>`
+    + `<p style="font-weight:700;margin:0 0 10px">Bonjour${prenom ? " " + ccEsc(prenom) : ""},</p>`
+    + `<p style="margin:0 0 14px"><b>${ccEsc(nomSalon)}</b> vous a écrit au sujet de votre demande ${demande} :</p>`
+    + bloc + plus + lxMailBouton("Lire et répondre", url)
+    + `<p style="font-size:13px;color:#777;margin:0">Répondez depuis la page de votre demande : votre réponse arrive directement dans l'application de l'établissement. Ne répondez pas à cet e-mail.</p>`
+    + lxSmPiedSalon(salon);
+  const texte = `Bonjour${prenom ? " " + prenom : ""},\n\n${nomSalon} vous a écrit au sujet de votre demande :\n\n`
+    + derniers.map((m) => "« " + String(m.texte || "").trim().slice(0, 600) + (m.photo ? " [photo jointe]" : "") + " »").join("\n\n")
+    + `\n\nLire et répondre : ${url}\n\n${nomSalon}`;
+  return { sujet: `${nomSalon} vous a écrit au sujet de votre demande`, html: lxMailLayout(corps, { salon: nomSalon }), texte };
+}
+async function lxSmNotifierMessage(env, demandeId) {
+  const r = await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rdv_demandes?id=eq.${encodeURIComponent(demandeId)}&select=id,salon_id,client_prenom,client_nom,client_email,client_luxyra_id,demande_text&limit=1`, { headers: _sbHeaders(env) });
+  const a = r.ok ? await r.json() : [];
+  const d = Array.isArray(a) ? a[0] : null;
+  if (!d) return { ok: false, erreur: "demande introuvable" };
+  const f = await lxSmRpc(env, "lx_sm_fil_email_donnees", { p_demande: d.id });
+  if (f.erreur !== undefined || !f.data || !f.data.ok) return { ok: false, erreur: "fil illisible", detail: f.erreur || null };
+  const msgs = Array.isArray(f.data.messages) ? f.data.messages : [];
+  if (!msgs.length) return { ok: true, ignore: "tout est lu" };
+  const salon = (await supabaseGet(env, d.salon_id)) || {};
+  const url = `https://luxyra.fr/proposal.html?f=${encodeURIComponent(f.data.jeton || "")}`;
+  const m = lxSmMessageMail(d, salon, msgs, url);
+  const dernier = msgs[msgs.length - 1].id;
+  const res = { ok: true, type: "message", email: "absent", notif: false, messages: msgs.length };
+  const email = String(d.client_email || "").trim();
+  const _emRejete = !!(email && /@/.test(email) && await lxEmailClientRejete(env, email));
+  if (_emRejete) res.email = "rejete";
+  if (email && /@/.test(email) && !_emRejete) {
+    const cle = `${d.salon_id}|sur_mesure_message|${d.id}|${dernier}`;
+    const resa = await lxEmailReserver(env, { salonId: d.salon_id, to: email, toName: [d.client_prenom, d.client_nom].filter(Boolean).join(" "), subject: m.sujet, html: m.html, dedupKey: cle });
+    if (resa.doublon) res.email = "deja";
+    else {
+      let envoi = null;
+      try { envoi = await brevoSendEmail(env, { to: email, toName: [d.client_prenom, d.client_nom].filter(Boolean).join(" "), senderName: String(salon.nom || "Luxyra").slice(0, 70), subject: m.sujet, htmlContent: m.html, textContent: m.texte }); }
+      catch (e) { envoi = { code: "exception", message: String((e && e.message) || e) }; }
+      if (envoi && envoi.messageId) { res.email = "envoye"; try { await lxSmRpc(env, "lx_sm_fil_email_fait", { p_demande: d.id, p_dernier: dernier }); } catch (_) {} }
+      else {
+        res.email = "echec";
+        if (resa.cle) { try { await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/messaging_log?dedup_key=eq.${encodeURIComponent(resa.cle)}`, { method: "DELETE", headers: _sbHeaders(env) }); } catch (_) {} }
+        await reportWorkerError(env, "worker:rdv-demande-notifier", new Error("E-mail « message » refusé par Brevo"), { demande_id: d.id, reponse: JSON.stringify(envoi || {}).slice(0, 200) }, "warning");
+      }
+    }
+  }
+  if (d.client_luxyra_id) {
+    const n = await lxSmRpc(env, "lx_notifier_client", { p_client: d.client_luxyra_id, p_type: "sur_mesure_message", p_titre: `${String(salon.nom || "L'établissement").slice(0, 60)} vous a écrit`, p_texte: String((msgs[msgs.length - 1].texte || "Photo")).slice(0, 140), p_url: url });
+    res.notif = n.erreur === undefined;
+  }
+  return res;
+}
+
 async function lxSmNotifier(env, demandeId, type) {
   const r = await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rdv_demandes?id=eq.${encodeURIComponent(demandeId)}&select=*&limit=1`, { headers: _sbHeaders(env) });
   const a = r.ok ? await r.json() : [];
@@ -4948,7 +5016,12 @@ async function handleRdvOnlineConfirmationAuto(request, env) {
 async function handleRdvDemandeNotifier(request, env) {
   if (!(await lxIsInternal(request, env))) return jsonResponse({ error: "Accès refusé" }, 403);
   const { demande_id, type } = await readJsonBody(request);
-  if (!/^[0-9a-f-]{36}$/i.test(String(demande_id || "")) || !["proposition", "confirmation", "relance", "expiree"].includes(String(type))) return jsonResponse({ error: "Paramètres invalides" }, 400);
+  if (!/^[0-9a-f-]{36}$/i.test(String(demande_id || "")) || !["proposition", "confirmation", "relance", "expiree", "message"].includes(String(type))) return jsonResponse({ error: "Paramètres invalides" }, 400);
+  // 15/12/2026 (7.0.8) : « message » = nouveau(x) message(s) de l'établissement dans le fil de la demande (e-mail regroupé par la base)
+  if (String(type) === "message") {
+    try { return jsonResponse(await lxSmNotifierMessage(env, String(demande_id))); }
+    catch (e) { await reportWorkerError(env, "worker:rdv-demande-notifier", e, { demande_id, type }, "error"); return jsonResponse({ ok: false, error: "Envoi impossible" }, 500); }
+  }
   try { return jsonResponse(await lxSmNotifier(env, String(demande_id), String(type))); }
   catch (e) { await reportWorkerError(env, "worker:rdv-demande-notifier", e, { demande_id, type }, "error"); return jsonResponse({ ok: false, error: "Envoi impossible" }, 500); }
 }
@@ -10106,7 +10179,17 @@ async function _lxStorageLister(env, bucket, prefixe) {
   return chemins;
 }
 async function runRgpdFichiers(env) {
-  const out = { support_salons: 0, support_fichiers: 0, identite_salons: 0, identite_fichiers: 0, erreurs: 0 };
+  const out = { support_salons: 0, support_fichiers: 0, identite_salons: 0, identite_fichiers: 0, fil_photos: 0, erreurs: 0 };
+  // 15/12/2026 (7.0.8) : photos du fil des demandes sur mesure dont le message a été supprimé (purge, anonymisation)
+  try {
+    const r = await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rpc/lx_sm_fil_fichiers_a_supprimer`, { method: "POST", headers: _sbHeaders(env), body: "{}" });
+    const ch = (r.ok ? (await r.json()) || [] : []).filter((x) => /^[0-9a-f-]{36}\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpg|png|webp)$/i.test(String(x)));
+    if (ch.length) {
+      const d = await fetch(`${CONFIG.SUPABASE_URL}/storage/v1/object/demande-photos`, { method: "DELETE", headers: _sbHeaders(env), body: JSON.stringify({ prefixes: ch }) });
+      if (d.ok) { await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rpc/lx_sm_fil_fichiers_supprimes`, { method: "POST", headers: _sbHeaders(env), body: JSON.stringify({ p_chemins: ch }) }); out.fil_photos = ch.length; }
+      else out.erreurs++;
+    }
+  } catch (_) { out.erreurs++; }
   try {
     const r = await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rpc/lx_rgpd_support_fichiers_a_purger`, { method: "POST", headers: _sbHeaders(env), body: "{}" });
     for (const id of (r.ok ? (await r.json()) || [] : [])) {
@@ -10235,7 +10318,7 @@ async function runRetentionPurgeJob(env) {
         if (!r || !r.ok) { stats.errors++; console.error(`[retention] purge ${salon.id} refusée:`, r && r.err); continue; }
         // Fichiers : justificatifs + photos clients du salon
         // 03/11 (audit RGPD panel I3) : pièces jointes du support supprimées aussi
-        for (const [bucket, prefixe] of [["salon-documents", `documents/${salon.id}`], ["client-photos", salon.id], ["support-pieces", salon.id]]) {
+        for (const [bucket, prefixe] of [["salon-documents", `documents/${salon.id}`], ["client-photos", salon.id], ["support-pieces", salon.id], ["demande-photos", salon.id]]) { // 15/12/2026 : + photos du fil sur mesure
           try {
             const chemins = [];
             const lst = await fetch(`${CONFIG.SUPABASE_URL}/storage/v1/object/list/${bucket}`, { method: "POST", headers: _sbHeaders(env), body: JSON.stringify({ prefix: prefixe, limit: 1000 }) });

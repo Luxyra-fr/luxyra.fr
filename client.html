@@ -46,6 +46,9 @@ input{width:100%;padding:13px 14px;border-radius:12px;border:1px solid rgba(255,
     <a class="btn" href="/recherche.html" id="go">Trouver un pro</a>
   </div>
 
+  <!-- 15/12/2026 (7.0.8) : demandes sur mesure du client connecté (suivi + échanges avec l'établissement) -->
+  <div class="card rec" id="lxDemandes" style="display:none"></div>
+
   <div class="grid">
     <div class="card rec" id="recents" style="display:none"></div>
   </div>
@@ -83,6 +86,28 @@ input{width:100%;padding:13px 14px;border-radius:12px;border:1px solid rgba(255,
   if(fv.length){ var fe=document.createElement("div"); fe.className="card rec"; fe.innerHTML='<div class="lbl">\u2764\ufe0f Mes favoris</div>'+fv.slice(0,6).map(function(x){ return '<a href="/'+encodeURIComponent(x.slug)+'"><span>'+esc(x.nom)+'<br><small>'+esc(x.ville||"")+'</small></span><span style="color:var(--gold)">R\u00e9server \u203a</span></a>'; }).join(""); document.querySelector(".grid").insertAdjacentElement("beforebegin",fe); }
   var r=[]; try{ r=JSON.parse(localStorage.getItem("lx_recents")||"[]"); }catch(e){}
   if(r.length){ var el=document.getElementById("recents"); el.style.display=""; el.innerHTML='<div class="lbl">Récemment consultés</div>'+r.slice(0,5).map(function(x){ return '<a href="/'+encodeURIComponent(x.slug)+'"><span>'+esc(x.nom)+'<br><small>'+esc(x.ville||"")+'</small></span><span style="color:var(--gold)">›</span></a>'; }).join(""); }
+})();
+</script>
+<script>
+// 15/12/2026 (7.0.8) : « Mes demandes sur mesure » (compte connecté) -> page de suivi et d'échange de chaque demande.
+// Fonction edge rdv-demande-fil (action mes_demandes, session du compte). Indisponible ou aucune demande : rien n'est affiché.
+(function(){
+  var tok=""; try{ tok=localStorage.getItem("lx_token")||""; }catch(e){}
+  if(!tok) return;
+  var SB="https://kxdgjtvrkwugbifgppai.supabase.co", K="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt4ZGdqdHZya3d1Z2JpZmdwcGFpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzMwNDE2NTgsImV4cCI6MjA4ODYxNzY1OH0.J3jVuoHSWA0wXyaWxiRzILEWVNr8hbbgVYg73UEDTuI";
+  function esc(t){ return String(t==null?"":t).replace(/[&<>"]/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+  var ST={pending:"En cours d\u2019\u00e9tude",proposed:"Proposition \u00e0 voir",confirmed:"Rendez-vous confirm\u00e9",refused:"Proposition refus\u00e9e",expired:"Expir\u00e9e",cancelled_by_salon:"Non retenue"};
+  fetch(SB+"/functions/v1/rdv-demande-fil",{method:"POST",headers:{"Content-Type":"application/json","apikey":K,"Authorization":"Bearer "+K},body:JSON.stringify({action:"mes_demandes",session_token:tok})})
+    .then(function(r){ return r.ok?r.json():null; })
+    .then(function(j){
+      var l=(j&&j.demandes)||[]; if(!l.length) return;
+      var el=document.getElementById("lxDemandes"); if(!el) return;
+      el.innerHTML='<div class="lbl">Mes demandes sur mesure</div>'+l.slice(0,6).map(function(d){
+        var nl=Number(d.non_lus)||0;
+        return '<a href="/proposal.html?f='+encodeURIComponent(d.jeton)+'"><span><b>'+esc(d.salon)+'</b><br><small>'+esc(ST[d.status]||"")+' \u00b7 \u00ab '+esc(String(d.texte||"").slice(0,50))+' \u00bb</small></span><span>'+(nl?'<small style="background:#d4a843;color:#111;border-radius:10px;padding:2px 8px;font-weight:800">'+nl+' nouveau'+(nl>1?'x':'')+' message'+(nl>1?'s':'')+'</small>':'<small>\u203a</small>')+'</span></a>';
+      }).join("");
+      el.style.display="";
+    }).catch(function(){});
 })();
 </script>
 <script src="/lx-client-app.js?v=6"></script>

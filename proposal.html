@@ -58,6 +58,7 @@ input[type=text],textarea{width:100%;padding:12px;background:rgba(255,255,255,.0
   <div class="spin"></div>
   <div style="text-align:center;color:var(--text3);font-size:13px">Chargement de votre proposition…</div>
 </div>
+<div class="wrap" id="lxFilZone" style="padding-top:0"></div><!-- 15/12/2026 (7.0.8) : fil d'échange avec l'établissement -->
 
 <script>
 var SB_URL="https://kxdgjtvrkwugbifgppai.supabase.co";
@@ -694,6 +695,139 @@ function renderV2Rembourse(msg){
   document.getElementById("root").innerHTML='<div class="success-page"><div class="ico">↩️</div><h2 style="color:var(--gold)">Paiement non utilisé</h2><p>'+escapeHtml(msg||"Ce paiement n'a pas pu être utilisé : il vous est remboursé automatiquement.")+'</p>'+(s.telephone?'<p style="margin-top:10px"><strong>📞 '+escapeHtml(s.telephone)+'</strong></p>':'')+'</div>';
 }
 
+// ============================================================================
+// 15/12/2026 (7.0.8) : FIL D'ÉCHANGE avec l'établissement (demande sur mesure). Fonction edge rdv-demande-fil :
+// accès par le lien de suivi (?f=…, e-mail « L'établissement vous a écrit ») ou par le lien de la proposition (?t=…).
+// Messages échappés à l'affichage ; texte <= 1 000 caractères ; une photo JPEG / PNG / WebP (réduite si besoin).
+// Fonction pas encore disponible (404) : rien ne s'affiche, la page de proposition fonctionne comme avant.
+// ============================================================================
+var FIL={jeton:null,data:null,photo:null,envoi:false,err:"",brouillon:"",t:null,autonome:false};
+var FIL_CSS=''
++'.fil{background:var(--bg3);border:1.5px solid rgba(200,168,78,.15);border-radius:16px;padding:16px;margin:18px auto;max-width:640px}'
++'.fil h2{font-family:var(--f1);font-size:18px;margin:0 0 10px;color:var(--gold);font-weight:700}'
++'.fil .l{display:flex;flex-direction:column;gap:8px;max-height:60vh;overflow:auto;padding:2px}'
++'.fil .m{max-width:82%;padding:9px 12px;border-radius:14px;font-size:14px;line-height:1.45;white-space:pre-wrap;word-wrap:break-word}'
++'.fil .m small{display:block;color:var(--text3);font-size:11px;margin-top:3px;white-space:normal}'
++'.fil .m.c{align-self:flex-end;background:rgba(200,168,78,.14);border:1px solid rgba(200,168,78,.35)}'
++'.fil .m.s{align-self:flex-start;background:#1c1c20;border:1px solid rgba(255,255,255,.1)}'
++'.fil .m img{display:block;max-width:220px;max-height:220px;border-radius:8px;margin-top:6px;cursor:zoom-in;background:#222}'
++'.fil .v{color:var(--text3);font-size:13px;text-align:center;padding:10px}'
++'.fil .sa{display:flex;gap:8px;align-items:flex-end;margin-top:12px}'
++'.fil textarea{flex:1;min-height:46px;max-height:160px;resize:vertical;border-radius:14px}'
++'.fil .b{border:1px solid var(--gold);color:var(--gold);background:none;border-radius:22px;padding:11px 15px;font-size:13px;font-weight:800;white-space:nowrap;cursor:pointer;font-family:var(--f2)}'
++'.fil .b.go{background:var(--gold);color:#111}.fil .b:disabled{opacity:.5;cursor:wait}'
++'.fil .i{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--text3);margin-top:6px;flex-wrap:wrap}'
++'.fil .f{border:1px dashed rgba(255,255,255,.2);border-radius:12px;padding:10px;color:var(--text2);font-size:13px;margin-top:12px;text-align:center}'
++'.fil .e{color:var(--red);font-size:13px;margin-top:6px}'
++'.dm{border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:12px;font-size:14px;margin:0 auto 12px;max-width:640px}.dm b{display:block;margin-bottom:2px}.dm span{color:var(--text2)}';
+function filCss(){ if(document.getElementById("filcss")) return; var s=document.createElement("style"); s.id="filcss"; s.textContent=FIL_CSS; document.head.appendChild(s); }
+async function filAppel(corps){
+  var r=await fetch(SB_URL+"/functions/v1/rdv-demande-fil",{method:"POST",headers:{"Content-Type":"application/json","apikey":SB_KEY,"Authorization":"Bearer "+SB_KEY},body:JSON.stringify(corps)});
+  var j=null; try{ j=await r.json(); }catch(_){ j=null; }
+  return {s:r.status,j:j||{}};
+}
+function filHeure(iso){ var d=new Date(iso); if(isNaN(d)) return ""; var h=String(d.getHours()).padStart(2,"0")+" h "+String(d.getMinutes()).padStart(2,"0"); return d.toDateString()===new Date().toDateString()?h:d.toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit"})+" · "+h; }
+var FIL_STATUT={pending:"En cours d’étude par l’établissement.",proposed:"Une proposition de rendez-vous vous attend.",confirmed:"Rendez-vous confirmé.",refused:"Vous avez refusé la proposition.",expired:"Demande expirée.",cancelled_by_salon:"Demande non retenue par l’établissement."};
+// page de suivi (lien ?f=…) : la demande et le fil
+async function filPage(jeton){
+  filCss(); FIL.jeton=jeton; FIL.autonome=true;
+  var x=await filAppel({action:"lire",jeton:jeton});
+  if(x.s===404&&!x.j.code){ renderError("Page momentanément indisponible","Réessayez dans quelques minutes ou contactez l'établissement."); return; }
+  if(x.s!==200||!x.j.ok){ renderError("Lien invalide ou expiré", x.j.error||"Cette demande n'est plus accessible."); return; }
+  FIL.data=x.j; filRendrePage();
+}
+function filRendrePage(){
+  var d=FIL.data, s=d.salon||{}, dem=d.demande||{}, root=document.getElementById("root");
+  var h='<div class="hdr"><div class="salon">'+escapeHtml(s.nom||"")+'</div><div class="sub">Votre demande sur mesure</div></div>';
+  h+='<div class="dm"><b>Votre demande du '+escapeHtml(new Date(dem.le).toLocaleDateString("fr-FR"))+'</b><span>« '+escapeHtml(String(dem.texte||"").slice(0,300))+' »</span><div style="margin-top:6px;color:var(--gold);font-size:13px">'+escapeHtml(FIL_STATUT[dem.status]||"")+(d.messages&&d.messages.some(function(m){return m.auteur==="etablissement";})&&dem.status==="pending"?' L’établissement vous a écrit.':'')+'</div>';
+  if(dem.proposition) h+='<a class="btn btn-gold" style="display:block;text-decoration:none;margin:12px 0 0" href="/proposal.html?t='+encodeURIComponent(dem.proposition)+'">'+(dem.status==="confirmed"?'Voir mon rendez-vous':'Voir la proposition')+'</a>';
+  h+='</div><div id="lxFilBloc"></div>';
+  root.className="wrap"; root.innerHTML=h;
+  filRendre();
+}
+// sous la proposition (lien ?t=…) : zone du fil après la page
+async function filMonter(jeton){
+  try{
+    filCss(); FIL.jeton=jeton;
+    var x=await filAppel({action:"lire",jeton:jeton});
+    if(x.s!==200||!x.j.ok) return; // fonction absente ou demande introuvable : rien
+    FIL.data=x.j;
+    var z=document.getElementById("lxFilZone"); if(!z) return;
+    z.innerHTML='<div id="lxFilBloc"></div>'; filRendre();
+  }catch(_){ }
+}
+function filRendre(listeSeule){
+  var el=document.getElementById("lxFilBloc"); if(!el||!FIL.data) return;
+  var d=FIL.data, nomS=(d.salon&&d.salon.nom)||"L’établissement", msgs=d.messages||[], ouvert=d.etat==="ouvert", lim=d.limites||{};
+  var t=document.getElementById("filTxt"), garde=t?t.value:FIL.brouillon;
+  var liste='';
+  if(!msgs.length) liste+='<div class="v">'+(ouvert?'Une question, une précision, une photo ? Écrivez à l’établissement ici.':'Aucun message.')+'</div>';
+  msgs.forEach(function(m){ var moi=m.auteur==="client";
+    liste+='<div class="m '+(moi?'c':'s')+'">'+escapeHtml(m.texte||"");
+    if(m.photo_url&&/^https?:\/\//.test(m.photo_url)) liste+='<a href="'+escapeHtml(m.photo_url)+'" target="_blank" rel="noopener"><img alt="Photo" src="'+escapeHtml(m.photo_url)+'"></a>';
+    else if(m.photo_url===null) liste+='<div style="font-size:12px;color:var(--text3);margin-top:4px">Photo indisponible</div>';
+    liste+='<small>'+(moi?'Vous':escapeHtml(nomS))+' · '+escapeHtml(filHeure(m.le))+(moi&&m.lu?' · lu':'')+'</small></div>'; });
+  if(listeSeule&&document.getElementById("filListe")){ var l0=document.getElementById("filListe"); l0.innerHTML=liste; l0.scrollTop=l0.scrollHeight; return; }
+  var h='<div class="fil"><h2>Échanges avec '+escapeHtml(nomS)+'</h2><div class="l" id="filListe">'+liste+'</div>';
+  if(ouvert){
+    h+='<div class="sa"><textarea id="filTxt" maxlength="1000" rows="2" placeholder="Écrire à l’établissement…" oninput="filCompte()">'+escapeHtml(garde)+'</textarea>';
+    h+='<label class="b" style="display:inline-flex;align-items:center" title="Joindre une photo (JPEG, PNG ou WebP)">Photo<input type="file" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="filChoisirPhoto(this)"></label>';
+    h+='<button class="b go" id="filGo" onclick="filEnvoyer()"'+(FIL.envoi?' disabled':'')+'>'+(FIL.envoi?'Envoi…':'Envoyer')+'</button></div>';
+    h+='<div class="i"><span id="filCpt">'+String(garde).length+' / 1000</span><span>'+(FIL.photo?'Photo jointe : '+escapeHtml(FIL.photo.nom)+' <a href="#" style="color:var(--red)" onclick="FIL.photo=null;filRendre();return false">retirer</a>':'')+'</span>'+(Number(lim.restants)<=5?'<span>Il vous reste '+Number(lim.restants)+' message'+(Number(lim.restants)>1?'s':'')+'.</span>':'<span>Vos photos ne sont visibles que par l’établissement.</span>')+'</div>';
+  } else h+='<div class="f">'+escapeHtml(d.etat_texte||"Échange fermé.")+' Les messages restent lisibles.</div>';
+  if(FIL.err) h+='<div class="e">'+escapeHtml(FIL.err)+'</div>';
+  h+='</div>';
+  el.innerHTML=h;
+  var l=document.getElementById("filListe"); if(l) l.scrollTop=l.scrollHeight;
+  clearTimeout(FIL.t); FIL.t=setTimeout(filRelire,30000);
+}
+async function filRelire(){
+  if(FIL.envoi||!FIL.jeton) return;
+  try{ var x=await filAppel({action:"lire",jeton:FIL.jeton}); if(x.s===200&&x.j.ok){ FIL.data=x.j; var f=document.activeElement&&document.activeElement.id==="filTxt"; filRendre(f); if(f){ clearTimeout(FIL.t); FIL.t=setTimeout(filRelire,30000); } } }catch(_){ }
+}
+function filCompte(){ var t=document.getElementById("filTxt"), c=document.getElementById("filCpt"); if(t){ FIL.brouillon=t.value; if(c) c.textContent=t.value.length+" / 1000"; } }
+async function filTypeReel(f){
+  try{ var b=new Uint8Array(await f.slice(0,12).arrayBuffer());
+    if(b[0]===0x89&&b[1]===0x50&&b[2]===0x4E&&b[3]===0x47) return "image/png";
+    if(b[0]===0xFF&&b[1]===0xD8&&b[2]===0xFF) return "image/jpeg";
+    if(b[0]===0x52&&b[1]===0x49&&b[2]===0x46&&b[3]===0x46&&b[8]===0x57&&b[9]===0x45&&b[10]===0x42&&b[11]===0x50) return "image/webp";
+  }catch(_){ }
+  return null;
+}
+function filReduire(f){
+  return new Promise(function(ok){
+    try{ var u=URL.createObjectURL(f), im=new Image();
+      im.onload=function(){ var k=Math.min(1,1600/Math.max(im.width,im.height)), c=document.createElement("canvas"); c.width=Math.round(im.width*k); c.height=Math.round(im.height*k); c.getContext("2d").drawImage(im,0,0,c.width,c.height); URL.revokeObjectURL(u); c.toBlob(function(b){ ok(b); },"image/jpeg",0.85); };
+      im.onerror=function(){ URL.revokeObjectURL(u); ok(null); }; im.src=u;
+    }catch(_){ ok(null); }
+  });
+}
+function filB64(blob){ return new Promise(function(ok,ko){ var r=new FileReader(); r.onload=function(){ ok(String(r.result||"").replace(/^data:[^,]*,/,"")); }; r.onerror=ko; r.readAsDataURL(blob); }); }
+async function filChoisirPhoto(inp){
+  var f=inp&&inp.files&&inp.files[0]; if(!f) return;
+  var t=await filTypeReel(f);
+  if(!t){ FIL.err="Seules les photos JPEG, PNG ou WebP sont acceptées."; filRendre(); return; }
+  var blob=f, type=t;
+  if(f.size>1500000){ var r=await filReduire(f); if(r){ blob=r; type="image/jpeg"; } }
+  if(blob.size>3145728){ FIL.err="Photo trop lourde : 3 Mo au maximum."; filRendre(); return; }
+  FIL.err=""; FIL.photo={blob:blob,type:type,nom:String(f.name||"photo").slice(0,60)}; filRendre();
+}
+async function filEnvoyer(){
+  if(FIL.envoi) return;
+  var t=document.getElementById("filTxt"), texte=t?t.value.trim():"";
+  if(!texte&&!FIL.photo){ FIL.err="Écrivez un message ou joignez une photo."; filRendre(); return; }
+  FIL.envoi=true; FIL.err=""; FIL.brouillon=t?t.value:""; filRendre();
+  try{
+    var corps={action:"envoyer",jeton:FIL.jeton,texte:texte};
+    if(FIL.photo) corps.photo={type:FIL.photo.type,data:await filB64(FIL.photo.blob)};
+    var x=await filAppel(corps);
+    FIL.envoi=false;
+    if(x.s!==200||!x.j.ok){ FIL.err=x.j.error||"Message non envoyé, réessayez."; filRendre(); return; }
+    FIL.data=Object.assign({},FIL.data,x.j); FIL.photo=null; FIL.brouillon=""; var t2=document.getElementById("filTxt"); if(t2) t2.value="";
+    filRendre();
+  }catch(e){ FIL.envoi=false; FIL.err="Erreur de connexion : "+e.message; filRendre(); }
+}
+
 // Init — FIX 2026-05-12 : intercepte retour Stripe Checkout (Path A) avant fetch normal
 (function(){
   var p=new URLSearchParams(window.location.search);
@@ -714,7 +848,10 @@ function renderV2Rembourse(msg){
       .catch(function(){}).then(function(){ fetchProposal(); });
     return;
   }
-  fetchProposal();
+  // 15/12/2026 (7.0.8) : lien de suivi d'une demande (?f=…) -> la demande et le fil d'échange
+  var fil=p.get("f");
+  if(fil && !token){ filPage(fil); return; }
+  fetchProposal().then(function(){ if(STATE.token) filMonter(STATE.token); });
 })();
 </script>
 <!-- lx-legal-footer -->

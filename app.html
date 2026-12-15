@@ -6170,6 +6170,7 @@ function notifTypeMeta(type){
     "rdv_demande_expiree":{icon:"⌛", color:"#9ca3af", bg:"rgba(156,163,175,.12)", label:"Proposition expirée"},
     "rdv_demande_rappel":{icon:"⏰", color:"#fbbf24", bg:"rgba(251,191,36,.12)", label:"Demande sans réponse"},
     "rdv_demande_double_reservation":{icon:"⚠️", color:"#fb923c", bg:"rgba(251,146,60,.12)", label:"Double réservation possible"},
+    "rdv_demande_message":{icon:"✨", color:"#c8a84e", bg:"rgba(200,168,78,.12)", label:"Message du client (sur mesure)"}, // 15/12/2026 (7.0.8)
     "produit_online":   {icon:"🛍️", color:"#c084fc", bg:"rgba(192,132,252,.12)", label:"Commande"},
     "google_reserve":   {icon:"🔗", color:"#60a5fa", bg:"rgba(96,165,250,.12)", label:"RDV Google"},
     "acompte_paye":     {icon:"💰", color:"#fbbf24", bg:"rgba(251,191,36,.12)", label:"Acompte reçu"},
@@ -6293,7 +6294,7 @@ async function showNotifs(filter){
           // 2026-10-14 : regarder le planning du jour demande SANS perdre la demande (elle reste en attente de reponse)
           var _mdD=(n.modifData&&n.modifData.date)||"";
           if(/^\d{4}-\d{2}-\d{2}$/.test(_mdD)) actions.push('<button class="btn bs" style="font-size:12px;padding:7px 12px" onclick="lxVoirJourModif(\''+_mdD+'\')">📅 Voir ce jour</button>');
-        } else if(n.type === "rdv_demande_new" || n.type === "rdv_demande_refused" || n.type === "demande_creneau_pris" || /^rdv_demande_(vue|expiree|rappel|double_reservation)$/.test(n.type||"")){
+        } else if(n.type === "rdv_demande_new" || n.type === "rdv_demande_refused" || n.type === "demande_creneau_pris" || /^rdv_demande_(vue|expiree|rappel|double_reservation|message)$/.test(n.type||"")){
           var demId = (n.data && n.data.demande_id) || null;
           if(demId) actions.push('<button class="btn bg bs" style="font-size:12px;padding:7px 12px;font-weight:700" onclick="cM();setTimeout(function(){openDemande(\''+demId+'\')},150)">Voir la demande →</button>');
         } else if(rdvId){
@@ -11314,6 +11315,7 @@ async function loadRdvDemandes(){
         if(!rp.error) window.RDV_DEMANDE_PAIEMENTS=mp;
       }
     }catch(_eV2){ console.warn("options sur mesure", _eV2); }
+    try{ if(typeof lxSmFilNonLus==="function") await lxSmFilNonLus(); }catch(_eFil){} // 15/12/2026 (7.0.8) : messages du client non lus
   } catch(e){ console.warn("loadRdvDemandes failed", e); }
 }
 
@@ -11369,6 +11371,9 @@ async function openDemande(id){
   if(!d){ if(typeof toast==="function") toast("Demande introuvable","error"); return; }
   // 2026-10-30 (RDV sur mesure v2) : demande à traiter -> fenêtre « Répondre à la demande » (1 à 3 options) ;
   // proposition au nouveau format -> suivi (options, choix, paiement). Ancien format : vues d'origine ci-dessous.
+  // 15/12/2026 (7.0.8) : demande en attente -> écran de la demande avec le fil d'échange, puis « Faire une proposition »
+  // (« Proposer un autre horaire » / « Nouvelle proposition » gardent l'accès direct au formulaire, pré-rempli)
+  if(d.status==="pending" && typeof lxSmDemandeEcran==="function" && !(window._lxSmPrefill&&window._lxSmPrefill[d.id])){ lxSmDemandeEcran(d); return; }
   if(d.status==="pending" && typeof lxSmOuvrir==="function"){ lxSmOuvrir(d); return; }
   if(Number(d.proposal_version)===2 && typeof lxSmSuivi==="function"){ lxSmSuivi(d); return; }
 
@@ -11412,6 +11417,7 @@ async function openDemande(id){
     h += '<div style="font-size:13px;color:var(--text2);background:rgba(255,255,255,.03);border-radius:8px;padding:10px;line-height:1.5">'+escapeHtml(d.dispo_text)+'</div>';
   }
   h += '</div>';
+  if(typeof lxSmFilBloc==="function") h += lxSmFilBloc(); // 15/12/2026 (7.0.8) : fil d'échange
 
   if(isHistorique){
     if(d.proposed_data){
@@ -11443,6 +11449,7 @@ async function openDemande(id){
 
   // Init des computeds
   setTimeout(function(){ try { updateDemandePropTotals(); } catch(_eT) {} }, 50); // 01/11 : vue historique sans formulaire
+  try{ if(typeof lxSmFilCharger==="function") lxSmFilCharger(d.id); }catch(_eF){}
 }
 
 function escapeHtml(s){ return String(s||"").replace(/[&<>"']/g, function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c];}); }
@@ -12183,6 +12190,7 @@ function lxSmSuivi(d){
     h+='</div><div style="text-align:right"><div style="font-weight:800;color:#e6c066;font-size:17px">'+_lxSmEur(o.prix_total)+'</div><span class="lxsm-chip '+so[1]+'">'+so[0]+'</span></div></div></div>'; });
   pays.forEach(function(p){ if(p.statut==="confirme") return; h+='<div style="font-size:13px;color:#ffb74d;margin:6px 0">⚠️ Paiement en trop de '+_lxSmEur(p.montant)+' : '+(p.statut==="rembourse"?'remboursé automatiquement au client':'remboursement à faire dans Stripe')+'.</div>'; });
   if(d.refuse_reason&&d.status==="refused") h+='<div style="background:rgba(248,113,113,.08);border-left:3px solid #f87171;padding:10px;border-radius:6px;font-size:13px;margin:10px 0"><b>Message du client :</b> '+_lxSmE(d.refuse_reason)+'</div>';
+  if(typeof lxSmFilBloc==="function") h+=lxSmFilBloc(); // 15/12/2026 (7.0.8) : fil d'échange
   h+='<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">';
   if(d.status==="proposed"){
     var url="https://luxyra.fr/proposal.html?t="+(d.proposal_token||"");
@@ -12194,6 +12202,7 @@ function lxSmSuivi(d){
   if(d.status==="refused"||d.status==="expired") h+='<button class="lxsm-btn go" onclick="lxSmAction(\''+d.id+'\',\'nouvelle\')">Faire une nouvelle proposition</button>';
   h+='<button class="lxsm-btn" onclick="cM()">Fermer</button></div></div></div></div>';
   document.getElementById("modal").innerHTML=h;
+  try{ if(typeof lxSmFilCharger==="function") lxSmFilCharger(d.id); }catch(_eF){}
 }
 function lxSmVoirRdv(rid){ cM(); var a=null; (AP||[]).forEach(function(x){ if(x&&(x.onlineId===rid||x.id==="online_"+rid)) a=x; }); if(a&&typeof lxOuvrirRdv==="function") lxOuvrirRdv(a.id); else go("planning"); }
 // options d'un envoi précédent -> options de la fenêtre (dates passées remplacées par demain ; prestations supprimées retirées)
@@ -12227,14 +12236,229 @@ function lxSmListe(){
   _lxSmCssOk();
   var l=(window.RDV_DEMANDES||[]).slice(), h='<div class="lxsm-bg" onclick="if(event.target===this)cM()"><div class="lxsm" style="max-width:820px" onclick="event.stopPropagation()"><div class="lxsm-in"><button class="lxsm-x" onclick="cM()">✕</button><h2 style="font-size:24px">✨ Demandes sur mesure</h2><div class="lxsm-sub">Demandes reçues de votre site et propositions envoyées (100 dernières)</div>';
   if(!l.length) h+='<div style="padding:30px;text-align:center;color:rgba(255,255,255,.5)">Aucune demande pour le moment.</div>';
+  try{ _lxSmFilCss(); }catch(_){}
   var ordre={pending:0,proposed:1,confirmed:2,refused:3,expired:4,cancelled_by_salon:5};
-  l.sort(function(a,b){ return (ordre[a.status]||9)-(ordre[b.status]||9) || String(b.created_at).localeCompare(String(a.created_at)); });
+  var _nl=function(x){ return (typeof lxSmFilNb==="function"&&lxSmFilNb(x.id)>0)?0:1; }; // 15/12/2026 (7.0.8) : demandes avec un message non lu en tête
+  l.sort(function(a,b){ return _nl(a)-_nl(b) || (ordre[a.status]||9)-(ordre[b.status]||9) || String(b.created_at).localeCompare(String(a.created_at)); });
   l.forEach(function(d){ var st=LX_SM_STATUTS[d.status]||LX_SM_STATUTS.pending, r=lxSmResume(d);
-    h+='<div class="lxsm-opt" style="cursor:pointer" onclick="cM();setTimeout(function(){openDemande(\''+d.id+'\')},60)"><div style="display:flex;justify-content:space-between;gap:10px"><div style="min-width:0"><div style="font-weight:800">'+_lxSmE(((d.client_prenom||"")+" "+(d.client_nom||"")).trim()||"Client")+'</div><div style="font-size:13px;color:rgba(255,255,255,.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">« '+_lxSmE(String(d.demande_text||"").slice(0,90))+' »</div>'+(r?'<div style="font-size:12px;color:rgba(255,255,255,.5)">'+_lxSmE(r)+'</div>':'')+'</div><div style="text-align:right;white-space:nowrap"><div style="font-size:12px;font-weight:800;color:'+st.c+'">'+st.t+'</div><div style="font-size:11px;color:rgba(255,255,255,.4)">'+new Date(d.created_at).toLocaleDateString("fr-FR")+'</div></div></div></div>'; });
+    h+='<div class="lxsm-opt" style="cursor:pointer" onclick="cM();setTimeout(function(){openDemande(\''+d.id+'\')},60)"><div style="display:flex;justify-content:space-between;gap:10px"><div style="min-width:0"><div style="font-weight:800">'+_lxSmE(((d.client_prenom||"")+" "+(d.client_nom||"")).trim()||"Client")+(typeof lxSmFilPastille==="function"?lxSmFilPastille(lxSmFilNb(d.id)):"")+'</div><div style="font-size:13px;color:rgba(255,255,255,.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">« '+_lxSmE(String(d.demande_text||"").slice(0,90))+' »</div>'+(r?'<div style="font-size:12px;color:rgba(255,255,255,.5)">'+_lxSmE(r)+'</div>':'')+'</div><div style="text-align:right;white-space:nowrap"><div style="font-size:12px;font-weight:800;color:'+st.c+'">'+st.t+'</div><div style="font-size:11px;color:rgba(255,255,255,.4)">'+new Date(d.created_at).toLocaleDateString("fr-FR")+'</div></div></div></div>'; });
   h+='</div></div></div>';
   document.getElementById("modal").innerHTML=h;
 }
 
+
+// ============================================================================
+// 15/12/2026 (7.0.8) : FIL D'ÉCHANGE d'une demande sur mesure (maquette « proposition A » validée).
+// Lecture : RPC lx_sm_fil_lire_etab ; envoi : lx_sm_fil_envoyer_etab (texte <= 1 000 caractères et / ou UNE photo
+// JPEG / PNG / WebP déposée d'abord dans le seau privé « demande-photos ») ; lu : lx_sm_fil_marquer_lu_etab.
+// Toutes les règles (fil ouvert ou fermé, plafonds, débit, photo) sont contrôlées par la base. Tout texte est échappé.
+// Base pas encore à jour (fonction absente) : aucun fil affiché, le reste de l'écran fonctionne comme avant.
+// ============================================================================
+var LX_SM_FIL_CSS=''
++'.lxsm-fil{border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:12px;margin:12px 0;background:#111015}'
++'.lxsm-fil .t{font-size:11px;letter-spacing:1.5px;color:rgba(255,255,255,.5);font-weight:800;text-transform:uppercase;margin-bottom:8px;display:flex;justify-content:space-between;gap:8px}'
++'.lxsm-fil .l{display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow:auto;padding:2px}'
++'.lxsm-fil .m{max-width:82%;padding:9px 12px;border-radius:14px;font-size:14px;line-height:1.45;white-space:pre-wrap;word-wrap:break-word}'
++'.lxsm-fil .m small{display:block;color:rgba(255,255,255,.45);font-size:11px;margin-top:3px;white-space:normal}'
++'.lxsm-fil .m.s{align-self:flex-end;background:rgba(200,168,78,.14);border:1px solid rgba(200,168,78,.35)}'
++'.lxsm-fil .m.c{align-self:flex-start;background:#1c1c20;border:1px solid rgba(255,255,255,.1)}'
++'.lxsm-fil .m img{display:block;max-width:220px;max-height:220px;border-radius:8px;margin-top:6px;cursor:zoom-in;background:#222}'
++'.lxsm-fil .v{color:rgba(255,255,255,.45);font-size:13px;text-align:center;padding:10px}'
++'.lxsm-fil .sa{display:flex;gap:8px;align-items:flex-end;margin-top:10px}'
++'.lxsm-fil textarea{flex:1;min-height:44px;max-height:140px;resize:vertical;background:#0d0d0e;border:1px solid rgba(255,255,255,.15);border-radius:14px;color:#fff;padding:10px 12px;font-size:14px;font-family:inherit}'
++'.lxsm-fil .b{border:1px solid #c8a84e;color:#e6c066;background:none;border-radius:22px;padding:10px 15px;font-size:13px;font-weight:700;white-space:nowrap;cursor:pointer}'
++'.lxsm-fil .b.go{background:#c8a84e;color:#111}.lxsm-fil .b:disabled{opacity:.5;cursor:wait}'
++'.lxsm-fil .i{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:rgba(255,255,255,.45);margin-top:6px;flex-wrap:wrap}'
++'.lxsm-fil .f{border:1px dashed rgba(255,255,255,.2);border-radius:12px;padding:10px;color:rgba(255,255,255,.6);font-size:13px;margin-top:10px;text-align:center}'
++'.lxsm-fil .e{color:#ff9b8f;font-size:13px;margin-top:6px}'
++'.lxsm-fil-pas{display:inline-block;background:#c8a84e;color:#111;border-radius:10px;padding:1px 8px;font-size:11px;font-weight:800;margin-left:6px;vertical-align:middle}';
+function _lxSmFilCss(){ if(document.getElementById("lxsmFilCss")) return; var s=document.createElement("style"); s.id="lxsmFilCss"; s.textContent=LX_SM_FIL_CSS; document.head.appendChild(s); }
+window.RDV_DEMANDE_NONLUS=window.RDV_DEMANDE_NONLUS||{};
+// messages du client non lus, par demande (pastilles de l'accueil et de la liste) ; table absente -> rien
+async function lxSmFilNonLus(){
+  try{
+    if(typeof _sb==="undefined"||!_sb||!_salonId) return;
+    var r=await _sb.from("rdv_demande_messages").select("demande_id").eq("salon_id",_salonId).eq("auteur","client").is("lu_le",null).limit(1000);
+    if(r.error) return;
+    var m={}; (r.data||[]).forEach(function(x){ m[x.demande_id]=(m[x.demande_id]||0)+1; }); window.RDV_DEMANDE_NONLUS=m;
+  }catch(_){ }
+}
+function lxSmFilNb(id){ return Number((window.RDV_DEMANDE_NONLUS||{})[id])||0; }
+function lxSmFilTotal(){ var t=0, m=window.RDV_DEMANDE_NONLUS||{}; Object.keys(m).forEach(function(k){ t+=Number(m[k])||0; }); return t; }
+function lxSmFilPastille(n){ n=Number(n)||0; return n?'<span class="lxsm-fil-pas">'+n+' nouveau'+(n>1?'x':'')+' message'+(n>1?'s':'')+'</span>':''; }
+// appelé à chaque changement des notifications (temps réel) : compteurs à jour, fil ouvert rechargé
+var _lxSmFilNotifT=null;
+function lxSmFilSurNotif(){
+  clearTimeout(_lxSmFilNotifT);
+  _lxSmFilNotifT=setTimeout(async function(){
+    await lxSmFilNonLus();
+    var s=window._lxSmFil; if(s&&document.getElementById("lxSmFil")) lxSmFilCharger(s.id,true);
+    if(window._currentPage==="home"&&typeof rHome==="function"){ try{ document.getElementById("app").innerHTML=rHome(); }catch(_){} }
+  },400);
+}
+// emplacement du fil dans un écran ; lxSmFilCharger(id) le remplit ensuite
+function lxSmFilBloc(){ _lxSmFilCss(); return '<div class="lxsm-fil" id="lxSmFil" style="display:none"></div>'; }
+function _lxSmFilHeure(iso){
+  var d=new Date(iso); if(isNaN(d)) return "";
+  var h=String(d.getHours()).padStart(2,"0")+" h "+String(d.getMinutes()).padStart(2,"0");
+  var auj=new Date(); if(d.toDateString()===auj.toDateString()) return h;
+  return d.toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit"})+" · "+h;
+}
+async function lxSmFilCharger(id, silencieux){
+  var el=document.getElementById("lxSmFil"); if(!el) return;
+  var s=window._lxSmFil; if(!s||s.id!==id) s=window._lxSmFil={id:id,data:null,photo:null,envoi:false,urls:{},err:""};
+  try{
+    var r=await _sb.rpc("lx_sm_fil_lire_etab",{p_demande:id});
+    if(r.error||!r.data||!Array.isArray(r.data.messages)){ if(!s.data){ el.style.display="none"; } return; } // base pas encore à jour (ou démonstration), ou demande d'un autre établissement
+    s.data=r.data;
+  }catch(e){ if(!s.data){ el.style.display="none"; } return; }
+  el.style.display="";
+  var _foc=document.activeElement&&document.activeElement.id==="lxSmFilTxt";
+  lxSmFilRendre(silencieux&&_foc);
+  // messages du client non lus -> lus (et notifications associées)
+  var nl=((s.data&&s.data.messages)||[]).some(function(m){ return m.auteur==="client"; }) && lxSmFilNb(id)>0;
+  if(nl){ try{ await _sb.rpc("lx_sm_fil_marquer_lu_etab",{p_demande:id}); }catch(_){ } window.RDV_DEMANDE_NONLUS[id]=0; try{ window._notifBadgeCache&&(window._notifBadgeCache.t=0); if(typeof updateNotifBadge==="function") updateNotifBadge(); }catch(_){ } }
+  // relecture toutes les 20 s tant que le fil est affiché
+  clearTimeout(s.minuterie);
+  s.minuterie=setTimeout(function(){ var e2=document.getElementById("lxSmFil"); if(e2&&window._lxSmFil&&window._lxSmFil.id===id&&!window._lxSmFil.envoi) lxSmFilCharger(id,true); },20000);
+}
+function lxSmFilRendre(listeSeule){
+  var el=document.getElementById("lxSmFil"), s=window._lxSmFil; if(!el||!s||!s.data) return;
+  var d=getDemande(s.id)||{}, prenom=String(d.client_prenom||"").trim()||"Client";
+  var msgs=s.data.messages||[], ouvert=s.data.etat==="ouvert", lim=s.data.limites||{};
+  var saisie=document.getElementById("lxSmFilTxt"), garde=saisie?saisie.value:(s.brouillon||"");
+  var h='<div class="t"><span>Échanges avec le client</span><span>'+(ouvert?'':'fermé')+'</span></div><div class="l" id="lxSmFilListe">';
+  if(!msgs.length) h+='<div class="v">'+(ouvert?'Aucun message pour l’instant. Posez une question au client avant de faire votre proposition : il est prévenu par e-mail.':'Aucun message.')+'</div>';
+  msgs.forEach(function(m){
+    var moi=m.auteur==="etablissement";
+    h+='<div class="m '+(moi?'s':'c')+'">'+_lxSmE(m.texte||"");
+    if(m.photo) h+='<img alt="Photo" data-ph="'+_lxAttr(m.photo)+'" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onclick="lxSmFilPhoto(this.getAttribute(\'data-ph\'))">';
+    h+='<small>'+(moi?'Vous':_lxSmE(prenom))+' · '+_lxSmE(_lxSmFilHeure(m.le))+(moi&&m.lu?' · lu':'')+'</small></div>';
+  });
+  h+='</div>';
+  if(listeSeule&&document.getElementById("lxSmFilListe")){ var _l=document.getElementById("lxSmFilListe"), _tmp=document.createElement("div"); _tmp.innerHTML=h; var _n=_tmp.querySelector("#lxSmFilListe"); if(_n){ _l.innerHTML=_n.innerHTML; _l.scrollTop=_l.scrollHeight; lxSmFilSigner(); } return; }
+  if(ouvert){
+    h+='<div class="sa"><textarea id="lxSmFilTxt" maxlength="1000" rows="2" placeholder="Écrire au client…" oninput="lxSmFilCompte()">'+_lxSmE(garde)+'</textarea>';
+    h+='<label class="b" title="Joindre une photo (JPEG, PNG ou WebP)" style="display:inline-flex;align-items:center">Photo<input type="file" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="lxSmFilChoisirPhoto(this)"></label>';
+    h+='<button class="b go" id="lxSmFilGo" onclick="lxSmFilEnvoyer()"'+(s.envoi?' disabled':'')+'>'+(s.envoi?'Envoi…':'Envoyer')+'</button></div>';
+    h+='<div class="i"><span id="lxSmFilCpt">'+String(garde).length+' / 1000</span><span>'+(s.photo?'Photo jointe : '+_lxSmE(s.photo.nom)+' <a href="#" style="color:#ff9b8f" onclick="window._lxSmFil.photo=null;lxSmFilRendre();return false">retirer</a>':'')+'</span>'
+      +(Number(lim.restants)<=5?'<span>Il vous reste '+Number(lim.restants)+' message'+(Number(lim.restants)>1?'s':'')+' pour cette demande.</span>':'<span>Le client est prévenu par e-mail.</span>')+'</div>';
+  } else {
+    h+='<div class="f">'+_lxSmE(s.data.etat_texte||"Échange fermé.")+' Les messages restent lisibles.</div>';
+  }
+  if(s.err) h+='<div class="e">'+_lxSmE(s.err)+'</div>';
+  el.innerHTML=h;
+  var l=document.getElementById("lxSmFilListe"); if(l) l.scrollTop=l.scrollHeight;
+  lxSmFilSigner();
+}
+function lxSmFilCompte(){ var t=document.getElementById("lxSmFilTxt"), c=document.getElementById("lxSmFilCpt"); if(t&&c) c.textContent=t.value.length+" / 1000"; if(window._lxSmFil&&t) window._lxSmFil.brouillon=t.value; }
+async function _lxSmFilUrls(chemins){
+  var s=window._lxSmFil||{urls:{}}, t=Date.now(), manque=chemins.filter(function(c){ var u=s.urls[c]; return !u||u.exp<t+60000; });
+  if(manque.length){ try{ var r=await _sb.storage.from("demande-photos").createSignedUrls(manque,600); (r.data||[]).forEach(function(x){ if(x&&x.signedUrl&&x.path) s.urls[x.path]={url:x.signedUrl,exp:t+600000}; }); }catch(_){ } }
+  var o={}; chemins.forEach(function(c){ if(s.urls[c]) o[c]=s.urls[c].url; }); return o;
+}
+async function lxSmFilSigner(){
+  var el=document.getElementById("lxSmFil"); if(!el) return;
+  var imgs=el.querySelectorAll("img[data-ph]"); if(!imgs.length) return;
+  var ch=[]; Array.prototype.forEach.call(imgs,function(i){ ch.push(i.getAttribute("data-ph")); });
+  var u=await _lxSmFilUrls(ch);
+  Array.prototype.forEach.call(imgs,function(i){ var x=u[i.getAttribute("data-ph")]; if(x&&/^https?:\/\//.test(x)) i.src=x; else i.alt="Photo indisponible"; });
+}
+async function lxSmFilPhoto(ch){
+  var w=window.open("about:blank","_blank"); var u=(await _lxSmFilUrls([ch]))[ch];
+  if(!u){ if(w) w.close(); showAlert("Photo indisponible","error"); return; }
+  if(w){ try{ w.opener=null; }catch(_){ } w.location.href=u; } else location.href=u;
+}
+async function _lxSmFilTypeReel(f){
+  try{ var b=new Uint8Array(await f.slice(0,12).arrayBuffer());
+    if(b[0]===0x89&&b[1]===0x50&&b[2]===0x4E&&b[3]===0x47) return "image/png";
+    if(b[0]===0xFF&&b[1]===0xD8&&b[2]===0xFF) return "image/jpeg";
+    if(b[0]===0x52&&b[1]===0x49&&b[2]===0x46&&b[3]===0x46&&b[8]===0x57&&b[9]===0x45&&b[10]===0x42&&b[11]===0x50) return "image/webp";
+  }catch(_){ }
+  return null;
+}
+// grande photo -> réduite (1 600 px, JPEG) pour rester sous 3 Mo
+function _lxSmFilReduire(f){
+  return new Promise(function(ok){
+    try{ var u=URL.createObjectURL(f), im=new Image();
+      im.onload=function(){ var k=Math.min(1,1600/Math.max(im.width,im.height)), c=document.createElement("canvas"); c.width=Math.round(im.width*k); c.height=Math.round(im.height*k);
+        c.getContext("2d").drawImage(im,0,0,c.width,c.height); URL.revokeObjectURL(u); c.toBlob(function(b){ ok(b); },"image/jpeg",0.85); };
+      im.onerror=function(){ URL.revokeObjectURL(u); ok(null); }; im.src=u;
+    }catch(_){ ok(null); }
+  });
+}
+async function lxSmFilChoisirPhoto(inp){
+  var s=window._lxSmFil, f=inp&&inp.files&&inp.files[0]; if(!s||!f) return;
+  var t=await _lxSmFilTypeReel(f);
+  if(!t){ s.err="Seules les photos JPEG, PNG ou WebP sont acceptées."; lxSmFilRendre(); return; }
+  var blob=f, type=t;
+  if(f.size>1500000){ var r=await _lxSmFilReduire(f); if(r){ blob=r; type="image/jpeg"; } }
+  if(blob.size>3145728){ s.err="Photo trop lourde : 3 Mo au maximum."; lxSmFilRendre(); return; }
+  s.err=""; s.photo={blob:blob,type:type,nom:String(f.name||"photo").slice(0,60)}; lxSmFilRendre();
+}
+function _lxSmFilUuid(){ if(window.crypto&&crypto.randomUUID) return crypto.randomUUID(); var b=crypto.getRandomValues(new Uint8Array(16)); b[6]=(b[6]&15)|64; b[8]=(b[8]&63)|128; var h=Array.prototype.map.call(b,function(x){ return ("0"+x.toString(16)).slice(-2); }).join(""); return h.slice(0,8)+"-"+h.slice(8,12)+"-"+h.slice(12,16)+"-"+h.slice(16,20)+"-"+h.slice(20); }
+async function lxSmFilEnvoyer(){
+  var s=window._lxSmFil; if(!s||s.envoi) return;
+  var t=document.getElementById("lxSmFilTxt"), texte=t?t.value.trim():"";
+  if(!texte&&!s.photo){ s.err="Écrivez un message ou joignez une photo."; lxSmFilRendre(); return; }
+  if(texte.length>1000){ s.err="Message trop long : 1 000 caractères au maximum."; lxSmFilRendre(); return; }
+  s.envoi=true; s.err=""; s.brouillon=t?t.value:""; lxSmFilRendre();
+  var d=getDemande(s.id)||{}, chemin=null, type=null;
+  try{
+    if(s.photo){
+      type=s.photo.type; chemin=(d.salon_id||_salonId)+"/"+s.id+"/"+_lxSmFilUuid()+"."+({"image/jpeg":"jpg","image/png":"png","image/webp":"webp"})[type];
+      var up=await _sb.storage.from("demande-photos").upload(chemin,s.photo.blob,{contentType:type,upsert:false,cacheControl:"3600"});
+      if(up.error) throw new Error("Photo non envoyée : "+up.error.message);
+    }
+    var r=await _sb.rpc("lx_sm_fil_envoyer_etab",{p_demande:s.id,p_texte:texte,p_photo:chemin,p_photo_type:type});
+    if(r.error){ if(chemin){ try{ await _sb.storage.from("demande-photos").remove([chemin]); }catch(_){ } } throw new Error(r.error.message||"Message non envoyé"); }
+    s.data=r.data; s.photo=null; s.brouillon=""; s.envoi=false; var t2=document.getElementById("lxSmFilTxt"); if(t2) t2.value="";
+    lxSmFilRendre();
+  }catch(e){ s.envoi=false; s.err=String((e&&e.message)||e); lxSmFilRendre(); }
+}
+// écran d'une demande EN ATTENTE : client, demande, fil, puis « Faire une proposition » / « Refuser la demande »
+function lxSmDemandeEcran(d){
+  _lxSmCssOk(); _lxSmFilCss();
+  var nom=((d.client_prenom||"")+" "+(d.client_nom||"")).trim()||"Client";
+  var recu=new Date(d.created_at);
+  var h='<div class="lxsm-bg" onclick="if(event.target===this)cM()"><div class="lxsm" style="max-width:760px" onclick="event.stopPropagation()"><div class="lxsm-in">';
+  h+='<button class="lxsm-x" onclick="cM()" title="Fermer">✕</button><h2 style="font-size:24px">Demande sur mesure</h2>';
+  h+='<div class="lxsm-card" style="margin:12px 0"><div style="font-weight:800;font-size:16px">'+_lxSmE(nom)+' <span style="font-size:13px;font-weight:400;color:rgba(255,255,255,.5)">— demande du '+_lxSmE(recu.toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit"}))+'</span></div>';
+  h+='<div style="margin-top:8px;white-space:pre-wrap">« '+_lxSmE(d.demande_text||"")+' »</div>';
+  if(d.dispo_text) h+='<div style="margin-top:6px;color:rgba(255,255,255,.65);white-space:pre-wrap">Disponibilités : '+_lxSmE(d.dispo_text)+'</div>';
+  h+='<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">';
+  if(d.client_tel) h+='<a class="lxsm-btn" style="text-decoration:none;padding:9px 14px" href="tel:'+_lxAttr(String(d.client_tel).replace(/\s/g,""))+'">Appeler</a>';
+  if(d.client_email) h+='<a class="lxsm-btn" style="text-decoration:none;padding:9px 14px" href="mailto:'+_lxAttr(d.client_email)+'">E-mail</a>';
+  h+='</div></div>';
+  h+=lxSmFilBloc();
+  h+='<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="lxsm-btn go" onclick="lxSmFaireProposition(\''+d.id+'\')">Faire une proposition</button><button class="lxsm-btn" style="color:#f87171;border-color:rgba(248,113,113,.4)" onclick="lxSmRefuserDemande(\''+d.id+'\')">Refuser la demande</button></div>';
+  h+='</div></div></div>';
+  document.getElementById("modal").innerHTML=h;
+  lxSmFilCharger(d.id);
+}
+function lxSmFaireProposition(id){ var d=getDemande(id); if(!d) return; window._lxSmFil=null; cM(); lxSmOuvrir(d); }
+// refus d'une demande en attente : message facultatif envoyé dans le fil (le client est prévenu par e-mail), puis demande annulée
+function lxSmRefuserDemande(id){
+  var d=getDemande(id); if(!d) return;
+  var h='<div class="mbg" id="lxSmRefus" style="z-index:260" onclick="if(event.target===this)this.remove()"><div class="mbox" onclick="event.stopPropagation()" style="max-width:460px"><h3 style="margin:0 0 8px">Refuser la demande ?</h3>';
+  h+='<div style="font-size:13px;color:var(--text2);margin-bottom:10px">Le client ne pourra plus vous écrire sur cette demande. Écrivez-lui un mot si vous le souhaitez : il le recevra par e-mail.</div>';
+  h+='<textarea id="lxSmRefusTxt" maxlength="1000" rows="3" placeholder="Message au client (facultatif)" style="width:100%;box-sizing:border-box;padding:10px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.15);color:#fff;font-family:inherit"></textarea>';
+  h+='<div id="lxSmRefusErr" style="color:#ff9b8f;font-size:13px;margin-top:6px"></div><div style="display:flex;gap:8px;margin-top:12px"><button class="btn bs" style="flex:1" onclick="document.getElementById(\'lxSmRefus\').remove()">Garder la demande</button><button class="btn bs" id="lxSmRefusGo" style="flex:1;color:#f87171;border-color:rgba(248,113,113,.4)" onclick="lxSmRefuserConfirmer(\''+id+'\')">Refuser la demande</button></div></div></div>';
+  var w=document.createElement("div"); w.innerHTML=h; document.body.appendChild(w.firstChild);
+}
+async function lxSmRefuserConfirmer(id){
+  var b=document.getElementById("lxSmRefusGo"), e=document.getElementById("lxSmRefusErr"), t=document.getElementById("lxSmRefusTxt"), txt=t?t.value.trim():"";
+  if(b){ b.disabled=true; b.textContent="Envoi…"; }
+  try{
+    if(txt){ var m=await _sb.rpc("lx_sm_fil_envoyer_etab",{p_demande:id,p_texte:txt,p_photo:null,p_photo_type:null}); if(m.error) throw new Error(m.error.message); }
+    var r=await _sb.from("rdv_demandes").update({status:"cancelled_by_salon"}).eq("id",id).eq("salon_id",_salonId).eq("status","pending").select("id");
+    if(r.error) throw new Error(r.error.message);
+    if(!r.data||!r.data.length) throw new Error("La demande n’est plus en attente (elle a peut-être déjà reçu une proposition).");
+    var w=document.getElementById("lxSmRefus"); if(w) w.remove();
+    window._lxSmFil=null; cM(); if(typeof toast==="function") toast("Demande refusée","success");
+    await loadRdvDemandes(); if(window._currentPage==="home") try{ document.getElementById("app").innerHTML=rHome(); }catch(_){ }
+  }catch(err){ if(e) e.textContent=String((err&&err.message)||err); if(b){ b.disabled=false; b.textContent="Refuser la demande"; } }
+}
 
 // 30/11/2026 : paiement d'abonnement en retard (statut past_due) -> carte sur l'accueil (maquette C validée le 30/11).
 // Responsable de l'établissement seulement ; non masquable ; disparaît seule dès que le paiement passe. Lecture seule (statut, date).
@@ -12317,11 +12541,14 @@ function rHome(){
   // === Bandeau "Demandes sur mesure en attente" ===
   var pendingDemandes = (window.RDV_DEMANDES||[]).filter(function(x){return x.status==="pending";});
   var _smEnCours = (window.RDV_DEMANDES||[]).filter(function(x){return x.status==="proposed";}); // 2026-10-30 (sur mesure v2) : propositions en attente du client
-  if(pendingDemandes.length || _smEnCours.length){
-    var _smClic = pendingDemandes.length===1 && !_smEnCours.length ? 'openDemande(\''+pendingDemandes[0].id+'\')' : 'lxSmListe()';
+  var _smNL = (typeof lxSmFilTotal==="function") ? lxSmFilTotal() : 0; // 15/12/2026 (7.0.8) : messages du client non lus
+  var _smNLd = _smNL ? (window.RDV_DEMANDES||[]).filter(function(x){ return lxSmFilNb(x.id)>0; }) : [];
+  if(pendingDemandes.length || _smEnCours.length || _smNL){
+    var _smClic = (_smNLd.length===1 && pendingDemandes.length<=1 && !_smEnCours.length) ? 'openDemande(\''+_smNLd[0].id+'\')' : (pendingDemandes.length===1 && !_smEnCours.length && !_smNL ? 'openDemande(\''+pendingDemandes[0].id+'\')' : 'lxSmListe()');
     h+='<div style="background:#17130a;border:1.5px solid rgba(200,168,78,.6);box-shadow:0 4px 18px rgba(0,0,0,.5);border-radius:14px;padding:14px 16px;margin-bottom:12px;display:flex;align-items:center;gap:12px;cursor:pointer" onclick="'+_smClic+'">';
     h+='<div style="font-size:32px">✨</div>';
-    h+='<div style="flex:1"><div style="font-weight:800;font-size:15px;color:var(--gold)">'+(pendingDemandes.length?pendingDemandes.length+' demande'+(pendingDemandes.length>1?"s":"")+' sur mesure à traiter':'Demandes sur mesure')+(_smEnCours.length?' · '+_smEnCours.length+' proposition'+(_smEnCours.length>1?"s":"")+' en attente du client':'')+'</div>';
+    try{ _lxSmFilCss(); }catch(_){}
+    h+='<div style="flex:1"><div style="font-weight:800;font-size:15px;color:var(--gold)">'+(pendingDemandes.length?pendingDemandes.length+' demande'+(pendingDemandes.length>1?"s":"")+' sur mesure à traiter':'Demandes sur mesure')+(_smEnCours.length?' · '+_smEnCours.length+' proposition'+(_smEnCours.length>1?"s":"")+' en attente du client':'')+(_smNL?lxSmFilPastille(_smNL):'')+'</div>';
     if(pendingDemandes.length) h+='<div style="font-size:12px;color:rgba(255,255,255,.85);margin-top:2px">'+_lxEsc((pendingDemandes[0].client_prenom||"")+" "+(pendingDemandes[0].client_nom||""))+" — "+_lxEsc((pendingDemandes[0].demande_text||"").slice(0,60))+(pendingDemandes[0].demande_text&&pendingDemandes[0].demande_text.length>60?"…":"")+'</div>';
     else h+='<div style="font-size:12px;color:rgba(255,255,255,.85);margin-top:2px">Voir le suivi : vue, choix du client, acompte payé</div>';
     h+='</div>';
@@ -16494,6 +16721,100 @@ function _normalizeSocialUrl(input, platform){
   if(platform === "tiktok") return "https://tiktok.com/@"+handle.replace(/^@/,"");
   return v;
 }
+// ===== 15/12/2026 (7.0.8) : Réglages > Infos établissement — adresse choisie dans la liste officielle =====
+// Même service et même règle qu'inscription.html (fonctions lxAdr*) : Base Adresse Nationale (service public), deux essais
+// avant de passer à la saisie à la main, lien « Mon adresse n'apparaît pas », France seulement. Rien n'est écrit ici :
+// le choix remplit window.SALON.adr / cp / ville ; « Enregistrer » appelle saveSalonInfo() comme avant (JET 410 inchangé).
+var LX_ADR_URL="https://data.geopf.fr/geocodage/search?index=address&";
+var _lxAdrRT=null, _lxAdrRCtl=null, _lxAdrRRes=[];
+window._lxAdrR=window._lxAdrR||{mode:"vue",q:"",msg:"",ok:false};
+function lxAdrRegFrance(){ var p=window._lxPays||(typeof SALON_CONFIG!=="undefined"&&SALON_CONFIG&&SALON_CONFIG.pays)||"France"; return p==="France"; }
+function lxAdrRegHtml(){
+  var S=window.SALON||{}, st=window._lxAdrR, e=_lxEsc, h="";
+  var actuelle=[S.adr,[S.cp,S.ville].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+  if(!lxAdrRegFrance()||st.mode==="manuel"){
+    if(st.msg) h+='<div style="font-size:12px;line-height:1.5;margin:0 0 8px;color:var(--text3)">'+e(st.msg)+'</div>';
+    h+='<div class="fg"><label>Adresse</label><input id="lxAdrRAdr" value="'+_lxAttr(S.adr||"")+'" onchange="window.SALON.adr=this.value"></div>';
+    h+='<div style="display:grid;grid-template-columns:1fr 2fr;gap:10px">';
+    h+='<div class="fg"><label>CP</label><input id="lxAdrRCp" value="'+_lxAttr(S.cp||"")+'" onchange="window.SALON.cp=this.value"></div>';
+    h+='<div class="fg"><label>Ville</label><input id="lxAdrRVille" value="'+_lxAttr(S.ville||"")+'" onchange="window.SALON.ville=this.value"></div></div>';
+    if(lxAdrRegFrance()) h+='<div style="margin:-6px 0 12px"><a href="#" onclick="lxAdrRManuel(false);return false" style="color:var(--gold);font-size:12.5px">Rechercher mon adresse dans la liste officielle</a></div>';
+    return h;
+  }
+  h+='<div class="fg"><label for="lxAdrRQ">Adresse de l\u2019\u00e9tablissement</label>';
+  if(st.mode==="vue" && actuelle){
+    h+='<div style="border:1px solid '+(st.ok?'rgba(76,175,80,.45)':'var(--border,rgba(255,255,255,.12))')+';background:'+(st.ok?'rgba(76,175,80,.07)':'rgba(255,255,255,.03)')+';border-radius:10px;padding:12px;font-size:14px;line-height:1.5">';
+    h+='<div style="color:'+(st.ok?'#7fd197':'var(--text3)')+';font-size:12px;font-weight:700;margin-bottom:2px">'+(st.ok===true?'\u2713 Adresse v\u00e9rifi\u00e9e \u2014 touchez \u00ab Enregistrer \u00bb pour la garder':st.ok?'\u2713 Adresse v\u00e9rifi\u00e9e':'Adresse enregistr\u00e9e')+'</div>'+e(actuelle);
+    h+='<br><a href="#" onclick="lxAdrRModifier();return false" style="color:var(--gold);font-size:12.5px">Modifier</a></div></div>';
+    return h;
+  }
+  h+='<input id="lxAdrRQ" value="'+_lxAttr(st.q||"")+'" placeholder="Num\u00e9ro et rue, ville" autocomplete="off" oninput="lxAdrRSaisie(this.value)">';
+  h+='<div id="lxAdrRListe" style="display:none;border:1px solid var(--border,rgba(255,255,255,.12));border-radius:10px;margin-top:6px;overflow:hidden"></div>';
+  h+='<div style="font-size:12px;line-height:1.5;margin-top:6px;color:var(--text3)">Saisissez l\u2019adresse puis choisissez-la dans la liste.'+(actuelle?' Tant qu\u2019aucune adresse n\u2019est choisie, l\u2019adresse enregistr\u00e9e reste : '+e(actuelle)+'.':'')+'</div>';
+  h+='<div style="margin-top:6px;display:flex;gap:14px;flex-wrap:wrap"><a href="#" onclick="lxAdrRManuel(true);return false" style="color:var(--gold);font-size:12.5px">Mon adresse n\u2019appara\u00eet pas</a>'+(actuelle?'<a href="#" onclick="lxAdrRAnnuler();return false" style="color:var(--text3);font-size:12.5px">Garder l\u2019adresse enregistr\u00e9e</a>':'')+'</div></div>';
+  return h;
+}
+function lxAdrRRendre(){ var c=document.getElementById("lxAdrReg"); if(c) c.innerHTML=lxAdrRegHtml(); }
+async function lxAdrRChercher(q){
+  var ctl=new AbortController(), to=setTimeout(function(){ctl.abort();},5000);
+  try{ if(_lxAdrRCtl) _lxAdrRCtl.abort(); }catch(_e){} _lxAdrRCtl=ctl;
+  try{
+    var r=await fetch(LX_ADR_URL+"q="+encodeURIComponent(q)+"&limit=6&autocomplete=1",{signal:ctl.signal});
+    if(!r.ok) throw new Error("http "+r.status);
+    var d=await r.json();
+    return ((d&&d.features)||[]).map(function(f){ var p=f.properties||{}, g=(f.geometry&&f.geometry.coordinates)||[];
+      return {nom:String(p.name||""), cp:String(p.postcode||""), ville:String(p.city||""), type:String(p.type||""), score:Number(p.score)||0, lng:Number(g[0]), lat:Number(g[1]), label:String(p.label||"")}; })
+      .filter(function(x){ return x.nom && /^\d{5}$/.test(x.cp) && x.ville && x.type!=="municipality"; });
+  } finally { clearTimeout(to); }
+}
+function lxAdrRSaisie(v){
+  window._lxAdrR.q=String(v||""); clearTimeout(_lxAdrRT);
+  var box=document.getElementById("lxAdrRListe");
+  if(window._lxAdrR.q.trim().length<3){ if(box){ box.style.display="none"; box.innerHTML=""; } return; }
+  _lxAdrRT=setTimeout(lxAdrRListe,250);
+}
+async function lxAdrRListe(){
+  var st=window._lxAdrR, q=String(st.q||"").trim(), res, b0=document.getElementById("lxAdrRListe");
+  if(b0 && !b0.innerHTML){ b0.innerHTML='<div style="padding:11px 12px;font-size:13px;color:var(--text3)">Recherche en cours\u2026</div>'; b0.style.display="block"; }
+  // deux essais avant la saisie à la main : un premier appel lent ou coupé ne doit pas suffire
+  for(var n=0;n<2;n++){
+    try{ res=await lxAdrRChercher(q); break; }
+    catch(e){ if(String(st.q||"").trim()!==q) return; if(n===0) continue; }
+  }
+  if(!res){ st.mode="manuel"; st.msg="La recherche d\u2019adresse est momentan\u00e9ment indisponible : saisissez l\u2019adresse ci-dessous."; lxAdrRRendre(); return; }
+  if(String(st.q||"").trim()!==q) return;
+  _lxAdrRRes=res;
+  var box=document.getElementById("lxAdrRListe"); if(!box) return;
+  if(!res.length){ box.innerHTML='<div style="padding:11px 12px;font-size:13px;color:var(--text3)">Aucune adresse trouv\u00e9e. V\u00e9rifiez la saisie, ou touchez \u00ab Mon adresse n\u2019appara\u00eet pas \u00bb.</div>'; box.style.display="block"; return; }
+  box.innerHTML=res.map(function(x,i){ return '<div onclick="lxAdrRChoisir('+i+')" style="padding:11px 12px;font-size:14px;cursor:pointer;'+(i?'border-top:1px solid var(--border,rgba(255,255,255,.12))':'')+'">'+_lxEsc(x.nom)+'<div style="font-size:12px;color:var(--text3)">'+_lxEsc(x.cp)+' '+_lxEsc(x.ville)+'</div></div>'; }).join("");
+  box.style.display="block";
+}
+function lxAdrRChoisir(i){
+  var x=_lxAdrRRes[i]; if(!x||!window.SALON) return;
+  window.SALON.adr=x.nom; window.SALON.cp=x.cp; window.SALON.ville=x.ville;
+  window._lxAdrR={mode:"vue",q:"",msg:"",ok:true}; lxAdrRRendre();
+}
+function lxAdrRModifier(){
+  var S=window.SALON||{}; window._lxAdrR={mode:"recherche",q:[S.adr,S.cp,S.ville].filter(Boolean).join(" "),msg:"",ok:false}; lxAdrRRendre();
+  var e=document.getElementById("lxAdrRQ"); if(e){ e.focus(); lxAdrRSaisie(e.value); }
+}
+function lxAdrRAnnuler(){ window._lxAdrR={mode:"vue",q:"",msg:"",ok:false}; lxAdrRRendre(); }
+function lxAdrRManuel(oui){
+  if(oui){ var q=String(window._lxAdrR.q||"").trim(); window._lxAdrR={mode:"manuel",q:"",msg:"",ok:false}; lxAdrRRendre(); var a=document.getElementById("lxAdrRAdr"); if(a){ a.focus(); } return; }
+  lxAdrRModifier();
+}
+// garde du bouton « Enregistrer » : une adresse tapée mais pas choisie dans la liste n'est jamais enregistrée en silence
+function lxAdrRegPret(){
+  var st=window._lxAdrR||{};
+  if(lxAdrRegFrance() && st.mode==="recherche"){
+    var S=window.SALON||{}, q=String(st.q||"").trim(), act=[S.adr,S.cp,S.ville].filter(Boolean).join(" ").trim();
+    if(q && q!==act){ showAlert("Choisissez l\u2019adresse dans la liste propos\u00e9e, ou touchez \u00ab Mon adresse n\u2019appara\u00eet pas \u00bb pour la saisir \u00e0 la main.","warning"); return false; }
+    window._lxAdrR={mode:"vue",q:"",msg:"",ok:false}; lxAdrRRendre();
+  }
+  if(st.ok===true) st.ok="choisie"; // après « Enregistrer » : plus d'invitation à enregistrer
+  return true;
+}
+
 function saveSalonInfo(){
   var S=window.SALON;
   if(!S)return;
@@ -18014,10 +18335,10 @@ function rSettings(){
     h+='<div style="font-size:10px;color:var(--text3);margin-top:4px">Pour modifier, \u00e9crivez \u00e0 <a href="mailto:support@luxyra.fr?subject=Changement%20nom%20salon" style="color:var(--gold);text-decoration:underline">support@luxyra.fr</a></div></div>';
     // 2026-10-14 audit : valeurs echappees (_lxAttr) - un guillemet dans l'adresse ou le sous-titre cassait le formulaire
     h+='<div class="fg"><label>Sous-titre</label><input value="'+_lxAttr(S.sousTitre||"")+'" placeholder="Sous-titre (optionnel)" onchange="window.SALON.sousTitre=this.value"></div>';
-    h+='<div class="fg"><label>Adresse</label><input value="'+_lxAttr(S.adr||"")+'" onchange="window.SALON.adr=this.value"></div>';
-    h+='<div style="display:grid;grid-template-columns:1fr 2fr;gap:10px">';
-    h+='<div class="fg"><label>CP</label><input value="'+_lxAttr(S.cp||"")+'" onchange="window.SALON.cp=this.value"></div>';
-    h+='<div class="fg"><label>Ville</label><input value="'+_lxAttr(S.ville||"")+'" onchange="window.SALON.ville=this.value"></div></div>';
+    // 15/12/2026 (7.0.8) : adresse choisie dans la liste officielle (Base Adresse Nationale), comme à l'inscription ;
+    // saisie à la main en secours (« Mon adresse n'apparaît pas », service indisponible, établissement hors de France).
+    // Enregistrement et trace d'identité INCHANGÉS : le champ remplit seulement window.SALON.adr / cp / ville, lus par saveSalonInfo.
+    h+='<div id="lxAdrReg">'+(typeof lxAdrRegHtml==="function"?lxAdrRegHtml():'')+'</div>';
     h+='<div class="fg"><label>T\u00e9l\u00e9phone</label><input value="'+_lxAttr(S.tel||"")+'" onchange="window.SALON.tel=this.value"></div>';
     h+='<div class="fg"><label>Email</label><input value="'+_lxAttr(S.email||"")+'" onchange="window.SALON.email=this.value"></div>';
     // === R\u00e9seaux sociaux (visibles sur site public + emails confirmation) ===
@@ -18059,7 +18380,7 @@ function rSettings(){
     h+='<textarea id="noteTicketInput" maxlength="600" rows="4" style="width:100%;resize:vertical" placeholder="Ex. : Les produits peuvent \u00eatre \u00e9chang\u00e9s sous 15 jours, non ouverts, sur pr\u00e9sentation du ticket." oninput="window.SALON.noteTicket=this.value;var c=document.getElementById(\'noteTicketCount\');if(c)c.textContent=this.value.length+\'/600\'">'+escapeHtml(S.noteTicket||"")+'</textarea>';
     h+='<div style="font-size:10px;color:var(--text3);margin-top:4px">Imprim\u00e9e automatiquement en bas de tous vos tickets (et des tickets envoy\u00e9s par email). <span id="noteTicketCount">'+String(S.noteTicket||"").length+'/600</span></div></div>';
     // Save button
-    h+='<button class="btn bg bk" style="width:100%;margin-top:14px;padding:16px;font-size:16px;border-radius:14px" onclick="saveSalonInfo()">\u2705 Enregistrer les infos de l\u2019\u00e9tablissement</button>';
+    h+='<button class="btn bg bk" style="width:100%;margin-top:14px;padding:16px;font-size:16px;border-radius:14px" onclick="if(typeof lxAdrRegPret!==\'function\'||lxAdrRegPret())saveSalonInfo()">\u2705 Enregistrer les infos de l\u2019\u00e9tablissement</button>';
     // Zone "Mode test" \u2014 bouton factory reset visible UNIQUEMENT pendant la
     // p\u00e9riode d'essai (trial_end > NOW()).
     // PAS pour les plans offerts l\u00e9gitimes (= vraie prod gratuite, ex : salon
@@ -37548,7 +37869,7 @@ function exportTicketsCSV(){
 // (caractères 3, 7, 13 et 19 de la signature base64url), version du logiciel, nombre de lignes,
 // duplicatas numérotés. La signature est calculée côté serveur ; le ticket papier en reprend l'extrait.
 // =====================================================================
-var LX_VERSION="7.0.7", LX_CAISSE="C01"; // 2026-12-07 (7.0.7, MINEURE) : échappement à l'affichage du nom du client et du collaborateur dans le ticket et six fenêtres de la caisse ; boutons « client de passage » nommés et confirmation avant de remplacer une fiche choisie (rendez-vous, rendez-vous groupé, encaissement) ; aucune donnée, empreinte, chaînage, signature ni numérotation modifié. // 2026-11-18 (7.0.6, MINEURE, « Promos ») : pose automatique, à l'ajout d'un article en promo, d'une remise de ligne EXISTANTE (it.remise, modifiable ou retirable, tracée) ; remise d'une réservation en ligne en promo reprise du serveur (rdv_online.promo_detail) sur la ligne, sans nouveau calcul ; trois corrections de la remise de ligne (plus de double affichage « REMISE TICKET », remise suivie à la quantité, fusion des lignes) ; aucune donnée nouvelle enregistrée dans le ticket (items, raw_data, ticket_html : ticket imprimé « Remise ») ; formats d'empreinte, chaînage, signature et numérotation inchangés ; // 2026-11-12 (7.0.5, MINEURE) : compteur local des n° de ticket jamais repoussé par la série du serveur (900001+, paiements en ligne) ni par une ligne 90000x refusée (au chargement, nextTicketNum, _lxProchainTkNum) ; rien d'autre ne change (enregistré, scellé, imprimé, exporté) ; 2026-11-07 (7.0.4, MINEURE) : impression directe USB ESC/POS + tiroir-caisse ouvert seulement pour les espèces ; mode désactivé par défaut = impression inchangée ; contenu du ticket inchangé (texte tiré de buildTicketHTML après n° légal / signature / enregistrement du duplicata) ; 2026-11-06 (7.0.3, MINEURE) : impression plus rapide — la signature n'est plus attendue 3,5 s (elle n'arrivait jamais à temps), le n° légal garde son attente ; contenu imprimé inchangé ; // 2026-11-06 (7.0.2, MINEURE) : réglages d'impression par appareil (A4 couleur / noir et blanc, ticket 80 / 58 mm, taille du texte, logo converti, aperçu Luxyra, format des Z, ticket d'essai sans valeur), rappel de la note de prestation dès 25 € ; MISE EN PAGE SEULEMENT, contenu du ticket inchangé (buildTicketHTML, classes CSS ajoutées), aucune donnée ni fonction NF525 modifiée ; // 2026-11-06 (7.0.1, MINEURE, accord d'Alexandre) : original imprimé une seule fois puis duplicata enregistré (reçu de fin d'encaissement), n° légal et signature aussi sur l'original d'une vente directe, « Conserver 6 ans » retiré du ticket client, commune d'une prestation à domicile ; aucun format d'empreinte, chaînage, signature, numérotation ni fonction serveur modifié ; // 2026-11-05 (7.0.0) : VERSION MAJEURE (BOI § 340) — requalification des évolutions de sécurisation 6.4 → 6.8.10, nouvelle attestation (racine 7), aucun changement fonctionnel de la caisse ; // 2026-11-05 (6.8.10) : contre-audits 6.8.9 / franchise et audit des problèmes anciens — trace serveur des tickets provisoires renvoyée (JET 125), liste des provisoires figée dans la Z, bons cadeaux à 0 % conservés, table unique des moyens de paiement, n° légal dans le compte client, duplicata de Z strict, PS retiré, config en objet. // 2026-11-05 (6.8.9) : audit v2 — trame « simulation » en mode test, prix unitaire, suivi des tickets provisoires, purge d'essai sans coupure de déclencheur. // 2026-11-05 (6.8.8) : n° légal imprimé, notice et contrôle serveur des archives (audit du 05/11). // 2026-10-29 (-9) : 6.8.7 = factures clients, réserves du contre-audit du lot 4 (lot 4b) : bon à usage unique = ligne « Bon cadeau … (réglé lors de l'achat du bon) » (jamais une remise, TVA acquittée à la vente du bon), remise de ligne détaillée (prix unitaire brut, remise, net) sur la facture et le XML EN 16931, numérotation F-/A- unique expliquée ; aucun calcul de caisse modifié (version MINEURE, dossier docs/dossier-attestation-version-mineure-6.8.7.md) ; 2026-10-28 (-8) : 6.8.6 = protections après enregistrement (lot 4 de l'audit indépendant : M4 colonnes figées des tickets, annulation = contre-ticket ; M10 bons cadeaux : solde dérivé des tickets, journal scellé ; M9 conditions des devis ; mineurs : FEC test, rapport / FEC, lien bon-ticket, Stripe, arrondis, factures clients). // 2026-10-28 : 6.8.5 = règle TVA UNIQUE dans tous les documents (lot 3 de l'audit indépendant, constats M1/M2/M3) : HT et TVA = somme, par taux, des montants enregistrés sur chaque ticket (Z, clôtures, rapport, Excel, ZIP, FEC, EBP / Quadratus, e-mail au comptable, statistiques) ; une ligne de TVA par taux sur le ticket imprimé et le duplicata ; ventilation figée dans le ticket (raw_data.lxTva, hors empreinte) ; documents d'une période passée calculés avec les valeurs ENREGISTRÉES (jamais au taux actuel). Formats d'empreinte, chaînage, signatures, numérotation et JET inchangés (BOI-TVA-DECLA-30-10-30 § 340 : version MINEURE). 2026-10-28 (-6) : 6.8.4 = corrections du contre-audit 3 (6.8.0 à 6.8.3 jamais publiées) : forçage de clôture soumis à un délai serveur de 5 minutes entre deux contrôles (contrôle refait au moment du forçage, heure possible affichée), journées retenues de plus de 60 jours signalées sur la carte « Caisse » (déblocage par l'administrateur Luxyra). 2026-10-28 (-5) : 6.8.3 = corrections du contre-audit final (6.8.0 à 6.8.2 jamais publiées) : journée retenue (ventes encaissées non transmises) -> Z refusée avec cause et marche à suivre, forçage tracé par un administrateur (lx_z_forcer), clôtures dans l'ordre des dates, carte « Caisse » de l'accueil ; date réelle d'une vente reportée SCELLÉE dans le ticket (items[0].lxRep, champ couvert par l'empreinte, format inchangé) ; exports à la date du journal avec la liste des ventes reportées ; seuil de version du serveur 6.8.3 (BOI-TVA-DECLA-30-10-30 § 340 : version MINEURE). 2026-10-28 (-4) : 6.8.2 = corrections du contre-audit (6.8.0 et 6.8.1 jamais publiées) : un ticket encaissé n'est plus jamais abandonné par la file de secours (vente d'une journée déjà close enregistrée sur la journée ouverte, date réelle de vente en mention ; clôture forcée = ticket gardé en file), seuil de version de référence du serveur ; formats de hash, chaînage, signatures et clôtures inchangés (BOI-TVA-DECLA-30-10-30 § 340 : version MINEURE). 2026-10-28 (-3) : 6.8.1 = corrections de l'audit de la 6.8.0 (jamais publiée) : version transmise dans chaque ticket (raw_data.lxVersion) et contrôlée par le serveur, série de n° imprimés propre au serveur (900001+) exclue du compteur des appareils ; formats de hash, chaînage et signatures inchangés (BOI-TVA-DECLA-30-10-30 § 340). 2026-10-28 (-2) : 6.8.0 = version MINEURE (recettes encaissées en ligne enregistrées par le serveur au paiement confirmé, avec la MÊME chaîne de numérotation, empreinte, sceau et signature ; BOI-TVA-DECLA-30-10-30 § 340 : aucune fonction d'inaltérabilité, de sécurisation, de conservation ou d'archivage modifiée). 6.7.0 = version MINEURE (bons cadeaux à usage unique / multiple, CGI art. 256 ter) : formats de hash, chaînage et signatures inchangés (BOI-TVA-DECLA-30-10-30 § 340)
+var LX_VERSION="7.0.8", LX_CAISSE="C01"; // 2026-12-15 (7.0.8, MINEURE) : fil d'échange établissement / client sur les demandes sur mesure (écran de la demande, pastilles « nouveau message » sur l'accueil et dans la liste, notification du client) ; adresse de l'établissement choisie dans la liste officielle (Base Adresse Nationale) dans Réglages > Infos établissement, enregistrement et trace d'identité (JET 410) inchangés ; aucune fonction de ticket, numérotation, empreinte, signature, clôture, TVA ni remboursement modifiée. // 2026-12-07 (7.0.7, MINEURE) : échappement à l'affichage du nom du client et du collaborateur dans le ticket et six fenêtres de la caisse ; boutons « client de passage » nommés et confirmation avant de remplacer une fiche choisie (rendez-vous, rendez-vous groupé, encaissement) ; aucune donnée, empreinte, chaînage, signature ni numérotation modifié. // 2026-11-18 (7.0.6, MINEURE, « Promos ») : pose automatique, à l'ajout d'un article en promo, d'une remise de ligne EXISTANTE (it.remise, modifiable ou retirable, tracée) ; remise d'une réservation en ligne en promo reprise du serveur (rdv_online.promo_detail) sur la ligne, sans nouveau calcul ; trois corrections de la remise de ligne (plus de double affichage « REMISE TICKET », remise suivie à la quantité, fusion des lignes) ; aucune donnée nouvelle enregistrée dans le ticket (items, raw_data, ticket_html : ticket imprimé « Remise ») ; formats d'empreinte, chaînage, signature et numérotation inchangés ; // 2026-11-12 (7.0.5, MINEURE) : compteur local des n° de ticket jamais repoussé par la série du serveur (900001+, paiements en ligne) ni par une ligne 90000x refusée (au chargement, nextTicketNum, _lxProchainTkNum) ; rien d'autre ne change (enregistré, scellé, imprimé, exporté) ; 2026-11-07 (7.0.4, MINEURE) : impression directe USB ESC/POS + tiroir-caisse ouvert seulement pour les espèces ; mode désactivé par défaut = impression inchangée ; contenu du ticket inchangé (texte tiré de buildTicketHTML après n° légal / signature / enregistrement du duplicata) ; 2026-11-06 (7.0.3, MINEURE) : impression plus rapide — la signature n'est plus attendue 3,5 s (elle n'arrivait jamais à temps), le n° légal garde son attente ; contenu imprimé inchangé ; // 2026-11-06 (7.0.2, MINEURE) : réglages d'impression par appareil (A4 couleur / noir et blanc, ticket 80 / 58 mm, taille du texte, logo converti, aperçu Luxyra, format des Z, ticket d'essai sans valeur), rappel de la note de prestation dès 25 € ; MISE EN PAGE SEULEMENT, contenu du ticket inchangé (buildTicketHTML, classes CSS ajoutées), aucune donnée ni fonction NF525 modifiée ; // 2026-11-06 (7.0.1, MINEURE, accord d'Alexandre) : original imprimé une seule fois puis duplicata enregistré (reçu de fin d'encaissement), n° légal et signature aussi sur l'original d'une vente directe, « Conserver 6 ans » retiré du ticket client, commune d'une prestation à domicile ; aucun format d'empreinte, chaînage, signature, numérotation ni fonction serveur modifié ; // 2026-11-05 (7.0.0) : VERSION MAJEURE (BOI § 340) — requalification des évolutions de sécurisation 6.4 → 6.8.10, nouvelle attestation (racine 7), aucun changement fonctionnel de la caisse ; // 2026-11-05 (6.8.10) : contre-audits 6.8.9 / franchise et audit des problèmes anciens — trace serveur des tickets provisoires renvoyée (JET 125), liste des provisoires figée dans la Z, bons cadeaux à 0 % conservés, table unique des moyens de paiement, n° légal dans le compte client, duplicata de Z strict, PS retiré, config en objet. // 2026-11-05 (6.8.9) : audit v2 — trame « simulation » en mode test, prix unitaire, suivi des tickets provisoires, purge d'essai sans coupure de déclencheur. // 2026-11-05 (6.8.8) : n° légal imprimé, notice et contrôle serveur des archives (audit du 05/11). // 2026-10-29 (-9) : 6.8.7 = factures clients, réserves du contre-audit du lot 4 (lot 4b) : bon à usage unique = ligne « Bon cadeau … (réglé lors de l'achat du bon) » (jamais une remise, TVA acquittée à la vente du bon), remise de ligne détaillée (prix unitaire brut, remise, net) sur la facture et le XML EN 16931, numérotation F-/A- unique expliquée ; aucun calcul de caisse modifié (version MINEURE, dossier docs/dossier-attestation-version-mineure-6.8.7.md) ; 2026-10-28 (-8) : 6.8.6 = protections après enregistrement (lot 4 de l'audit indépendant : M4 colonnes figées des tickets, annulation = contre-ticket ; M10 bons cadeaux : solde dérivé des tickets, journal scellé ; M9 conditions des devis ; mineurs : FEC test, rapport / FEC, lien bon-ticket, Stripe, arrondis, factures clients). // 2026-10-28 : 6.8.5 = règle TVA UNIQUE dans tous les documents (lot 3 de l'audit indépendant, constats M1/M2/M3) : HT et TVA = somme, par taux, des montants enregistrés sur chaque ticket (Z, clôtures, rapport, Excel, ZIP, FEC, EBP / Quadratus, e-mail au comptable, statistiques) ; une ligne de TVA par taux sur le ticket imprimé et le duplicata ; ventilation figée dans le ticket (raw_data.lxTva, hors empreinte) ; documents d'une période passée calculés avec les valeurs ENREGISTRÉES (jamais au taux actuel). Formats d'empreinte, chaînage, signatures, numérotation et JET inchangés (BOI-TVA-DECLA-30-10-30 § 340 : version MINEURE). 2026-10-28 (-6) : 6.8.4 = corrections du contre-audit 3 (6.8.0 à 6.8.3 jamais publiées) : forçage de clôture soumis à un délai serveur de 5 minutes entre deux contrôles (contrôle refait au moment du forçage, heure possible affichée), journées retenues de plus de 60 jours signalées sur la carte « Caisse » (déblocage par l'administrateur Luxyra). 2026-10-28 (-5) : 6.8.3 = corrections du contre-audit final (6.8.0 à 6.8.2 jamais publiées) : journée retenue (ventes encaissées non transmises) -> Z refusée avec cause et marche à suivre, forçage tracé par un administrateur (lx_z_forcer), clôtures dans l'ordre des dates, carte « Caisse » de l'accueil ; date réelle d'une vente reportée SCELLÉE dans le ticket (items[0].lxRep, champ couvert par l'empreinte, format inchangé) ; exports à la date du journal avec la liste des ventes reportées ; seuil de version du serveur 6.8.3 (BOI-TVA-DECLA-30-10-30 § 340 : version MINEURE). 2026-10-28 (-4) : 6.8.2 = corrections du contre-audit (6.8.0 et 6.8.1 jamais publiées) : un ticket encaissé n'est plus jamais abandonné par la file de secours (vente d'une journée déjà close enregistrée sur la journée ouverte, date réelle de vente en mention ; clôture forcée = ticket gardé en file), seuil de version de référence du serveur ; formats de hash, chaînage, signatures et clôtures inchangés (BOI-TVA-DECLA-30-10-30 § 340 : version MINEURE). 2026-10-28 (-3) : 6.8.1 = corrections de l'audit de la 6.8.0 (jamais publiée) : version transmise dans chaque ticket (raw_data.lxVersion) et contrôlée par le serveur, série de n° imprimés propre au serveur (900001+) exclue du compteur des appareils ; formats de hash, chaînage et signatures inchangés (BOI-TVA-DECLA-30-10-30 § 340). 2026-10-28 (-2) : 6.8.0 = version MINEURE (recettes encaissées en ligne enregistrées par le serveur au paiement confirmé, avec la MÊME chaîne de numérotation, empreinte, sceau et signature ; BOI-TVA-DECLA-30-10-30 § 340 : aucune fonction d'inaltérabilité, de sécurisation, de conservation ou d'archivage modifiée). 6.7.0 = version MINEURE (bons cadeaux à usage unique / multiple, CGI art. 256 ter) : formats de hash, chaînage et signatures inchangés (BOI-TVA-DECLA-30-10-30 § 340)
 window.LX_SIG_CACHE=window.LX_SIG_CACHE||{};
 function _lxSigExtrait(sg){ sg=String(sg||""); return [3,7,13,19].map(function(i){ return sg.charAt(i-1)||""; }).join(""); }
 async function _lxSignerMaintenant(){
@@ -46998,7 +47319,7 @@ function setupRealtime(){
   
   // Subscribe to appointments changes
   
-  try{_sb.channel('lx_notif_'+_salonId).on('postgres_changes',{event:'*',schema:'public',table:'notifications',filter:'salon_id=eq.'+_salonId},function(){window._notifBadgeCache.t=0;updateNotifBadge();var m=document.getElementById('modal');if(m&&m.style.display!=='none'&&typeof showNotifs==='function'){var mb=m.querySelector('.mbox h3');if(mb&&mb.textContent.indexOf('Notifications')>=0)showNotifs();}}).subscribe();}catch(e){console.warn('lx_notif sub',e);}
+  try{_sb.channel('lx_notif_'+_salonId).on('postgres_changes',{event:'*',schema:'public',table:'notifications',filter:'salon_id=eq.'+_salonId},function(){window._notifBadgeCache.t=0;updateNotifBadge();try{if(typeof lxSmFilSurNotif==='function')lxSmFilSurNotif();}catch(_eF){}var m=document.getElementById('modal');if(m&&m.style.display!=='none'&&typeof showNotifs==='function'){var mb=m.querySelector('.mbox h3');if(mb&&mb.textContent.indexOf('Notifications')>=0)showNotifs();}}).subscribe();}catch(e){console.warn('lx_notif sub',e);}
 
   var channel=_sb.channel("salon_"+_salonId)
     .on("postgres_changes",{event:"*",schema:"public",table:"appointments",filter:"salon_id=eq."+_salonId},function(payload){
