@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Relier le terminal de paiement — Aide Luxyra</title>
+<meta name="description" content="Envoyer le montant carte de la caisse au terminal de paiement, sans le retaper : réglage du terminal, application Luxyra Terminal, code d&#x27;appairage, essai à 1 €.">
+<link rel="canonical" href="https://luxyra.fr/aide/terminal-de-paiement">
+<link rel="icon" href="/icon-192.png" type="image/png">
+<meta property="og:title" content="Relier le terminal de paiement — Aide Luxyra"><meta property="og:description" content="Envoyer le montant carte de la caisse au terminal de paiement, sans le retaper : réglage du terminal, application Luxyra Terminal, code d&#x27;appairage, essai à 1 €."><meta property="og:image" content="https://luxyra.fr/aide/img/terminal_paiement.webp"><meta property="og:locale" content="fr_FR">
+<link rel="stylesheet" href="https://luxyra.fr/fonts/luxyra-fonts.css">
+<style>
+:root{
+--bg:#060609;--bg2:#0c0c12;--card:rgba(18,18,28,.85);
+--gold:#d4a843;--gold2:#b8960f;--gold-glow:rgba(212,168,67,.08);
+--text:#e8e4dc;--text2:#9a9590;--text3:#5c5854;
+--border:rgba(212,168,67,.12);
+--green:#4ade80;--blue:#60a5fa;
+--f1:'DM Sans',system-ui,sans-serif;--f2:'Cormorant Garamond',Georgia,serif;
+--max:900px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:var(--f1);line-height:1.6;overflow-x:hidden}
+a{color:var(--gold);text-decoration:none}
+
+nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:14px 28px;display:flex;align-items:center;justify-content:space-between;background:rgba(6,6,9,.92);backdrop-filter:blur(20px);border-bottom:1px solid var(--border)}
+.n-logo{display:flex;align-items:center;gap:10px;font-family:var(--f2);font-size:24px;font-weight:700;color:var(--gold)}
+.n-logo img{border-radius:8px}
+.n-links{display:flex;align-items:center;gap:28px}
+.n-links a{color:var(--text2);font-size:13px;font-weight:500;transition:color .2s}
+.n-links a:hover{color:var(--text)}
+.n-cta{padding:9px 22px;border-radius:10px;background:rgba(212,168,67,.12);border:1.5px solid var(--gold);color:var(--gold);font-weight:700;font-size:13px}
+.burger{display:none;background:none;border:none;color:var(--text);font-size:24px;cursor:pointer;position:relative;z-index:101}
+@media(max-width:900px){
+  .n-links{display:none;position:fixed;top:0;left:0;right:0;height:100vh;height:100dvh;overflow-y:auto;background:#060609;flex-direction:column;justify-content:flex-start;gap:32px;z-index:99;padding:90px 24px 40px} /* 2026-10-13 : hauteur explicite (le parent nav a un backdrop-filter : bottom:0 ne couvrait que la barre) */
+  .n-links.open{display:flex}
+  .n-links a{font-size:18px}
+  .burger{display:block}
+}
+
+.hero{padding:140px 24px 40px;text-align:center;position:relative;overflow:hidden}
+.hero::before{content:'';position:absolute;top:-30%;left:50%;transform:translateX(-50%);width:700px;height:700px;background:radial-gradient(circle,var(--gold-glow) 0%,transparent 65%);pointer-events:none}
+.h-inner{max-width:780px;margin:0 auto;position:relative;z-index:1}
+.h-badge{display:inline-block;padding:6px 16px;border-radius:50px;border:1px solid var(--border);font-size:12px;color:var(--gold);font-weight:600;margin-bottom:24px}
+.h-title{font-family:var(--f2);font-size:clamp(36px,7vw,56px);font-weight:700;line-height:1.05;margin-bottom:16px;letter-spacing:-1px}
+.h-title em{color:var(--gold);font-style:italic}
+.h-sub{font-size:16px;color:var(--text2);max-width:580px;margin:0 auto;line-height:1.7}
+
+.search-wrap{padding:24px;max-width:var(--max);margin:0 auto}
+.search-input{width:100%;padding:16px 20px;background:var(--card);border:1.5px solid var(--border);border-radius:12px;color:var(--text);font-size:15px;font-family:var(--f1);outline:none;transition:border-color .2s}
+.search-input:focus{border-color:var(--gold)}
+.search-input::placeholder{color:var(--text3)}
+
+.cats-section{padding:20px 24px 40px;max-width:var(--max);margin:0 auto}
+.cats-title{font-family:var(--f2);font-size:22px;color:var(--text);margin-bottom:16px;font-weight:700}
+.cats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:24px}
+.cat-pill{padding:10px 14px;background:var(--card);border:1px solid var(--border);border-radius:10px;text-align:center;cursor:pointer;font-size:13px;font-weight:600;color:var(--text2);transition:all .2s}
+.cat-pill:hover,.cat-pill.active{border-color:var(--gold);color:var(--gold);background:rgba(212,168,67,.06)}
+
+.faq-section{padding:0 24px 60px;max-width:var(--max);margin:0 auto}
+.faq-cat-title{font-family:var(--f2);font-size:22px;color:var(--gold);margin:36px 0 12px;font-weight:700;display:flex;align-items:center;gap:10px}
+.faq-cat-title .ic{font-size:22px}
+.faq-item{background:var(--card);border:1px solid var(--border);border-radius:12px;margin-bottom:8px;cursor:pointer;transition:border-color .2s}
+.faq-item:hover{border-color:rgba(212,168,67,.3)}
+.faq-q{padding:16px 20px;display:flex;justify-content:space-between;align-items:center;font-weight:600;font-size:14px;color:var(--text)}
+.faq-q .arr{transition:transform .3s;color:var(--text3);flex-shrink:0;margin-left:12px}
+.faq-item.open .arr{transform:rotate(180deg)}
+.faq-a{max-height:0;overflow:hidden;transition:max-height .3s;font-size:14px;color:var(--text2);line-height:1.7;padding:0 20px}
+.faq-item.open .faq-a{max-height:600px;padding-bottom:18px}
+.faq-a strong{color:var(--text)}
+.faq-a code{background:rgba(255,255,255,.06);padding:2px 6px;border-radius:4px;font-family:'SF Mono',Menlo,monospace;font-size:12px;color:var(--gold)}
+
+.contact-banner{padding:60px 24px;background:var(--bg2);text-align:center}
+.contact-inner{max-width:560px;margin:0 auto}
+.contact-inner h2{font-family:var(--f2);font-size:clamp(26px,4vw,32px);font-weight:700;margin-bottom:12px}
+.contact-inner h2 em{color:var(--gold);font-style:italic}
+.contact-inner p{color:var(--text2);font-size:15px;margin-bottom:24px;line-height:1.7}
+.btn-gold{padding:14px 32px;border-radius:12px;background:linear-gradient(135deg,var(--gold),var(--gold2));color:#0a0a0a;font-weight:700;font-size:14px;text-decoration:none;display:inline-block;transition:all .2s}
+.btn-gold:hover{transform:translateY(-2px);box-shadow:0 8px 32px rgba(212,168,67,.3)}
+
+footer{border-top:1px solid var(--border);padding:50px 24px 30px;background:var(--bg2);text-align:center}
+.f-logo{font-family:var(--f2);font-size:22px;font-weight:700;color:var(--gold);margin-bottom:14px}
+.f-links{display:flex;justify-content:center;gap:22px;margin-bottom:18px;flex-wrap:wrap}
+.f-links a{color:var(--text3);font-size:13px}
+.f-links a:hover{color:var(--gold)}
+.f-copy{color:var(--text3);font-size:12px}
+
+.guides-section{padding:0 24px 30px;max-width:var(--max);margin:0 auto}
+.guides-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.guide-card{display:block;background:var(--card);border:1px solid var(--border);border-radius:14px;overflow:hidden;color:var(--text);transition:border-color .2s,transform .2s}
+.guide-card:hover{border-color:var(--gold);transform:translateY(-2px)}
+.guide-card .gc-img{height:130px;background:#0b0b10 center top/cover no-repeat;border-bottom:1px solid var(--border)}
+.guide-card .gc-b{padding:12px 14px 14px}
+.guide-card .gc-c{font-size:11px;color:var(--gold);font-weight:700;text-transform:uppercase;letter-spacing:.6px}
+.guide-card .gc-t{font-weight:700;font-size:15px;margin:3px 0 4px;line-height:1.3}
+.guide-card .gc-r{font-size:13px;color:var(--text2);line-height:1.5}
+
+.g-wrap{max-width:900px;margin:0 auto;padding:110px 22px 40px}
+.g-bc{font-size:13px;color:var(--text3);margin-bottom:18px}.g-bc a{color:var(--text2)}
+.g-cat{display:inline-block;font-size:12px;color:var(--gold);border:1px solid var(--border);border-radius:50px;padding:4px 12px;margin-bottom:14px}
+.g-h1{font-family:var(--f2);font-size:clamp(30px,5.5vw,46px);line-height:1.1;margin-bottom:12px}
+.g-lead{color:var(--text2);font-size:16px;margin-bottom:26px}
+.g-toc{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px 18px;margin-bottom:30px;font-size:14px}
+.g-toc ol{margin-left:18px}.g-toc li{margin:3px 0}
+.g-sec{margin:34px 0}
+.g-sec h2{font-family:var(--f2);font-size:26px;color:var(--gold);margin-bottom:10px}
+.g-sec p,.g-sec li{color:var(--text2);font-size:15px;line-height:1.75}
+.g-sec p{margin-bottom:10px}.g-sec ul{margin:6px 0 12px 20px}
+.g-sec strong{color:var(--text)}
+.g-fig{margin:16px 0 8px;background:#0b0b10;border:1px solid var(--border);border-radius:14px;overflow:hidden}
+.g-fig img{display:block;width:100%;height:auto;cursor:zoom-in}
+.g-fig figcaption{font-size:12px;color:var(--text3);padding:8px 14px;border-top:1px solid var(--border)}
+.g-leg{list-style:none;margin:12px 0 0!important;padding:0;counter-reset:n}
+.g-leg li{position:relative;padding:7px 0 7px 40px;border-bottom:1px solid rgba(255,255,255,.04)}
+.g-leg li::before{counter-increment:n;content:counter(n);position:absolute;left:0;top:7px;width:26px;height:26px;border-radius:50%;background:#e8b84a;color:#141008;font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center}
+.g-nav{display:flex;gap:12px;justify-content:space-between;margin:40px 0 10px;flex-wrap:wrap}
+.g-nav a{flex:1;min-width:220px;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 16px;color:var(--text);font-size:14px}
+.g-nav a small{display:block;color:var(--text3);font-size:12px;margin-bottom:2px}
+.g-nav a:hover{border-color:var(--gold)}
+.g-demo{background:linear-gradient(135deg,rgba(212,168,67,.12),rgba(212,168,67,.03));border:1px solid var(--border);border-radius:14px;padding:16px 18px;margin:30px 0;font-size:14px;color:var(--text2)}
+.g-zoom{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:200;display:none;align-items:center;justify-content:center;padding:14px;cursor:zoom-out}
+.g-zoom img{max-width:100%;max-height:100%;border-radius:8px}
+.g-sec ol:not(.g-leg){margin:6px 0 12px 22px}.g-sec ol:not(.g-leg) li{margin:4px 0}
+.g-tip{background:rgba(212,168,67,.06);border-left:3px solid var(--gold);border-radius:10px;padding:12px 16px;margin:14px 0;font-size:14px;color:var(--text2);line-height:1.7}
+.g-faq details{background:var(--card);border:1px solid var(--border);border-radius:12px;margin-bottom:8px;padding:0 16px}
+.g-faq summary{cursor:pointer;padding:14px 0;font-weight:600;font-size:15px;color:var(--text)}
+.g-faq summary:hover{color:var(--gold)}
+.g-faq details p{padding-bottom:14px;margin:0}
+</style>
+</head>
+<body>
+<nav>
+  <a href="/" class="n-logo"><img src="/luxyra-logo-128.png" alt="L" width="32" height="32">Luxyra</a>
+  <div class="n-links" id="nlinks">
+    <a href="/pro">Pour les pros</a>
+    <a href="/recherche">Trouver un pro</a>
+    <a href="/tarifs">Tarifs</a>
+    <a href="/aide" style="color:var(--gold)">Aide</a>
+    <a href="/app.html" class="n-cta">Mon espace pro</a>
+  </div>
+  <button class="burger" id="burgerBtn" onclick="lxToggleNav()" aria-label="Menu">☰</button>
+</nav>
+<script>
+function lxToggleNav(){
+  var n=document.getElementById('nlinks'); var b=document.getElementById('burgerBtn');
+  if(!n) return;
+  var isOpen = n.classList.toggle('open');
+  if(b) b.innerHTML = isOpen ? '✕' : '☰';
+  document.body.style.overflow = isOpen ? 'hidden' : '';
+}
+function lxCloseNav(){
+  var n=document.getElementById('nlinks'); var b=document.getElementById('burgerBtn');
+  if(n) n.classList.remove('open');
+  if(b) b.innerHTML = '☰';
+  document.body.style.overflow = '';
+}
+// Auto-close au clic sur n'importe quel lien
+document.addEventListener('DOMContentLoaded',function(){
+  var n=document.getElementById('nlinks'); if(!n) return;
+  n.querySelectorAll('a').forEach(function(a){a.addEventListener('click', lxCloseNav);});
+});
+</script>
+<main class="g-wrap">
+<div class="g-bc"><a href="/aide">Centre d'aide</a> › <a href="/aide#guides">Guides illustrés</a> › Relier le terminal de paiement</div>
+<span class="g-cat">Caisse</span>
+<h1 class="g-h1">Relier le terminal de paiement</h1>
+<p class="g-lead">Quand le client paie par carte, la caisse peut envoyer elle-même le montant à votre terminal de paiement : vous ne le retapez plus. Le ticket n'est enregistré qu'une fois la carte acceptée. Ce réglage est facultatif : sans lui, rien ne change.</p>
+<div class="g-toc"><strong>Dans ce guide</strong><ol><li><a href="#s1">Ce qu'il faut avant de commencer</a></li><li><a href="#s2">Régler le terminal de paiement</a></li><li><a href="#s3">Installer l'application Luxyra Terminal sur la tablette</a></li><li><a href="#s4">Trouver le terminal sur le Wi-Fi</a></li><li><a href="#s5">Faire l'essai à 1 €</a></li><li><a href="#s6">Relier la caisse : le code d'appairage</a></li><li><a href="#s7">Encaisser par carte</a></li><li><a href="#s8">Si ça ne passe pas : retour à la saisie manuelle</a></li><li><a href="#s9">L'adresse du terminal a changé</a></li><li><a href="#s10">Questions fréquentes</a></li></ol></div>
+
+<section class="g-sec" id="s1"><h2>Ce qu'il faut avant de commencer</h2>
+<ul><li><strong>Une tablette Android</strong> qui sert de caisse, avec Chrome à jour. <strong>Ce n'est pas possible sur iPhone ni sur iPad</strong> : l'application Luxyra Terminal n'existe que sur Android.</li>
+<li><strong>Un terminal de paiement compatible avec le protocole caisse « Concert V3 »</strong> (aussi appelé « Caisse-AP sur IP »), relié au même Wi-Fi que la tablette. Beaucoup de terminaux vendus en France le proposent, mais <strong>pas tous, et nous ne pouvons pas le garantir pour chaque modèle</strong>. Il a été essayé avec succès sur un PAX A8500 (application Nepting). En cas de doute, demandez à votre banque ou au fournisseur du terminal.</li>
+<li>Quelques minutes, le terminal et la tablette à côté de vous.</li></ul>
+<div class="g-tip">Rien d'autre ne change dans Luxyra : le ticket, les montants et la clôture de caisse restent exactement les mêmes. Seule la saisie du montant sur le terminal est faite pour vous.</div>
+</section>
+
+<section class="g-sec" id="s2"><h2>Régler le terminal de paiement</h2>
+<p>Sur le terminal (ou avec l'assistance de votre banque), il faut activer la <strong>liaison caisse</strong>. Sur un PAX avec l'application Nepting, le réglage se trouve dans les <strong>Paramètres fonctionnels › Caisse</strong> :</p>
+<ol><li><strong>Protocole caisse</strong> : choisissez <strong>« Concert »</strong>.</li>
+<li>Cochez <strong>« Version 3 »</strong>.</li>
+<li>Type de liaison : <strong>« IP »</strong> (réseau), pas USB ni RS232.</li>
+<li>Notez le <strong>port</strong> indiqué (souvent <strong>8888</strong>).</li>
+<li>Vérifiez que le terminal est relié au <strong>même Wi-Fi</strong> que la tablette de caisse.</li></ol>
+<p>Les menus changent d'un modèle à l'autre. Si vous ne les trouvez pas, appelez l'assistance du terminal et demandez : « activer la liaison caisse en protocole Concert version 3, sur IP, en Wi-Fi ».</p>
+</section>
+
+<section class="g-sec" id="s3"><h2>Installer l'application Luxyra Terminal sur la tablette</h2>
+<p>Luxyra Terminal est une petite application qui fait le lien entre la caisse et le terminal, <strong>sur la même tablette</strong>. Elle transmet seulement le montant et reçoit le résultat : aucune donnée de carte n'y passe et rien n'est envoyé sur Internet.</p>
+<ol><li>Demandez le fichier d'installation de Luxyra Terminal au support Luxyra (support@luxyra.fr) : elle n'est pas encore sur Google Play.</li>
+<li>Sur la tablette, touchez le fichier reçu. Android peut demander d'<strong>autoriser l'installation depuis cette source</strong> : acceptez, puis touchez <strong>« Installer »</strong>.</li>
+<li>Ouvrez Luxyra Terminal et acceptez les <strong>notifications</strong> (une notification discrète indique que la liaison est active).</li>
+<li>Conseillé : Paramètres Android › Applications › Luxyra Terminal › Batterie › <strong>« Non restreinte »</strong>, pour qu'Android ne coupe pas la liaison.</li>
+<li>En bas de l'écran, la carte « Liaison avec la caisse Luxyra » doit indiquer <strong>« Liaison avec la caisse active »</strong> et afficher un <strong>code d'appairage</strong> (12 caractères, par exemple K7QF-3MZP-WX2H). Gardez cet écran sous la main.</li></ol>
+</section>
+
+<section class="g-sec" id="s4"><h2>Trouver le terminal sur le Wi-Fi</h2>
+<ol><li>Dans Luxyra Terminal, carte « Terminal de paiement », vérifiez le <strong>port</strong> (8888 en général).</li>
+<li>Touchez <strong>« Rechercher le terminal »</strong>. La recherche dure une dizaine de secondes et ne demande aucun paiement.</li>
+<li>La liste des appareils qui répondent s'affiche. Touchez l'adresse du terminal, puis <strong>« Utiliser cette adresse »</strong>.</li></ol>
+<p>Si l'établissement a <strong>plusieurs terminaux</strong>, plusieurs adresses peuvent apparaître : choisissez celui de cette caisse (l'essai à 1 € ci-dessous permet de vérifier lequel affiche le montant). L'application ne change jamais d'adresse toute seule.</p>
+<p>Vous pouvez aussi taper l'adresse à la main : elle est affichée dans les réglages réseau du terminal (quatre nombres, par exemple 192.168.1.13).</p>
+</section>
+
+<section class="g-sec" id="s5"><h2>Faire l'essai à 1 €</h2>
+<ol><li>Dans Luxyra Terminal, touchez <strong>« Tester la liaison »</strong>.</li>
+<li>Le terminal doit afficher <strong>1,00 €</strong>. <strong>Annulez sur le terminal</strong> (touche rouge) : rien n'est encaissé.</li>
+<li>L'application affiche « Liaison établie : … le paiement a été annulé sur le terminal. Aucun montant n'a été encaissé. » : tout fonctionne.</li></ol>
+<p>Si un message rouge s'affiche, notez-le. « Terminal de paiement injoignable » : vérifiez l'adresse (refaites « Rechercher le terminal »), le Wi-Fi et que la liaison caisse est bien activée sur le terminal. La carte « Derniers échanges avec le terminal » garde les codes renvoyés par le terminal : le support peut vous les demander.</p>
+</section>
+
+<section class="g-sec" id="s6"><h2>Relier la caisse : le code d'appairage</h2>
+<p>À faire <strong>sur la tablette de caisse</strong>, dans Chrome ou dans l'application Luxyra installée (le réglage vaut pour cet appareil seulement).</p>
+<ol><li>Dans Luxyra : <strong>Paramètres</strong> › <strong>« Caisse et paiements »</strong> › carte <strong>« Terminal de paiement (cet appareil) »</strong>.</li>
+<li>Recopiez le <strong>code d'appairage</strong> affiché dans Luxyra Terminal (les tirets sont facultatifs).</li>
+<li>Touchez <strong>« Tester la liaison »</strong>. Chrome peut demander l'<strong>autorisation d'accéder aux appareils du réseau local</strong> : touchez <strong>« Autoriser »</strong>.</li>
+<li>Le message « Liaison établie avec l'application Luxyra Terminal » s'affiche, avec l'adresse du terminal enregistrée.</li>
+<li>Touchez <strong>« Activer »</strong>. Pour vérifier la chaîne complète, touchez <strong>« Essai à 1,00 € »</strong> et annulez sur le terminal.</li></ol>
+<p>Chaque tablette de caisse se règle séparément. Pour revenir à la saisie sur le terminal, touchez <strong>« Désactiver »</strong>.</p>
+<p>Chrome a refusé l'autorisation ? Dans Chrome, touchez ⋮ › Paramètres › Paramètres des sites, choisissez luxyra.fr et autorisez l'accès aux appareils du réseau local. (Pour l'application Luxyra installée depuis Google Play, ce cas n'a pas encore pu être vérifié : si l'autorisation n'apparaît pas, utilisez la caisse dans Chrome.)</p>
+</section>
+
+<section class="g-sec" id="s7"><h2>Encaisser par carte</h2>
+<ol><li>Encaissez comme d'habitude : à l'écran « Règlement », touchez « Carte Bancaire », puis « Encaisser et imprimer le ticket ».</li>
+<li>L'écran <strong>« Paiement en cours sur le terminal »</strong> s'affiche avec le montant : présentez le terminal au client.</li>
+<li>Carte acceptée : le ticket est enregistré et la suite est la même qu'avant (impression, envoi par e-mail…).</li></ol>
+<figure class="g-fig"><img src="/aide/img/terminal_paiement.webp" alt="Écran Paiement en cours sur le terminal" loading="lazy" onclick="gZoom(this)"><figcaption>Capture de l'application (mode démonstration, terminal simulé). Touchez l'image pour l'agrandir.</figcaption></figure>
+<p><strong>Paiement en plusieurs moyens</strong> (par exemple 20 € par carte et le reste en espèces, avec « Paiement mixte ») : seule la part carte part au terminal.</p>
+<p><strong>Refus ou annulation</strong> sur le terminal : aucun ticket n'est enregistré. Vous pouvez réessayer, choisir un autre moyen de paiement, ou passer à la saisie manuelle.</p>
+<p><strong>« Vérifiez le terminal »</strong> : la caisse n'a pas reçu le résultat (liaison coupée, délai dépassé, paiement arrêté depuis la caisse). Regardez l'écran du terminal ou son dernier ticket, puis touchez le bouton qui correspond à ce que dit le terminal. La caisse n'enregistre ni n'abandonne jamais la vente toute seule dans ce cas.</p>
+</section>
+
+<section class="g-sec" id="s8"><h2>Si ça ne passe pas : retour à la saisie manuelle</h2>
+<p>Terminal injoignable, application fermée, autorisation de Chrome manquante : la caisse le dit et vous propose <strong>« J'ai encaissé sur le terminal à la main »</strong>. Tapez alors le montant sur le terminal comme avant ; quand le paiement est accepté, touchez ce bouton : la vente est enregistrée normalement. Ce choix est noté dans le journal de l'application (pas sur le ticket).</p>
+<p>Vous pouvez aussi désactiver le réglage à tout moment (Paramètres › « Caisse et paiements » › « Terminal de paiement » › « Désactiver ») : la caisse redevient exactement comme avant.</p>
+</section>
+
+<section class="g-sec" id="s9"><h2>L'adresse du terminal a changé</h2>
+<p>La box internet attribue souvent les adresses à chaque redémarrage : l'adresse du terminal peut changer d'un jour à l'autre (par exemple de 192.168.1.12 à 192.168.1.13). La caisse affiche alors « Terminal injoignable ».</p>
+<ol><li>Dans Luxyra Terminal, touchez <strong>« Rechercher le terminal »</strong> et choisissez la nouvelle adresse.</li>
+<li>Pour que cela ne se reproduise pas, <strong>rendez l'adresse fixe dans votre box</strong> : dans l'interface de la box (souvent en tapant 192.168.1.1 ou l'adresse indiquée sous la box dans Chrome), cherchez « DHCP », « baux statiques » ou « réservation d'adresse », choisissez le terminal dans la liste des appareils et réservez son adresse actuelle. Votre fournisseur d'accès peut vous guider par téléphone.</li></ol>
+</section>
+
+<section class="g-sec g-faq" id="s10"><h2>Questions fréquentes</h2>
+<details><summary>Est-ce disponible sur iPhone ou iPad ?</summary><p>Non. L'application Luxyra Terminal n'existe que sur Android. Sur iPhone et iPad, le montant se tape sur le terminal comme avant.</p></details>
+<details><summary>Mon terminal est-il compatible ?</summary><p>Il doit proposer la liaison caisse « Concert V3 » sur IP. Nous ne pouvons pas le garantir pour tous les modèles : faites l'essai à 1 € ; s'il ne passe pas, demandez à votre banque ou au fournisseur du terminal.</p></details>
+<details><summary>Le ticket change-t-il ?</summary><p>Non. Le ticket, les montants, la TVA et la clôture de caisse sont exactement les mêmes qu'avec un paiement par carte saisi à la main.</p></details>
+<details><summary>Le client a été débité deux fois ?</summary><p>La caisse n'envoie jamais deux fois le même montant pour une vente déjà acceptée. En cas de doute, regardez les derniers tickets du terminal et, si besoin, annulez l'opération en trop depuis le terminal.</p></details>
+<details><summary>Le terminal attend encore la carte mais j'ai touché « Annuler le paiement ».</summary><p>Annulez aussi sur le terminal (touche rouge). La caisse vous demande ensuite ce qu'affiche le terminal.</p></details>
+<details><summary>Une donnée de carte passe-t-elle par Luxyra ?</summary><p>Non. Luxyra Terminal transmet seulement le montant et reçoit le résultat (accepté, refusé, annulé, avec les codes du terminal). Le numéro de carte ne sort jamais du terminal.</p></details>
+</section>
+<div class="g-nav"><a href="/aide/encaisser"><small>← Guide lié</small>Encaisser un client</a><span></span></div>
+</main>
+<section class="contact-banner">
+  <div class="contact-inner">
+    <h2>Une question sur ce guide ?</h2>
+    <p>Dans l'application : <strong>Paramètres › Support Luxyra</strong>. Ou par email : <strong>support@luxyra.fr</strong>.</p>
+    <!--email_off--><a href="mailto:support@luxyra.fr?subject=Aide%20%E2%80%94%20terminal-de-paiement" class="btn-gold">Contacter le support →</a><!--/email_off-->
+  </div>
+</section>
+<footer>
+  <div class="f-logo">Luxyra</div>
+  <div class="f-links">
+    <a href="/">Accueil</a>
+    <a href="/pro">Pour les pros</a>
+    <a href="/recherche">Trouver un pro</a>
+    <a href="/tarifs">Tarifs</a>
+    <a href="/aide" style="color:var(--gold)">Aide</a>
+    <a href="/cgv">CGV</a>
+    <a href="/mentions-legales">Mentions légales</a>
+    <a href="/verif-nf525">Vérifier une archive</a>
+    <a href="/politique-confidentialite">Confidentialité</a>
+    <!--email_off--><a href="mailto:contact@luxyra.fr">Contact</a><!--/email_off-->
+  </div>
+  <div class="f-copy">© 2026 Luxyra · Logiciel de gestion beauté · Made in France</div>
+</footer>
+<div class="g-zoom" id="gZoom" onclick="this.style.display='none'"><img alt=""></div>
+<script>function gZoom(i){var z=document.getElementById('gZoom');z.querySelector('img').src=i.src;z.style.display='flex';}</script>
+<!-- lx-legal-footer -->
+<div class="lx-legal-footer" style="clear:both;text-align:center;font-size:12px;line-height:2;padding:18px 16px 28px;opacity:.75">© 2026 Luxyra — Alexandre Jensen EI<br><a href="/mentions-legales" style="color:inherit;text-decoration:underline">Mentions légales</a> · <a href="/cgv" style="color:inherit;text-decoration:underline">CGV</a> · <a href="/cgu" style="color:inherit;text-decoration:underline">CGU</a> · <a href="/confidentialite" style="color:inherit;text-decoration:underline">Confidentialité</a> · <a href="/dpa" style="color:inherit;text-decoration:underline">DPA</a> · <a href="/suppression-donnees" style="color:inherit;text-decoration:underline">Suppression des données</a> · <a href="/securite-rgpd" style="color:inherit;text-decoration:underline">Sécurité &amp; RGPD</a></div>
+</body>
+</html>
