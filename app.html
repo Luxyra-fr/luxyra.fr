@@ -33578,7 +33578,7 @@ function showCaisse(){
 
     // Bottom
     h+='<div style="position:sticky;bottom:0;background:rgba(16,16,20,.98);border-top:1px solid rgba(255,255,255,.06);padding:10px 14px;display:flex;gap:8px">';
-    h+='<button style="flex:1;padding:12px;border:1px solid rgba(244,67,54,.2);border-radius:10px;background:rgba(244,67,54,.06);color:#ef5350;font-size:12px;font-weight:700;cursor:pointer" onclick="_tk.payments=[];_tk.paid=0;_tk.step=3;showCaisse()">Annuler</button>';
+    h+='<button style="flex:1;padding:12px;border:1px solid rgba(244,67,54,.2);border-radius:10px;background:rgba(244,67,54,.06);color:#ef5350;font-size:12px;font-weight:700;cursor:pointer" onclick="if(typeof lxTpeGarde===\'function\'&&lxTpeGarde(\'annuler\'))return;_tk.payments=[];_tk.paid=0;_tk.step=3;showCaisse()">Annuler</button>';
     h+='<button style="flex:1;padding:12px;border:1px solid rgba(255,255,255,.08);border-radius:10px;background:rgba(255,255,255,.04);color:rgba(255,255,255,.5);font-size:12px;font-weight:700;cursor:pointer" onclick="_tk.step=3;showCaisse()">\u25c0 Retour</button>';
     h+='</div>';
   }
@@ -35341,6 +35341,7 @@ function addFraisDeplacement(){
   }
 }
 function handleTkOption(idx){
+  if((idx===3||idx===4||idx===6)&&typeof lxTpeGarde==="function"&&lxTpeGarde(idx)) return; // 2026-12-21 (7.0.9) : carte déjà acceptée par le terminal
   if(idx===0){
     // NF525: vérifier la permission "discount" avant même d'ouvrir le modal
     if(typeof hasPermission==="function"&&!hasPermission("discount")){
@@ -36684,7 +36685,11 @@ async function doFinalPayExecute(method){
   // 2026-12-21 (7.0.9) : terminal de paiement (réglage de CET appareil). Non réglé : lxTpeDoitEnvoyer renvoie faux et la suite
   // est exactement celle de la 7.0.8. Réglé : seul le montant carte part au terminal ; la suite n'est reprise qu'après acceptation.
   if(typeof lxTpeDoitEnvoyer==="function"&&lxTpeDoitEnvoyer(method)){ lxTpeLancer(method); return; }
-  return _lxFinalPayApresControles(method);
+  // 2026-12-21 (7.0.9, contre-vérification) : après la suite inchangée, le repère d'un paiement accepté par le terminal
+  // n'est effacé que si CETTE vente a réellement été enregistrée (sans effet sur un appareil non réglé : aucun repère).
+  var _tkAvTpe=_tk, _rTpe=await _lxFinalPayApresControles(method);
+  try{ if(typeof lxTpeApresSuite==="function") lxTpeApresSuite(_tkAvTpe); }catch(_eTpeS){}
+  return _rTpe;
 }
 // 2026-12-21 (7.0.9) : suite de doFinalPayExecute après ses contrôles (bloc déplacé tel quel, sans modification).
 async function _lxFinalPayApresControles(method){
@@ -37916,7 +37921,7 @@ function exportTicketsCSV(){
 // (caractères 3, 7, 13 et 19 de la signature base64url), version du logiciel, nombre de lignes,
 // duplicatas numérotés. La signature est calculée côté serveur ; le ticket papier en reprend l'extrait.
 // =====================================================================
-var LX_VERSION="7.0.9", LX_CAISSE="C01"; // 2026-12-21 (7.0.9, MINEURE, NON publiée) : envoi du montant carte au terminal de paiement par l'application Android « Luxyra Terminal » de la même tablette (réglage PAR APPAREIL lx_tpe_v1, désactivé par défaut = encaissement de la 7.0.8) ; écran d'attente, refus / annulation / injoignable = retour au règlement sans rien enregistrer, résultat inconnu = vérification sur le terminal par le collaborateur ; saisie manuelle notée au journal (TPE_SAISIE_MANUELLE, supervision) ; doFinalPayExecute : bloc après les contrôles déplacé tel quel dans _lxFinalPayApresControles ; aucune fonction de ticket, numérotation, empreinte, signature, chaînage, clôture, TVA ni remboursement modifiée, rien d'ajouté au ticket. // 2026-12-15 (7.0.8, MINEURE) : fil d'échange établissement / client sur les demandes sur mesure (écran de la demande, pastilles « nouveau message » sur l'accueil et dans la liste, notification du client) ; adresse de l'établissement choisie dans la liste officielle (Base Adresse Nationale) dans Réglages > Infos établissement, enregistrement et trace d'identité (JET 410) inchangés ; aucune fonction de ticket, numérotation, empreinte, signature, clôture, TVA ni remboursement modifiée. // 2026-12-07 (7.0.7, MINEURE) : échappement à l'affichage du nom du client et du collaborateur dans le ticket et six fenêtres de la caisse ; boutons « client de passage » nommés et confirmation avant de remplacer une fiche choisie (rendez-vous, rendez-vous groupé, encaissement) ; aucune donnée, empreinte, chaînage, signature ni numérotation modifié. // 2026-11-18 (7.0.6, MINEURE, « Promos ») : pose automatique, à l'ajout d'un article en promo, d'une remise de ligne EXISTANTE (it.remise, modifiable ou retirable, tracée) ; remise d'une réservation en ligne en promo reprise du serveur (rdv_online.promo_detail) sur la ligne, sans nouveau calcul ; trois corrections de la remise de ligne (plus de double affichage « REMISE TICKET », remise suivie à la quantité, fusion des lignes) ; aucune donnée nouvelle enregistrée dans le ticket (items, raw_data, ticket_html : ticket imprimé « Remise ») ; formats d'empreinte, chaînage, signature et numérotation inchangés ; // 2026-11-12 (7.0.5, MINEURE) : compteur local des n° de ticket jamais repoussé par la série du serveur (900001+, paiements en ligne) ni par une ligne 90000x refusée (au chargement, nextTicketNum, _lxProchainTkNum) ; rien d'autre ne change (enregistré, scellé, imprimé, exporté) ; 2026-11-07 (7.0.4, MINEURE) : impression directe USB ESC/POS + tiroir-caisse ouvert seulement pour les espèces ; mode désactivé par défaut = impression inchangée ; contenu du ticket inchangé (texte tiré de buildTicketHTML après n° légal / signature / enregistrement du duplicata) ; 2026-11-06 (7.0.3, MINEURE) : impression plus rapide — la signature n'est plus attendue 3,5 s (elle n'arrivait jamais à temps), le n° légal garde son attente ; contenu imprimé inchangé ; // 2026-11-06 (7.0.2, MINEURE) : réglages d'impression par appareil (A4 couleur / noir et blanc, ticket 80 / 58 mm, taille du texte, logo converti, aperçu Luxyra, format des Z, ticket d'essai sans valeur), rappel de la note de prestation dès 25 € ; MISE EN PAGE SEULEMENT, contenu du ticket inchangé (buildTicketHTML, classes CSS ajoutées), aucune donnée ni fonction NF525 modifiée ; // 2026-11-06 (7.0.1, MINEURE, accord d'Alexandre) : original imprimé une seule fois puis duplicata enregistré (reçu de fin d'encaissement), n° légal et signature aussi sur l'original d'une vente directe, « Conserver 6 ans » retiré du ticket client, commune d'une prestation à domicile ; aucun format d'empreinte, chaînage, signature, numérotation ni fonction serveur modifié ; // 2026-11-05 (7.0.0) : VERSION MAJEURE (BOI § 340) — requalification des évolutions de sécurisation 6.4 → 6.8.10, nouvelle attestation (racine 7), aucun changement fonctionnel de la caisse ; // 2026-11-05 (6.8.10) : contre-audits 6.8.9 / franchise et audit des problèmes anciens — trace serveur des tickets provisoires renvoyée (JET 125), liste des provisoires figée dans la Z, bons cadeaux à 0 % conservés, table unique des moyens de paiement, n° légal dans le compte client, duplicata de Z strict, PS retiré, config en objet. // 2026-11-05 (6.8.9) : audit v2 — trame « simulation » en mode test, prix unitaire, suivi des tickets provisoires, purge d'essai sans coupure de déclencheur. // 2026-11-05 (6.8.8) : n° légal imprimé, notice et contrôle serveur des archives (audit du 05/11). // 2026-10-29 (-9) : 6.8.7 = factures clients, réserves du contre-audit du lot 4 (lot 4b) : bon à usage unique = ligne « Bon cadeau … (réglé lors de l'achat du bon) » (jamais une remise, TVA acquittée à la vente du bon), remise de ligne détaillée (prix unitaire brut, remise, net) sur la facture et le XML EN 16931, numérotation F-/A- unique expliquée ; aucun calcul de caisse modifié (version MINEURE, dossier docs/dossier-attestation-version-mineure-6.8.7.md) ; 2026-10-28 (-8) : 6.8.6 = protections après enregistrement (lot 4 de l'audit indépendant : M4 colonnes figées des tickets, annulation = contre-ticket ; M10 bons cadeaux : solde dérivé des tickets, journal scellé ; M9 conditions des devis ; mineurs : FEC test, rapport / FEC, lien bon-ticket, Stripe, arrondis, factures clients). // 2026-10-28 : 6.8.5 = règle TVA UNIQUE dans tous les documents (lot 3 de l'audit indépendant, constats M1/M2/M3) : HT et TVA = somme, par taux, des montants enregistrés sur chaque ticket (Z, clôtures, rapport, Excel, ZIP, FEC, EBP / Quadratus, e-mail au comptable, statistiques) ; une ligne de TVA par taux sur le ticket imprimé et le duplicata ; ventilation figée dans le ticket (raw_data.lxTva, hors empreinte) ; documents d'une période passée calculés avec les valeurs ENREGISTRÉES (jamais au taux actuel). Formats d'empreinte, chaînage, signatures, numérotation et JET inchangés (BOI-TVA-DECLA-30-10-30 § 340 : version MINEURE). 2026-10-28 (-6) : 6.8.4 = corrections du contre-audit 3 (6.8.0 à 6.8.3 jamais publiées) : forçage de clôture soumis à un délai serveur de 5 minutes entre deux contrôles (contrôle refait au moment du forçage, heure possible affichée), journées retenues de plus de 60 jours signalées sur la carte « Caisse » (déblocage par l'administrateur Luxyra). 2026-10-28 (-5) : 6.8.3 = corrections du contre-audit final (6.8.0 à 6.8.2 jamais publiées) : journée retenue (ventes encaissées non transmises) -> Z refusée avec cause et marche à suivre, forçage tracé par un administrateur (lx_z_forcer), clôtures dans l'ordre des dates, carte « Caisse » de l'accueil ; date réelle d'une vente reportée SCELLÉE dans le ticket (items[0].lxRep, champ couvert par l'empreinte, format inchangé) ; exports à la date du journal avec la liste des ventes reportées ; seuil de version du serveur 6.8.3 (BOI-TVA-DECLA-30-10-30 § 340 : version MINEURE). 2026-10-28 (-4) : 6.8.2 = corrections du contre-audit (6.8.0 et 6.8.1 jamais publiées) : un ticket encaissé n'est plus jamais abandonné par la file de secours (vente d'une journée déjà close enregistrée sur la journée ouverte, date réelle de vente en mention ; clôture forcée = ticket gardé en file), seuil de version de référence du serveur ; formats de hash, chaînage, signatures et clôtures inchangés (BOI-TVA-DECLA-30-10-30 § 340 : version MINEURE). 2026-10-28 (-3) : 6.8.1 = corrections de l'audit de la 6.8.0 (jamais publiée) : version transmise dans chaque ticket (raw_data.lxVersion) et contrôlée par le serveur, série de n° imprimés propre au serveur (900001+) exclue du compteur des appareils ; formats de hash, chaînage et signatures inchangés (BOI-TVA-DECLA-30-10-30 § 340). 2026-10-28 (-2) : 6.8.0 = version MINEURE (recettes encaissées en ligne enregistrées par le serveur au paiement confirmé, avec la MÊME chaîne de numérotation, empreinte, sceau et signature ; BOI-TVA-DECLA-30-10-30 § 340 : aucune fonction d'inaltérabilité, de sécurisation, de conservation ou d'archivage modifiée). 6.7.0 = version MINEURE (bons cadeaux à usage unique / multiple, CGI art. 256 ter) : formats de hash, chaînage et signatures inchangés (BOI-TVA-DECLA-30-10-30 § 340)
+var LX_VERSION="7.0.9", LX_CAISSE="C01"; // 2026-12-21 (7.0.9, MINEURE, NON publiée) : envoi du montant carte au terminal de paiement par l'application Android « Luxyra Terminal » de la même tablette (réglage PAR APPAREIL lx_tpe_v1, désactivé par défaut = encaissement de la 7.0.8) ; écran d'attente, refus / annulation / injoignable = retour au règlement sans rien enregistrer, résultat inconnu = vérification sur le terminal par le collaborateur ; saisie manuelle notée au journal (TPE_SAISIE_MANUELLE, supervision) ; doFinalPayExecute : bloc après les contrôles déplacé tel quel dans _lxFinalPayApresControles ; contre-vérification : carte acceptée = contrôles existants refaits puis même chemin, avertissement avant « Annuler » / abandon / attente / devis d'une vente dont la carte est acceptée, règlement carte changé après acceptation refusé, repère gardé jusqu'au ticket, appareils non Android (iPhone, iPad, Mac, ordinateur) : explication seule, jamais d'activation ; aucune fonction de ticket, numérotation, empreinte, signature, chaînage, clôture, TVA ni remboursement modifiée, rien d'ajouté au ticket. // 2026-12-15 (7.0.8, MINEURE) : fil d'échange établissement / client sur les demandes sur mesure (écran de la demande, pastilles « nouveau message » sur l'accueil et dans la liste, notification du client) ; adresse de l'établissement choisie dans la liste officielle (Base Adresse Nationale) dans Réglages > Infos établissement, enregistrement et trace d'identité (JET 410) inchangés ; aucune fonction de ticket, numérotation, empreinte, signature, clôture, TVA ni remboursement modifiée. // 2026-12-07 (7.0.7, MINEURE) : échappement à l'affichage du nom du client et du collaborateur dans le ticket et six fenêtres de la caisse ; boutons « client de passage » nommés et confirmation avant de remplacer une fiche choisie (rendez-vous, rendez-vous groupé, encaissement) ; aucune donnée, empreinte, chaînage, signature ni numérotation modifié. // 2026-11-18 (7.0.6, MINEURE, « Promos ») : pose automatique, à l'ajout d'un article en promo, d'une remise de ligne EXISTANTE (it.remise, modifiable ou retirable, tracée) ; remise d'une réservation en ligne en promo reprise du serveur (rdv_online.promo_detail) sur la ligne, sans nouveau calcul ; trois corrections de la remise de ligne (plus de double affichage « REMISE TICKET », remise suivie à la quantité, fusion des lignes) ; aucune donnée nouvelle enregistrée dans le ticket (items, raw_data, ticket_html : ticket imprimé « Remise ») ; formats d'empreinte, chaînage, signature et numérotation inchangés ; // 2026-11-12 (7.0.5, MINEURE) : compteur local des n° de ticket jamais repoussé par la série du serveur (900001+, paiements en ligne) ni par une ligne 90000x refusée (au chargement, nextTicketNum, _lxProchainTkNum) ; rien d'autre ne change (enregistré, scellé, imprimé, exporté) ; 2026-11-07 (7.0.4, MINEURE) : impression directe USB ESC/POS + tiroir-caisse ouvert seulement pour les espèces ; mode désactivé par défaut = impression inchangée ; contenu du ticket inchangé (texte tiré de buildTicketHTML après n° légal / signature / enregistrement du duplicata) ; 2026-11-06 (7.0.3, MINEURE) : impression plus rapide — la signature n'est plus attendue 3,5 s (elle n'arrivait jamais à temps), le n° légal garde son attente ; contenu imprimé inchangé ; // 2026-11-06 (7.0.2, MINEURE) : réglages d'impression par appareil (A4 couleur / noir et blanc, ticket 80 / 58 mm, taille du texte, logo converti, aperçu Luxyra, format des Z, ticket d'essai sans valeur), rappel de la note de prestation dès 25 € ; MISE EN PAGE SEULEMENT, contenu du ticket inchangé (buildTicketHTML, classes CSS ajoutées), aucune donnée ni fonction NF525 modifiée ; // 2026-11-06 (7.0.1, MINEURE, accord d'Alexandre) : original imprimé une seule fois puis duplicata enregistré (reçu de fin d'encaissement), n° légal et signature aussi sur l'original d'une vente directe, « Conserver 6 ans » retiré du ticket client, commune d'une prestation à domicile ; aucun format d'empreinte, chaînage, signature, numérotation ni fonction serveur modifié ; // 2026-11-05 (7.0.0) : VERSION MAJEURE (BOI § 340) — requalification des évolutions de sécurisation 6.4 → 6.8.10, nouvelle attestation (racine 7), aucun changement fonctionnel de la caisse ; // 2026-11-05 (6.8.10) : contre-audits 6.8.9 / franchise et audit des problèmes anciens — trace serveur des tickets provisoires renvoyée (JET 125), liste des provisoires figée dans la Z, bons cadeaux à 0 % conservés, table unique des moyens de paiement, n° légal dans le compte client, duplicata de Z strict, PS retiré, config en objet. // 2026-11-05 (6.8.9) : audit v2 — trame « simulation » en mode test, prix unitaire, suivi des tickets provisoires, purge d'essai sans coupure de déclencheur. // 2026-11-05 (6.8.8) : n° légal imprimé, notice et contrôle serveur des archives (audit du 05/11). // 2026-10-29 (-9) : 6.8.7 = factures clients, réserves du contre-audit du lot 4 (lot 4b) : bon à usage unique = ligne « Bon cadeau … (réglé lors de l'achat du bon) » (jamais une remise, TVA acquittée à la vente du bon), remise de ligne détaillée (prix unitaire brut, remise, net) sur la facture et le XML EN 16931, numérotation F-/A- unique expliquée ; aucun calcul de caisse modifié (version MINEURE, dossier docs/dossier-attestation-version-mineure-6.8.7.md) ; 2026-10-28 (-8) : 6.8.6 = protections après enregistrement (lot 4 de l'audit indépendant : M4 colonnes figées des tickets, annulation = contre-ticket ; M10 bons cadeaux : solde dérivé des tickets, journal scellé ; M9 conditions des devis ; mineurs : FEC test, rapport / FEC, lien bon-ticket, Stripe, arrondis, factures clients). // 2026-10-28 : 6.8.5 = règle TVA UNIQUE dans tous les documents (lot 3 de l'audit indépendant, constats M1/M2/M3) : HT et TVA = somme, par taux, des montants enregistrés sur chaque ticket (Z, clôtures, rapport, Excel, ZIP, FEC, EBP / Quadratus, e-mail au comptable, statistiques) ; une ligne de TVA par taux sur le ticket imprimé et le duplicata ; ventilation figée dans le ticket (raw_data.lxTva, hors empreinte) ; documents d'une période passée calculés avec les valeurs ENREGISTRÉES (jamais au taux actuel). Formats d'empreinte, chaînage, signatures, numérotation et JET inchangés (BOI-TVA-DECLA-30-10-30 § 340 : version MINEURE). 2026-10-28 (-6) : 6.8.4 = corrections du contre-audit 3 (6.8.0 à 6.8.3 jamais publiées) : forçage de clôture soumis à un délai serveur de 5 minutes entre deux contrôles (contrôle refait au moment du forçage, heure possible affichée), journées retenues de plus de 60 jours signalées sur la carte « Caisse » (déblocage par l'administrateur Luxyra). 2026-10-28 (-5) : 6.8.3 = corrections du contre-audit final (6.8.0 à 6.8.2 jamais publiées) : journée retenue (ventes encaissées non transmises) -> Z refusée avec cause et marche à suivre, forçage tracé par un administrateur (lx_z_forcer), clôtures dans l'ordre des dates, carte « Caisse » de l'accueil ; date réelle d'une vente reportée SCELLÉE dans le ticket (items[0].lxRep, champ couvert par l'empreinte, format inchangé) ; exports à la date du journal avec la liste des ventes reportées ; seuil de version du serveur 6.8.3 (BOI-TVA-DECLA-30-10-30 § 340 : version MINEURE). 2026-10-28 (-4) : 6.8.2 = corrections du contre-audit (6.8.0 et 6.8.1 jamais publiées) : un ticket encaissé n'est plus jamais abandonné par la file de secours (vente d'une journée déjà close enregistrée sur la journée ouverte, date réelle de vente en mention ; clôture forcée = ticket gardé en file), seuil de version de référence du serveur ; formats de hash, chaînage, signatures et clôtures inchangés (BOI-TVA-DECLA-30-10-30 § 340 : version MINEURE). 2026-10-28 (-3) : 6.8.1 = corrections de l'audit de la 6.8.0 (jamais publiée) : version transmise dans chaque ticket (raw_data.lxVersion) et contrôlée par le serveur, série de n° imprimés propre au serveur (900001+) exclue du compteur des appareils ; formats de hash, chaînage et signatures inchangés (BOI-TVA-DECLA-30-10-30 § 340). 2026-10-28 (-2) : 6.8.0 = version MINEURE (recettes encaissées en ligne enregistrées par le serveur au paiement confirmé, avec la MÊME chaîne de numérotation, empreinte, sceau et signature ; BOI-TVA-DECLA-30-10-30 § 340 : aucune fonction d'inaltérabilité, de sécurisation, de conservation ou d'archivage modifiée). 6.7.0 = version MINEURE (bons cadeaux à usage unique / multiple, CGI art. 256 ter) : formats de hash, chaînage et signatures inchangés (BOI-TVA-DECLA-30-10-30 § 340)
 window.LX_SIG_CACHE=window.LX_SIG_CACHE||{};
 function _lxSigExtrait(sg){ sg=String(sg||""); return [3,7,13,19].map(function(i){ return sg.charAt(i-1)||""; }).join(""); }
 async function _lxSignerMaintenant(){
@@ -38747,7 +38752,19 @@ function _lxTpeCodeNorm(s){ return String(s||"").toUpperCase().replace(/[\s\-]/g
 function _lxTpeCodeValide(s){ var n=_lxTpeCodeNorm(s); if(n.length!==12) return false; for(var i=0;i<12;i++){ if(LX_TPE_ALPHA.indexOf(n.charAt(i))<0) return false; } return true; }
 function _lxTpeCodeAffiche(s){ var n=_lxTpeCodeNorm(s); return n.length===12?n.slice(0,4)+"-"+n.slice(4,8)+"-"+n.slice(8):n; }
 function _lxTpeHorsDemo(){ return !window._lxDemo&&!window._lxVueAdmin; } // démonstration et vue administrateur : jamais d'envoi vers un vrai terminal
-function lxTpeActif(){ var c=lxTpeCfg(); return c.actif&&_lxTpeCodeValide(c.code)&&_lxTpeHorsDemo(); }
+// 2026-12-21 (contre-vérification) : la fonction demande une tablette ou un téléphone Android (application Luxyra Terminal).
+// iPhone, iPad, Mac, Windows, Chromebook : jamais d'activation ni d'appel (encaissement exactement celui de la 7.0.8).
+// Une tablette Android qui affiche la version « ordinateur » des sites s'annonce « Linux » : reconnue à son écran tactile.
+function _lxTpeAndroid(){
+  try{
+    var ua=String(navigator.userAgent||""), ud=navigator.userAgentData;
+    if(/iPhone|iPad|iPod|Macintosh|Mac OS X|Windows|CrOS/i.test(ua)) return false;
+    if(/Android/i.test(ua)) return true;
+    if(ud&&ud.platform==="Android") return true;
+    return /Linux/i.test(ua)&&Number(navigator.maxTouchPoints||0)>0;
+  }catch(_e){ return false; }
+}
+function lxTpeActif(){ var c=lxTpeCfg(); return c.actif&&_lxTpeCodeValide(c.code)&&_lxTpeHorsDemo()&&_lxTpeAndroid(); }
 function _lxTpeEur(cts){ return (Math.round(Number(cts)||0)/100).toFixed(2).replace(".",",")+" \u20ac"; }
 function _lxTpeH(x){ return (typeof _lxEsc==="function")?_lxEsc(x):String(x==null?"":x).replace(/[&<>"']/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]; }); }
 function _lxTpeJournal(action,detail){ try{ if(typeof auditLog==="function") auditLog(action,String(detail||"").slice(0,900)); }catch(_e){} }
@@ -38758,7 +38775,7 @@ function _lxTpeCentimesCarte(){
 }
 // État de l'envoi pour la vente en cours (jamais copié dans le ticket) : accepte / manuel = montant en centimes
 window._lxTpeVente=null;
-function _lxTpeEtat(){ var v=window._lxTpeVente; if(!v||v.tk!==_tk){ v=window._lxTpeVente={tk:_tk,accepte:null,manuel:null}; } return v; }
+function _lxTpeEtat(){ var v=window._lxTpeVente; if(!v||v.tk!==_tk){ v=window._lxTpeVente={tk:_tk,accepte:null,manuel:null,ref:null}; } return v; }
 // Appelée par doFinalPayExecute après ses contrôles : vrai seulement si le montant carte doit partir au terminal.
 // Tous les cas que le chemin existant refuse (aucune ligne, total négatif, règlement supérieur au total, annulation en
 // cours d'enregistrement) renvoient faux : le chemin existant affiche son message, rien n'est demandé au terminal.
@@ -38766,7 +38783,11 @@ function lxTpeDoitEnvoyer(method){
   try{
     if(method!=="done"||!lxTpeActif()) return false;
     if(!_tk||!Array.isArray(_tk.items)||!_tk.items.length) return false;
-    var cts=_lxTpeCentimesCarte(); if(!(cts>=1)) return false;
+    var cts=_lxTpeCentimesCarte();
+    // contre-vérification : carte déjà acceptée pour cette vente et règlement carte modifié ou retiré ensuite (autre moyen
+    // choisi, montant changé) -> on n'enregistre pas une vente dont les règlements ne disent plus ce que le terminal a encaissé
+    var v0=window._lxTpeVente; if(v0&&v0.tk===_tk&&v0.accepte!==null&&v0.accepte!==cts) return true;
+    if(!(cts>=1)) return false;
     if((Number(window._lxContraEnregEnCours)||0)>0) return false;
     var total=0; _tk.items.forEach(function(it){ total+=it.price*it.qty-(it.remise||0); }); total-=(_tk.remise||0);
     if(!(total>=0)) return false;
@@ -38844,12 +38865,15 @@ function _lxTpeDetailTerminal(rep){
 function _lxTpeCss(){
   if(document.getElementById("lxTpeCss")) return;
   var s=document.createElement("style"); s.id="lxTpeCss";
-  s.textContent=".lxTpeBox{max-width:430px;width:calc(100vw - 32px);box-sizing:border-box;background:#141416;border:1px solid #2a2a2f;border-radius:18px;padding:22px 18px;color:#ecebe6;font-size:14px;line-height:1.5}"
-   +".lxTpeAtt{text-align:center;padding:8px 4px}.lxTpeRd{width:46px;height:46px;border-radius:50%;border:3px solid #2a2a2f;border-top-color:#c8a84e;margin:0 auto 12px;animation:lxTpeT 1s linear infinite}@keyframes lxTpeT{to{transform:rotate(360deg)}}"
-   +".lxTpeL{color:#a9a8a2}.lxTpeM{font-family:Georgia,serif;font-size:34px;color:#c8a84e;margin:8px 0}.lxTpeS{color:#8f8e89;font-size:12.5px;margin-bottom:16px}"
-   +".lxTpeB{display:block;width:100%;box-sizing:border-box;border:1px solid #c8a84e;color:#c8a84e;background:none;border-radius:24px;padding:11px 16px;font-size:14px;cursor:pointer;margin-top:8px}.lxTpeB.p{background:#c8a84e;color:#111;font-weight:700}.lxTpeB.g{border-color:#3a3a40;color:#a9a8a2}.lxTpeB:disabled{opacity:.5;cursor:default}"
-   +".lxTpeRes{border-radius:12px;padding:14px;font-size:13.5px;margin-bottom:12px}.lxTpeRes b{display:block;font-size:15px;margin-bottom:2px}.lxTpeRes.k{border:1px solid #e0705f;background:rgba(224,112,95,.08)}.lxTpeRes.a{border:1px solid #c8a84e;background:rgba(200,168,78,.08)}.lxTpeRes.o{border:1px solid #6fbf8a;background:rgba(111,191,138,.08)}"
-   +".lxTpeRes p{margin:6px 0 0}.lxTpeDt{color:#8f8e89;font-size:11.5px;margin-top:6px}";
+  // contre-vérification : mêmes styles que l'écran « Règlement » de la caisse (fond, bordure, polices, boutons .btn / .bg / .bk,
+  // couleurs des blocs de règlement), aucune couleur ni police nouvelle
+  s.textContent=".lxTpeBox{max-width:520px;width:100%;box-sizing:border-box;max-height:95vh;overflow-y:auto;background:linear-gradient(168deg,rgba(38,32,26,.96) 0%,rgba(28,24,20,.97) 35%,rgba(20,17,14,.97) 70%,rgba(16,14,12,.98) 100%);color:#fff;border:1px solid rgba(232,200,115,.18);backdrop-filter:blur(20px) saturate(125%);-webkit-backdrop-filter:blur(20px) saturate(125%);box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 30px 80px rgba(0,0,0,.5);border-radius:20px;padding:22px 16px 16px;font-size:14px;line-height:1.5}"
+   +".lxTpeAtt{text-align:center;padding:6px 4px}.lxTpeRd{width:46px;height:46px;border-radius:50%;border:3px solid rgba(255,255,255,.1);border-top-color:var(--gold);margin:0 auto 12px;animation:lxTpeT 1s linear infinite}@keyframes lxTpeT{to{transform:rotate(360deg)}}"
+   +".lxTpeL{font-family:var(--f1);font-size:20px;font-weight:800;color:#fff}.lxTpeM{font-family:var(--f1);font-size:34px;font-weight:900;color:var(--gold);margin:8px 0}.lxTpeS{color:rgba(255,255,255,.55);font-size:12.5px;margin-bottom:14px}"
+   +".lxTpeB{display:flex;margin-top:8px;text-align:center;line-height:1.3}.lxTpeB:disabled{opacity:.5;cursor:default}"
+   +".lxTpeRes{border-radius:12px;padding:14px 16px;font-size:13.5px;margin-bottom:12px;color:rgba(255,255,255,.75)}.lxTpeRes b{display:block;font-family:var(--f1);font-size:17px;font-weight:800;margin-bottom:4px}"
+   +".lxTpeRes.k{border:1px solid rgba(244,67,54,.2);background:rgba(244,67,54,.08)}.lxTpeRes.k b{color:#ef5350}.lxTpeRes.a{border:1px solid rgba(200,168,78,.25);background:rgba(200,168,78,.06)}.lxTpeRes.a b{color:var(--gold)}.lxTpeRes.o{border:1px solid rgba(76,175,80,.15);background:rgba(76,175,80,.08)}.lxTpeRes.o b{color:#66bb6a}"
+   +".lxTpeRes p{margin:6px 0 0}.lxTpeDt{color:rgba(255,255,255,.4);font-size:11.5px;margin-top:6px}";
   document.head.appendChild(s);
 }
 function _lxTpeModal(inner){ _lxTpeCss(); var m=document.getElementById("modal"); if(m) m.innerHTML='<div class="mbg"><div class="lxTpeBox" role="dialog" aria-modal="true" onclick="event.stopPropagation()">'+inner+'</div></div>'; }
@@ -38860,7 +38884,7 @@ function _lxTpeAttente(ctx){
   } else {
     h+='<div class="lxTpeL">Paiement en cours sur le terminal</div><div class="lxTpeM">'+_lxTpeEur(ctx.cts)+'</div><div class="lxTpeS">Présentez le terminal au client. Le ticket sera enregistré dès que la carte est acceptée.</div>';
   }
-  h+='<button type="button" id="lxTpeStop" class="lxTpeB g" onclick="lxTpeAnnuler()">Annuler le paiement</button></div>';
+  h+='<button type="button" id="lxTpeStop" class="btn bk lxTpeB" onclick="lxTpeAnnuler()">Annuler le paiement</button></div>';
   _lxTpeModal(h);
 }
 var _LX_TPE_ECHECS={
@@ -38880,30 +38904,30 @@ function _lxTpeEcranEchec(ctx,res){
   if(res.cause==="refus") msg=(res.rep&&res.rep.message)?String(res.rep.message).slice(0,300):"Le terminal n'a pas accepté le paiement.";
   var dt=_lxTpeDetailTerminal(res.rep);
   var h='<div class="lxTpeRes k" role="alert"><b>'+_lxTpeH(e[0])+'</b>'+(msg?_lxTpeH(msg)+' ':'')+'Aucun ticket n\'a été enregistré.'+(e[2]?'<p>'+_lxTpeH(e[2])+'</p>':'')+(dt?'<div class="lxTpeDt">Réponse du terminal : '+_lxTpeH(dt)+'</div>':'')+'</div>';
-  h+='<button type="button" class="lxTpeB p" onclick="lxTpeReessayer()">'+(res.cause==="refus"?'Réessayer sur le terminal':'Réessayer')+'</button>';
-  h+='<button type="button" class="lxTpeB g" onclick="lxTpeAutreMoyen()">Choisir un autre moyen de paiement</button>';
-  h+='<button type="button" class="lxTpeB g" onclick="lxTpeManuel()">J\'ai encaissé sur le terminal à la main</button>';
+  h+='<button type="button" class="btn bg bk lxTpeB" onclick="lxTpeReessayer()">'+(res.cause==="refus"?'Réessayer sur le terminal':'Réessayer')+'</button>';
+  h+='<button type="button" class="btn bk lxTpeB" onclick="lxTpeAutreMoyen()">Choisir un autre moyen de paiement</button>';
+  h+='<button type="button" class="btn bk lxTpeB" onclick="lxTpeManuel()">J\'ai encaissé sur le terminal à la main</button>';
   _lxTpeModal(h);
 }
 function _lxTpeEcranInconnu(ctx,res){
   var h='<div class="lxTpeRes a" role="alert"><b>Vérifiez le terminal</b>La caisse n\'a pas reçu le résultat du paiement de '+_lxTpeEur(ctx.cts)+'. Regardez l\'écran du terminal (ou son dernier ticket) avant de continuer. Si le terminal attend encore la carte, annulez sur le terminal.'
     +(res.rep&&res.rep.message?'<div class="lxTpeDt">Luxyra Terminal : '+_lxTpeH(String(res.rep.message).slice(0,300))+'</div>':'')+'</div>';
-  h+='<button type="button" class="lxTpeB p" onclick="lxTpeConfirmer(true)">Le terminal indique « accepté » : enregistrer la vente</button>';
-  h+='<button type="button" class="lxTpeB g" onclick="lxTpeConfirmer(false)">Le terminal n\'a rien encaissé : revenir au règlement</button>';
+  h+='<button type="button" class="btn bg bk lxTpeB" onclick="lxTpeConfirmer(true)">Le terminal indique « accepté » : enregistrer la vente</button>';
+  h+='<button type="button" class="btn bk lxTpeB" onclick="lxTpeConfirmer(false)">Le terminal n\'a rien encaissé : revenir au règlement</button>';
   _lxTpeModal(h);
 }
 function _lxTpeEcranPrecedent(ctx,res){
-  var d=res.d, meme=Number(d.montant_centimes)===ctx.cts, hr="";
+  var d=res.d, meme=Number(d.montant_centimes)===ctx.cts, hr=""; ctx.refPrecedent=d.reference;
   try{ hr=new Date(Number(d.horodatage_ms)).toTimeString().slice(0,5); }catch(_e){}
-  var h='<div class="lxTpeRes a" role="alert"><b>Vérifiez le terminal</b>Un paiement de '+_lxTpeEur(d.montant_centimes)+(hr?' accepté à '+_lxTpeH(hr):' accepté')+' n\'a pas été suivi d\'un ticket (page fermée ou rechargée pendant le paiement). S\'il correspond à cette vente, ne le refaites pas.</div>';
-  if(meme) h+='<button type="button" class="lxTpeB p" onclick="lxTpeConfirmer(true)">Il correspond à cette vente : enregistrer sans nouveau paiement</button>';
-  h+='<button type="button" class="lxTpeB'+(meme?' g':' p')+'" onclick="lxTpeNouvelEnvoi()">Il ne correspond pas : envoyer '+_lxTpeEur(ctx.cts)+' au terminal</button>';
-  h+='<button type="button" class="lxTpeB g" onclick="lxTpeRetourReglement()">Revenir au règlement</button>';
+  var h='<div class="lxTpeRes a" role="alert"><b>Vérifiez le terminal</b>Un paiement de '+_lxTpeEur(d.montant_centimes)+(hr?' accepté à '+_lxTpeH(hr):' accepté')+' n\'a pas été suivi d\'un ticket (vente abandonnée, ou page fermée ou rechargée pendant le paiement). S\'il correspond à cette vente, ne le refaites pas.</div>';
+  if(meme) h+='<button type="button" class="btn bg bk lxTpeB" onclick="lxTpeConfirmer(true)">Il correspond à cette vente : enregistrer sans nouveau paiement</button>';
+  h+='<button type="button" class="btn bk lxTpeB'+(meme?'':' bg')+'" onclick="lxTpeNouvelEnvoi()">Il ne correspond pas : envoyer '+_lxTpeEur(ctx.cts)+' au terminal</button>';
+  h+='<button type="button" class="btn bk lxTpeB" onclick="lxTpeRetourReglement()">Revenir au règlement</button>';
   _lxTpeModal(h);
 }
 function _lxTpeEcranDeja(v,cts){
   var h='<div class="lxTpeRes a" role="alert"><b>Paiement déjà accepté</b>Le terminal a déjà accepté '+_lxTpeEur(v.accepte)+' par carte pour cette vente. Le règlement par carte doit rester de '+_lxTpeEur(v.accepte)+' (actuellement '+_lxTpeEur(cts)+').</div>';
-  h+='<button type="button" class="lxTpeB p" onclick="lxTpeRetourReglement()">Revenir au règlement</button>';
+  h+='<button type="button" class="btn bg bk lxTpeB" onclick="lxTpeRetourReglement()">Revenir au règlement</button>';
   _lxTpeModal(h);
 }
 // --- déroulé d'un envoi ---
@@ -38959,13 +38983,15 @@ async function _lxTpePayer(cts,method,essai,verifierPrecedent){
 }
 function _lxTpeIssue(ctx,res){
   if(ctx.essai){ _lxTpeIssueEssai(ctx,res); return; }
-  if(ctx.tk!==_tk){ return; } // la vente a changé entre-temps : rien à poursuivre
+  if(ctx.tk!==_tk){ _lxTpeEcranVenteChangee(ctx,res); return; } // la vente a changé entre-temps : rien n'est enregistré
   var v=_lxTpeEtat();
   if(res.type==="accepte"){
-    v.accepte=ctx.cts; _lxTpeMarqueEffacer();
+    // contre-vérification : le repère reste jusqu'à l'enregistrement réel du ticket (lxTpeApresSuite) ; les contrôles
+    // existants de doFinalPayExecute sont refaits (journée, rendez-vous) puis la suite inchangée, sans second envoi.
+    v.accepte=ctx.cts; v.ref=ctx.ref;
     try{ toast("Paiement accepté : "+_lxTpeEur(ctx.cts)+" par carte.","success"); }catch(_eT){}
     _tk.step=5; showCaisse();
-    _lxFinalPayApresControles(ctx.method);
+    if(typeof doFinalPayExecute==="function") doFinalPayExecute(ctx.method);
     return;
   }
   if(res.type==="echec"){ ctx.derniereCause=res.cause+(res.rep&&res.rep.statut&&res.rep.statut!==res.cause?" / "+String(res.rep.statut).slice(0,30):""); if(ctx.envoye) _lxTpeMarqueEffacer(); _lxTpeEcranEchec(ctx,res); return; }
@@ -39001,15 +39027,56 @@ function lxTpeManuel(){
 }
 function lxTpeConfirmer(accepte){
   var ctx=window._lxTpeCtx, cts=ctx?ctx.cts:_lxTpeCentimesCarte(), v=_lxTpeEtat();
-  _lxTpeMarqueEffacer();
+  if(!accepte) _lxTpeMarqueEffacer(); // « accepté » : le repère reste jusqu'à l'enregistrement réel du ticket
   _lxTpeJournal("TPE_VERIFICATION","Carte "+_lxTpeEur(cts)+" : résultat non reçu par la caisse ; le collaborateur indique "+(accepte?"« accepté » sur le terminal (vente enregistrée sans nouvel envoi)":"« rien encaissé » (retour au règlement)")+(ctx&&ctx.ref?" ; référence "+ctx.ref:""));
   if(!accepte){ lxTpeRetourReglement(); return; }
   if(cts!==_lxTpeCentimesCarte()){ lxTpeRetourReglement(); return; }
-  v.accepte=cts;
+  v.accepte=cts; v.ref=(ctx&&ctx.refPrecedent)||(ctx&&ctx.ref)||null;
   lxTpeRetourReglement();
   if(typeof doFinalPayExecute==="function") doFinalPayExecute((ctx&&ctx.method)||"done");
 }
 function lxTpeNouvelEnvoi(){ var ctx=window._lxTpeCtx; _lxTpeMarqueEffacer(); _lxTpePayer(_lxTpeCentimesCarte(),(ctx&&ctx.method)||"done",false,false); }
+// --- contre-vérification (21/12/2026) ---
+// Appelée par doFinalPayExecute après la suite inchangée : efface le repère seulement si la vente dont la carte a été
+// acceptée vient réellement d'être enregistrée (ticket scellé, vente remise à zéro). Sinon le repère reste : la vente
+// suivante montrera « Vérifiez le terminal » avant tout nouvel envoi.
+function lxTpeApresSuite(tkAvant){
+  var m=_lxTpeMarqueLire(), v=window._lxTpeVente; if(!m||!v||v.tk!==tkAvant||v.accepte===null) return;
+  if(_tk!==tkAvant&&window._lastSealedApptId&&(!v.ref||v.ref===m.ref)) _lxTpeMarqueEffacer();
+}
+// Carte déjà acceptée (ou saisie à la main) pour la vente en cours et aucun ticket : avertir avant « Annuler » (écran de
+// règlement), « Abandon ticket », « Mettre en attente » ou « Créer un devis ». Ne fait rien d'autre : jamais d'enregistrement
+// ni d'abandon à la place du collaborateur. Renvoie vrai si l'avertissement est affiché (l'action est alors suspendue).
+function lxTpeGarde(action){
+  try{
+    var v=window._lxTpeVente; if(!v||v.tk!==_tk) return false;
+    var cts=(v.accepte!==null)?v.accepte:v.manuel; if(cts===null||cts===undefined) return false;
+    if(window._lxTpeGardeOk===_tk) return false;
+    var lib={annuler:"Annuler quand même",3:"Créer le devis quand même",4:"Mettre en attente quand même",6:"Abandonner la vente quand même"}[action]||"Continuer quand même";
+    var h='<div class="lxTpeRes a" role="alert"><b>Paiement par carte déjà '+(v.accepte!==null?'accepté':'encaissé sur le terminal')+'</b>Le client a payé '+_lxTpeEur(cts)+' par carte pour cette vente et aucun ticket n\'est encore enregistré. Pour l\'enregistrer, revenez au règlement et touchez «\u00a0Encaisser et imprimer le ticket\u00a0». Si vous ne poursuivez pas la vente, annulez ce paiement sur le terminal ou remboursez le client.</div>';
+    h+='<button type="button" class="btn bg bk lxTpeB" onclick="lxTpeRetourReglement()">Revenir au règlement</button>';
+    h+='<button type="button" class="btn bk lxTpeB" onclick="lxTpeGardeContinuer(\''+String(action).replace(/[^a-z0-9]/g,"")+'\')">'+_lxTpeH(lib)+'</button>';
+    _lxTpeModal(h);
+    return true;
+  }catch(_e){ return false; }
+}
+function lxTpeGardeContinuer(action){
+  window._lxTpeGardeOk=_tk; // une seule fois, pour cette vente et cette action
+  try{
+    if(action==="annuler"){ _tk.payments=[]; _tk.paid=0; _tk.step=3; showCaisse(); }
+    else if(typeof handleTkOption==="function") handleTkOption(Number(action));
+  }finally{ window._lxTpeGardeOk=null; }
+}
+// Résultat arrivé alors que la vente n'est plus celle de l'écran : rien n'est enregistré ; si la carte a été acceptée,
+// le repère reste et la vente suivante le montrera avant tout nouvel envoi.
+function _lxTpeEcranVenteChangee(ctx,res){
+  if(res&&res.type==="accepte"){
+    var h='<div class="lxTpeRes a" role="alert"><b>Vérifiez le terminal</b>Le terminal a accepté '+_lxTpeEur(ctx.cts)+' par carte, mais la vente n\'est plus ouverte à l\'écran : aucun ticket n\'a été enregistré. Rouvrez la vente et encaissez-la par carte : la caisse vous proposera de l\'enregistrer sans nouveau paiement.</div>';
+    h+='<button type="button" class="btn bg bk lxTpeB" onclick="cM()">Fermer</button>';
+    _lxTpeModal(h); return;
+  }
+  try{ cM(); }catch(_e){}
+}
 // --- Paramètres › Caisse et paiements › Terminal de paiement (cet appareil) ---
 window._lxTpeStatutCarte=null;
 function lxTpeCarteHtml(){
@@ -39017,6 +39084,12 @@ function lxTpeCarteHtml(){
   var h='<div class="ct">Terminal de paiement <span style="font-size:11px;color:var(--text3);font-weight:400">(cet appareil)</span></div>';
   h+='<div style="font-size:12px;color:var(--text3);margin-bottom:10px">Envoie le montant au terminal de votre banque, sans le retaper.</div>';
   if(demo){ h+='<div style="font-size:12px;color:#f3d98a">Non disponible en démonstration.</div>'; return h; }
+  // contre-vérification : iPhone, iPad, Mac, ordinateur : explication seule, aucune activation proposée (elle échouerait)
+  if(!_lxTpeAndroid()){
+    h+='<div style="font-size:12.5px;line-height:1.5;color:var(--text2)">Cette fonction demande une tablette ou un téléphone Android sur lequel est installée l\'application Luxyra Terminal. Elle n\'est pas disponible sur cet appareil (iPhone, iPad, Mac ou ordinateur) : le montant se saisit sur le terminal, comme avant.</div>';
+    h+='<div style="font-size:11px;color:var(--text3);line-height:1.5;margin-top:10px">Guide : Aide › « Relier le terminal de paiement ».</div>';
+    return h;
+  }
   h+='<div style="font-size:12.5px;margin-bottom:8px">'+(c.actif?'<span style="color:#7fc97f;font-weight:700">Activé sur cet appareil</span> : le montant carte part au terminal à chaque encaissement par carte.':'<span style="color:var(--text2)">Désactivé sur cet appareil</span> : le montant se saisit sur le terminal, comme avant.')+'</div>';
   h+='<label style="font-size:12px;color:var(--text2)" for="lxTpeCode">Code d\'appairage (affiché dans l\'application Luxyra Terminal)</label>';
   h+='<input id="lxTpeCode" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="16" placeholder="XXXX-XXXX-XXXX" value="'+_lxTpeH(_lxTpeCodeAffiche(c.code))+'" style="width:100%;box-sizing:border-box;margin:4px 0 10px;font-family:monospace;letter-spacing:2px;text-transform:uppercase">';
@@ -39026,7 +39099,7 @@ function lxTpeCarteHtml(){
   h+='<button type="button" class="btn bs" onclick="lxTpeEssai()">Essai à 1,00 €</button>';
   h+='</div>';
   if(st&&st.txt) h+='<div id="lxTpeStatut" role="status" style="font-size:12.5px;margin-top:10px;line-height:1.5;color:'+(st.ok===true?'#7fc97f':(st.ok===false?'#ef8a7a':'var(--text2)'))+'">'+_lxTpeH(st.txt)+'</div>';
-  h+='<div style="font-size:11px;color:var(--text3);line-height:1.5;margin-top:10px">Tablette Android seulement, avec l\'application Luxyra Terminal installée et un terminal compatible Concert V3 relié au même Wi-Fi. Non disponible sur iPhone et iPad. Désactivé, rien ne change : le montant se saisit sur le terminal. Guide : Aide › « Relier le terminal de paiement ».</div>';
+  h+='<div style="font-size:11px;color:var(--text3);line-height:1.5;margin-top:10px">Tablette ou téléphone Android seulement, avec l\'application Luxyra Terminal installée et un terminal compatible Concert V3 relié au même Wi-Fi. Non disponible sur iPhone, iPad, Mac ni ordinateur. Désactivé, rien ne change : le montant se saisit sur le terminal. Guide : Aide › « Relier le terminal de paiement ».</div>';
   return h;
 }
 function _lxTpeCarteMaj(){ try{ var cd=document.getElementById("lxTpeCard"); if(cd) cd.innerHTML=lxTpeCarteHtml(); }catch(_e){} }
