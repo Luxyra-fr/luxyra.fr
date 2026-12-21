@@ -73,6 +73,7 @@ select option:checked,select option:hover{background:rgba(200,168,78,.12);}
 .header img{height:44px;border-radius:8px;box-shadow:0 2px 6px rgba(0,0,0,.15);}
 .header h1{font-family:var(--f1);font-size:18px;font-weight:700;flex:1;color:#fff;}
 .header small{font-size:13px;color:var(--gold);display:block;font-weight:600;}
+.header.lx-hdr-opaque{background:#0f0f12;} /* 22/12/2026 (7.0.10) : bandeau « PLANNING » opaque (le planning ne transparaît plus au défilement) */
 .back-btn{width:40px;height:40px;border-radius:10px;background:rgba(255,255,255,.15);display:flex;align-items:center;justify-content:center;font-size:20px;border:1px solid rgba(255,255,255,.2);color:#fff;}
 
 #app{padding:16px;}
@@ -240,9 +241,11 @@ body{max-width:100%;margin:0 auto;}
 /* === GRID PLANNING === */
 .pg-wrap{background:rgba(255,255,255,.92);border:1px solid rgba(0,0,0,.1);border-radius:var(--r);box-shadow:var(--sh);overflow-x:auto;}
 .pg-grid{display:flex;min-width:360px;}
+.pg-grid{min-width:min(360px,100%);} /* 22/12/2026 (7.0.10) : sur un téléphone de moins de 394 px, la grille (360 px minimum) dépassait le cadre du planning : la fin de la colonne de droite (2e rendez-vous simultané) était cachée hors de l'écran */
 .pg-timecol{flex:0 0 50px;background:rgba(245,245,245,.9);border-right:1px solid #ddd;}
 @media(max-width:768px){.pg-timecol{flex:0 0 36px;}.pg-timehead{font-size:10px!important;height:60px!important;padding-bottom:2px!important;}.pg-tslot{font-size:9px!important;}.pg-colhead{height:60px!important;font-size:9px!important;padding:2px!important;}.header{padding:8px 10px;}.header img{height:32px!important;}.header h1{font-size:14px!important;}}
 .pg-col{flex:1;border-left:1px solid var(--border);position:relative;}
+.pg-multi .pg-col{min-width:30px;width:30px;} /* 22/12/2026 (7.0.10) : vue plusieurs jours — une colonne peut se resserrer jusqu'à 30 px (avant : largeur de son en-tête, la grille dépassait du cadre sur téléphone dès 3 jours) ; au-delà, défilement horizontal comme avant */
 .pg-colhead{padding:8px 4px;text-align:center;font-family:var(--f1);font-size:14px;font-weight:700;background:rgba(255,255,255,.6);border-bottom:2px solid #ccc;color:#1a1a1a;height:75px;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;box-sizing:border-box;}
 .pg-colhead .hdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;vertical-align:middle;}
 .pg-blocked{position:absolute;left:2px;right:2px;background:repeating-linear-gradient(45deg,transparent,transparent 4px,rgba(196,56,56,.08) 4px,rgba(196,56,56,.08) 8px);border:1px dashed rgba(196,56,56,.3);border-radius:6px;z-index:1;display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--red);font-weight:600;pointer-events:none;}
@@ -260,6 +263,31 @@ body{max-width:100%;margin:0 auto;}
 .pg-block .pb-svc{font-size:11px;color:#1a1a1a;white-space:normal;word-break:break-word;}
 .pg-block .pb-badge{display:inline-block;font-size:9px;padding:1px 5px;border-radius:8px;font-weight:800;margin-top:1px;}
 .pg-block .pb-time{font-size:10px;color:#333;}
+/* 22/12/2026 (7.0.10, AFFICHAGE SEULEMENT) : bloc de rendez-vous « proposition 2 » (maquette validée) — horaire en gras,
+   client, prestation une seule fois, état lisible (texte clair sur fond foncé). Les mesures du bloc (top, height, left, width)
+   restent calculées par le planning ; seul le contenu s'adapte à la place disponible (requêtes de conteneur + _lxPbAjuster). */
+.pg-block{padding:0;container-type:inline-size;line-height:1.25;}
+.pg-block .pb-in{padding:1px 3px 1px 5px;}
+.pg-block .pb-h{font-weight:800;font-size:11px;color:#000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.pg-block .pb-name{font-weight:800;font-size:12px;color:#000;white-space:normal;word-break:normal;overflow-wrap:normal;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;}
+.pg-block .pb-svc{font-size:11px;color:#1a1a1a;white-space:normal;word-break:normal;overflow-wrap:normal;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;}
+.pg-block .pb-fo{font-size:10px;color:#333;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.pg-block .pb-l1,.pg-block .pb-l2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.pg-block .pb-l1 .pb-h,.pg-block .pb-l1 .pb-name,.pg-block .pb-l2 .pb-name{display:inline;white-space:nowrap;}
+.pg-block .pb-l1 .pb-h{margin-right:4px;}
+.pg-block .pb-sep{font-size:11px;font-weight:600;color:#1a1a1a;}
+.pg-block .pb-badge{display:inline-block;max-width:100%;font-size:10px;line-height:1.35;padding:1px 6px;border-radius:8px;font-weight:800;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:top;box-sizing:border-box;}
+.pg-block .pb-x1 .pb-fo{display:none;}
+.pg-block .pb-x2 .pb-svc,.pg-block .pb-x3 .pb-name{display:block;white-space:nowrap;}
+.pg-block .pb-x4 .pb-badge{display:none;}
+.pg-block .pb-x5 .pb-svc{display:none;}
+.pg-block .pb-m1f{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.pg-block .pb-m1f .pb-h,.pg-block .pb-m1f .pb-name,.pg-block .pb-m1f .pb-l2{display:inline;margin-right:4px;}
+.pg-block .pb-m1f .pb-h2,.pg-block .pb-m1f .pb-svc,.pg-block .pb-m1f .pb-badge,.pg-block .pb-m1f .pb-fo,.pg-block .pb-m1f .pb-sep{display:none;}
+@container (min-width:215px){.pg-block .pb-m3 .pb-badge.pb-coin{position:absolute;top:2px;right:3px;margin-top:0;max-width:55%;}}
+@container (max-width:150px){.pg-block .pb-l1 .pb-h2{display:none;}}
+@container (max-width:84px){.pg-block .pb-h2{display:none;}}
+@container (max-width:46px){.pg-block .pb-in{padding:1px 0 1px 1px;}.pg-block .pb-h{font-size:9px;letter-spacing:-.3px;text-overflow:clip;}.pg-block .pb-name{font-size:10px;display:block;white-space:nowrap;}.pg-block .pb-svc,.pg-block .pb-badge,.pg-block .pb-fo,.pg-block .pb-sep{display:none;}}
 /* RDV quick popup */
 #rdvPopup{display:none;position:fixed;z-index:250;background:rgba(16,16,22,.97);border:1.5px solid var(--gold);border-radius:14px;box-shadow:0 8px 32px rgba(0,0,0,.6);padding:12px 14px;min-width:240px;max-width:320px;color:#fff;font-size:13px;backdrop-filter:blur(12px);}
 #rdvPopup .rp-name{font-weight:800;font-size:15px;font-family:var(--f1);color:var(--gold);margin-bottom:4px;}
@@ -337,6 +365,7 @@ body{max-width:100%;margin:0 auto;}
 .lx-toast-success{background:rgba(16,40,28,.92);border:1px solid rgba(76,175,80,.3);color:#a5d6a7}
 .lx-toast-error{background:rgba(50,18,18,.92);border:1px solid rgba(244,67,54,.3);color:#ef9a9a}
 .lx-toast-warning{background:rgba(50,36,10,.92);border:1px solid rgba(255,152,0,.3);color:#ffe0b2}
+.lx-toast-warning{background:rgba(44,31,8,.98);border-color:rgba(255,183,77,.7);color:#fff} /* 22/12/2026 (7.0.10) : avertissements (ex. « ⛔ 07:00 hors horaires de … ») en blanc sur fond opaque */
 .lx-toast-info{background:rgba(12,20,40,.92);border:1px solid rgba(200,168,78,.3);color:#e8dcc8}
 .lx-toast-icon{font-size:18px;flex-shrink:0;margin-top:1px}
 .lx-toast-msg{flex:1;font-family:var(--f1,sans-serif)}
@@ -10387,6 +10416,7 @@ function go(pg,arg){
     var titles={planning:"Planning",clients:"Clients",detail:"Client",services:"Services et Forfaits",products:"Boutique",gifts:"Bons cadeaux",accounting:"Comptabilit\u00e9",stats:"Statistiques",caisse:"Caisse",settings:"Param\u00e8tres",tickets:"Gestion des tickets",caisseGestion:"Gestion de la caisse",pendingTk:"Tickets en attente",devis:"Devis",marketing:"Marketing",commandes:"Commandes",avis:"Avis clients",promos:"Promos",promoForm:((typeof _LXP!=="undefined"&&_LXP.F&&_LXP.F.id)?"Modifier la promo":"Nouvelle promo")};
     hdr.style.display="";hdr.innerHTML='<button class="back-btn" onclick="goBack()" title="Retour">←</button><button class="back-btn" onclick="go(\'home\')" title="Accueil" style="margin-left:2px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12l9-9 9 9M5 10v10a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V10"/></svg></button><div><h1>'+(titles[pg]||"")+'</h1></div>';
   }
+  try{ hdr.classList.toggle("lx-hdr-opaque", pg==="planning"); }catch(_eHo){} // 22/12/2026 (7.0.10) : bandeau opaque sur le planning
   
   // Scroll en haut SEULEMENT lors d'un vrai changement de vue (pas re-render après modif).
   // On calcule une "scroll key" composée de pg + sous-tab/sélection courants.
@@ -10411,7 +10441,7 @@ function go(pg,arg){
   
   try{
     if(pg==="home")app.innerHTML=rHome();
-    else if(pg==="planning"){app.innerHTML=rPlanning();setTimeout(initDrag,50);setTimeout(drawTimeLine,100);}
+    else if(pg==="planning"){app.innerHTML=rPlanning();setTimeout(initDrag,50);setTimeout(drawTimeLine,100);setTimeout(_lxPbAjuster,0);}
     else if(pg==="clients")app.innerHTML='<div class="app-content">'+rClients()+'</div>';
     else if(pg==="detail")app.innerHTML='<div class="app-content">'+rDetail()+'</div>';
     else if(pg==="services")app.innerHTML='<div class="app-content">'+rServices()+'</div>';
@@ -13173,16 +13203,21 @@ function cancelPendingConflict(){
 function layoutBlocks(allBlocks){
   if(!allBlocks.length)return[];
   allBlocks.sort(function(x,y){return x.start===y.start?(y.end-y.start)-(x.end-x.start):x.start-y.start;});
-  var cols=[];
+  // 22/12/2026 (7.0.10, affichage) : la largeur est partagée seulement entre les rendez-vous qui se chevauchent (groupe de
+  // rendez-vous liés par un chevauchement). Avant, le nombre de colonnes était celui de TOUTE la journée du collaborateur :
+  // un seul chevauchement à 15 h mettait aussi à demi-largeur un rendez-vous seul à 13 h. Colonnes attribuées comme avant.
+  var cols=[], groupe=[], finGroupe=-1;
+  var fermer=function(){ var n=cols.length; groupe.forEach(function(g){ g.maxCol=n; }); cols=[]; groupe=[]; };
   for(var i=0;i<allBlocks.length;i++){
     var b=allBlocks[i],placed=false;
+    if(groupe.length && b.start>=finGroupe) fermer();
     for(var c=0;c<cols.length;c++){
       if(cols[c]<=b.start){cols[c]=b.end;b.col=c;placed=true;break;}
     }
     if(!placed){b.col=cols.length;cols.push(b.end);}
+    groupe.push(b); finGroupe=(groupe.length===1)?b.end:Math.max(finGroupe,b.end);
   }
-  var maxC=cols.length;
-  allBlocks.forEach(function(b){b.maxCol=maxC;});
+  fermer();
   return allBlocks;
 }
 
@@ -13225,6 +13260,69 @@ function _lxPlanPhases(a){
   var sv=gS(a.sId);
   return (a.aPhases&&a.aPhases.length)?a.aPhases:((a.fromCaisse&&_lxPhasesTicketDirect(a))||(sv?sv.phases:null));
 }
+// 22/12/2026 (7.0.10, AFFICHAGE SEULEMENT) : étapes d'un RDV telles que le planning les DESSINE, durée par défaut comprise
+// (même calcul que la vue 1 jour et la vue plusieurs jours). Utilisé par la fiche (showRdvPopup), le détail en lecture seule
+// (clickAppt, RDV encaissé) et l'impression. Avant, ces écrans faisaient a.aPhases||… : un tableau VIDE (vente encaissée
+// directement en caisse) donnait « 0 min » et un détail vide. Ne sert à aucun calcul enregistré (ticket, durée, créneau).
+function _lxPlanPhasesAff(a){
+  var ph=_lxPlanPhases(a);
+  if(ph&&ph.length) return ph;
+  var sv=gS(a.sId), d=sv?svcTotalDur(sv):30; if(d<=0) d=30;
+  return [{t:"w",d:d,l:sv?sv.n:"RDV"}];
+}
+// État d'un RDV dans son bloc : MÊMES libellés, pictogrammes et ordre de priorité qu'en 7.0.9 (vues 1 jour et plusieurs jours) ;
+// seules les couleurs changent (texte clair sur fond foncé, ou foncé sur clair, opaques : lisibles sur toutes les couleurs de bloc).
+function _lxPbBadge(a){
+  var o='<div class="pb-badge pb-coin" style="';
+  if(a.fromCaisse) return o+'background:#5d4300;color:#ffe08a">\ud83d\udcb3 Encaiss\u00e9 direct</div>';
+  if(a.isOnline&&a.st!=="done"&&(function(){var _r=_lxRdvOnlineDe(a);return _r&&_r.status==="pending";})()) return o+'background:#ff9800;color:#111">\u23f3 \u00c0 valider</div>';
+  if(a.lieu==="domicile") return o+'background:#7a3e00;color:#fff">\ud83d\ude97 Domicile</div>';
+  if(a.isOnline) return o+'background:#4a3aa8;color:#fff">\ud83c\udf10 En ligne</div>';
+  if(a.acompte&&a.acompte>0&&a.st!=="done") return o+'background:#0f5c55;color:#fff">\ud83d\udcb3 Acompte '+a.acompte+'\u20ac</div>';
+  return o+'background:'+(a.st==="done"?'#1f6b3a':'#1d4f91')+';color:#fff">'+(a.st==="done"?"\u2714 Encaiss\u00e9":(a.isOnline?"\u2714 Confirm\u00e9":"\ud83d\udcc5 Pr\u00e9vu"))+'</div>';
+}
+// Contenu d'un bloc (« proposition 2 ») : 1re ligne l'horaire en gras, puis le client, puis la prestation (une seule fois),
+// puis l'état. o = {a, l (prestation), deb, fin (minutes), multi (étape d'un RDV en plusieurs étapes), forfait (texte ou ""),
+// hPx (hauteur de l'étape, règle existante : état affiché à partir de 50 px), hD (hauteur dessinée du bloc)}.
+// Bloc bas (< 31 px) : une ligne « horaire client » ; bloc moyen (< 45 px) : horaire, puis « client · prestation » sur une ligne.
+function _lxPbContenu(o){
+  var a=o.a, hi=o.hD-(a.fromCaisse?4:0), m=hi<31?1:(hi<45?2:3); // hauteur intérieure (contour pointillé de 2 px d'une vente directe)
+  var nom=apptClientLabelH(a), svc=_lxH(o.l||"");
+  var hc='pb-h'+(o.multi?' lx-et-h':'');
+  var hh='<span class="pb-h1">'+frM(o.deb)+'</span><span class="pb-h2"> \u2192 '+frM(o.fin)+'</span>';
+  var h='<div class="pb-in pb-m'+m+'">';
+  if(m===1){
+    h+='<div class="pb-l1"><span class="'+hc+'">'+hh+'</span><span class="pb-name">'+nom+'</span></div>';
+  } else {
+    h+='<div class="'+hc+'">'+hh+'</div>';
+    if(m===2){
+      h+='<div class="pb-l2"><span class="pb-name">'+nom+'</span>'+(svc?'<span class="pb-sep"> \u00b7 '+svc+'</span>':'')+'</div>';
+    } else {
+      h+='<div class="pb-name">'+nom+'</div>';
+      if(svc) h+='<div class="pb-svc">'+svc+'</div>';
+      if(o.forfait) h+='<div class="pb-fo lx-et-forfait">'+o.forfait+'</div>';
+    }
+    if(o.hPx>=50) h+=_lxPbBadge(a);
+  }
+  return h+'</div>';
+}
+// Après chaque dessin du planning : un bloc dont le texte dépasse est allégé pas à pas (horaire et client gardés jusqu'au bout),
+// pour qu'aucune ligne ne soit coupée à mi-hauteur. Affichage seulement (classes ajoutées au contenu du bloc).
+function _lxPbAjuster(){
+  try{
+    var L=document.querySelectorAll('.pg-block>.pb-in'), trop=[], i, k;
+    var etapes=['pb-x1','pb-x2','pb-x3','pb-x4','pb-x5','pb-m1f'];
+    for(i=0;i<L.length;i++){ etapes.forEach(function(c){ L[i].classList.remove(c); }); }
+    for(i=0;i<L.length;i++){ if(L[i].scrollHeight>L[i].parentNode.clientHeight+1) trop.push(L[i]); }
+    for(i=0;i<trop.length;i++){
+      for(k=0;k<etapes.length && trop[i].scrollHeight>trop[i].parentNode.clientHeight+1;k++) trop[i].classList.add(etapes[k]);
+    }
+  }catch(_e){}
+}
+try{
+  window.addEventListener("resize",function(){ clearTimeout(window._lxPbT); window._lxPbT=setTimeout(_lxPbAjuster,200); });
+  if(document.fonts&&document.fonts.ready) document.fonts.ready.then(function(){ _lxPbAjuster(); });
+}catch(_eR){}
 function rPlanning(){
   window._lxPauseZ={}; // 02/11/2026 : zones de pause du rendu en cours seulement (pas d'anciennes zones périmées)
   var nd=window._planDays||1;
@@ -13337,7 +13435,7 @@ function rPlanning(){
       _visT=_visT.filter(function(t){ return !lxCollabDepartAu(t, _d0M) || _rdvM.some(function(a){ return a.stId===t.id; }); });
     }catch(_eM){}
 
-    h+='<div class="pg-wrap"><div style="display:flex;width:100%">';
+    h+='<div class="pg-wrap"><div class="pg-multi" style="display:flex;width:100%">'; // 22/12/2026 (7.0.10) : classe pg-multi (affichage)
     // Time column
     h+='<div class="pg-timecol"><div class="pg-timehead" style="height:75px">Heure</div><div class="pg-slots">';
     for(var s=0;s<mTotalSlots;s++){var m=mgs+s*SLOT;var hh=Math.floor(m/60),mm=m%60;var isH=mm===0;h+='<div class="pg-tslot'+(isH?' hr':'')+'" style="height:'+SLOT_H+'px">'+(isH?hh+'h':'')+'</div>';}
@@ -13372,7 +13470,7 @@ function rPlanning(){
       } else {
         for(var ti=0;ti<_visT.length;ti++){
           var sty=_visT[ti];
-          var sa=dayApts.filter(function(a){if(a.stId===sty.id)return true;var _ph=a.aPhases||(gS(a.sId)?gS(a.sId).phases:null);if(_ph){for(var _pi=0;_pi<_ph.length;_pi++){if(_ph[_pi].stId===sty.id)return true;}}return false;});
+          var sa=dayApts.filter(function(a){if(a.stId===sty.id)return true;var _ph=_lxPlanPhases(a);if(_ph){for(var _pi=0;_pi<_ph.length;_pi++){if(_ph[_pi].stId===sty.id)return true;}}return false;}); // 22/12/2026 (7.0.10) : mêmes étapes que le dessin (tableau vide = étapes de la prestation)
           var isAbs=ABSENCES.some(function(ab){return ab.date===ddk&&ab.stId===sty.id&&ab.type!=="pause"&&ab.type!=="absent_heures"});
           var styAvail=!getBlockedSlots(sty.id,ddk).some(function(b){return b.type==="conge"||b.type==="absent"||b.type==="repos";});
           h+='<div class="pg-col" data-stid="'+sty.id+'" data-date="'+ddk+'" style="flex:1;border-left:'+(ti>0?'1px solid rgba(0,0,0,.06)':'none')+'">';
@@ -13430,19 +13528,8 @@ function rPlanning(){
                   var colW=myBlock?100/myBlock.maxCol:100;
                   var leftPct=myBlock?myBlock.col*colW:0;
                   h+='<div class="pg-block" data-aid="'+a.id+'"'+(a.isOnline?' data-nodrag="1"':'')+' style="'+(a.fromCaisse?'border-style:dashed;border-width:2px;':'')+'top:'+topPx+'px;height:'+Math.max(hPx-2,SLOT_H-2)+'px;left:'+leftPct+'%;width:'+(colW-1)+'%;background:'+(a.isOnline?'rgba(108,92,231,.35)':phColors1.bg)+';border-color:'+(a.isOnline?'#7c6dd8':phColors1.border)+';color:'+(a.isOnline?'#2d1b69':phColors1.text)+'" onclick="showRdvPopup(\''+a.id+'\',event)" ondblclick="hideRdvPopup();clickAppt(\''+a.id+'\')">';
-                  h+='<div class="pb-name">'+apptClientLabelH(a)+'</div>';
-                  h+='<div class="pb-svc">'+_lxH((ph&&ph.l)||(sv?sv.n:""))+'</div>';
-                  if(aPhases.length>1) h+='<div class="pb-svc lx-et-h" style="font-weight:800">'+frM(cur)+' \u2192 '+frM(cur+ph.d)+'</div>';
-                  else h+='<div class="pb-svc" style="opacity:.7">'+_lxH(ph.l)+' \u2022 '+a.time+'\u2192'+_endTime1+'</div>';
-                  // Badge statut texte (identique au mono-jour) si la place le permet
-                  if(hPx>=50){
-                    if(a.fromCaisse) h+='<div class="pb-badge" style="background:rgba(255,193,7,.2);color:#ffc107;font-weight:700">\ud83d\udcb3 Encaiss\u00e9 direct</div>'; // 02/11/2026 (contre-audit M2) : comme la vue 1 jour
-                    else if(a.isOnline&&a.st!=="done"&&(function(){var _r=_lxRdvOnlineDe(a);return _r&&_r.status==="pending";})()) h+='<div class="pb-badge" style="background:rgba(255,152,0,.9);color:#111">\u23f3 \u00c0 valider</div>';
-                    else if(a.lieu==="domicile") h+='<div class="pb-badge" style="background:rgba(255,152,0,.15);color:#ff9800">\ud83d\ude97 Domicile</div>';
-                    else if(a.isOnline) h+='<div class="pb-badge" style="background:rgba(108,92,231,.4);color:#fff;font-weight:800">\ud83c\udf10 En ligne</div>';
-                    else if(a.acompte&&a.acompte>0&&a.st!=="done") h+='<div class="pb-badge" style="background:rgba(45,154,94,.15);color:#2d9a5e">\ud83d\udcb3 Acompte '+a.acompte+'\u20ac</div>';
-                    else h+='<div class="pb-badge" style="background:'+(a.st==="done"?"var(--green-bg);color:var(--green)":"var(--blue-bg);color:var(--blue)")+'">'+(a.st==="done"?"\u2713 Encaiss\u00e9":(a.isOnline?"\u2713 Confirm\u00e9":"\ud83d\udcc5 Pr\u00e9vu"))+'</div>';
-                  }
+                  // 22/12/2026 (7.0.10, affichage seulement) : contenu « proposition 2 » (horaire, client, prestation, état), mêmes informations qu'en 7.0.9
+                  h+=_lxPbContenu({a:a, l:(ph&&ph.l)||(sv?sv.n:""), deb:(aPhases.length>1?cur:startM), fin:(aPhases.length>1?cur+ph.d:startM+_totalDur1), multi:aPhases.length>1, forfait:"", hPx:hPx, hD:Math.max(hPx-2,SLOT_H-2)});
                   h+='</div>';
                 } else {
                   // 02/11/2026 : pause des forfaits touchable aussi en vue plusieurs jours (même règle que la vue 1 jour)
@@ -13656,7 +13743,7 @@ function rPlanningDay(dateObj,showDayHeader){
   }catch(_eF){}
   for(var ti=0;ti<_visT.length;ti++){
     var sty=_visT[ti];
-    var sa=dayA.filter(function(a){if(a.stId===sty.id)return true;var _ph=a.aPhases||(gS(a.sId)?gS(a.sId).phases:null);if(_ph){for(var _pi=0;_pi<_ph.length;_pi++){if(_ph[_pi].stId===sty.id)return true;}}return false;});
+    var sa=dayA.filter(function(a){if(a.stId===sty.id)return true;var _ph=_lxPlanPhases(a);if(_ph){for(var _pi=0;_pi<_ph.length;_pi++){if(_ph[_pi].stId===sty.id)return true;}}return false;}); // 22/12/2026 (7.0.10) : mêmes étapes que le dessin (tableau vide = étapes de la prestation)
     // FIX 2026-05-23 : isAbs doit aussi détecter les absences en PLAGE de dates (congé,
     // absent_jour, maladie, formation : dateFrom/dateTo) — pas seulement les dates uniques.
     // Sinon un congé saisi en plage apparaissait au clic du jour mais pas sur la grille.
@@ -13743,20 +13830,9 @@ function rPlanningDay(dateObj,showDayHeader){
           var _isDirect = !!a.fromCaisse;
           var _borderStyle = _isDirect ? 'border-style:dashed;border-width:2px;' : '';
           h+='<div class="pg-block" data-aid="'+a.id+'" data-stid="'+sty.id+'"'+(a.isOnline?' data-nodrag="1"':'')+' style="'+_borderStyle+'top:'+topPx+'px;height:'+Math.max(hPx-2,SLOT_H-2)+'px;left:'+leftPct+'%;width:'+(colW-1)+'%;background:'+(a.isOnline?'rgba(108,92,231,.35)':phColors.bg)+';border-color:'+(a.isOnline?'#7c6dd8':phColors.border)+';color:'+(a.isOnline?'#2d1b69':phColors.text)+'" onclick="showRdvPopup(\''+a.id+'\',event)" ondblclick="hideRdvPopup();clickAppt(\''+a.id+'\')">';
-          h+='<div class="pb-name">'+apptClientLabelH(a)+'</div>';
-          h+='<div class="pb-svc">'+_lxH((ph&&ph.l)||(sv?sv.n:""))+'</div>';
-          if(_multiEt){
-            h+='<div class="pb-svc lx-et-h" style="font-weight:800">'+frM(cur)+' \u2192 '+frM(cur+ph.d)+'</div>';
-            if(pi===_derW) h+='<div class="pb-svc lx-et-forfait" style="opacity:.55;font-size:10px">Forfait '+a.time+' \u2192 '+endTime+'</div>';
-          } else h+='<div class="pb-svc" style="opacity:.7">'+_lxH(ph.l)+' \u2022 '+a.time+'\u2192'+endTime+'</div>';
-          if(hPx>=50){
-            if(_isDirect)h+='<div class="pb-badge" style="background:rgba(255,193,7,.2);color:#ffc107;font-weight:700">\ud83d\udcb3 Encaiss\u00e9 direct</div>';
-            else if(a.isOnline&&a.st!=="done"&&(function(){var _r=_lxRdvOnlineDe(a);return _r&&_r.status==="pending";})())h+='<div class="pb-badge" style="background:rgba(255,152,0,.9);color:#111">\u23f3 \u00c0 valider</div>';
-            else if(a.lieu==="domicile")h+='<div class="pb-badge" style="background:rgba(255,152,0,.15);color:#ff9800">\ud83d\ude97 Domicile</div>';
-            else if(a.isOnline)h+='<div class="pb-badge" style="background:rgba(108,92,231,.4);color:#fff;font-weight:800">\ud83c\udf10 En ligne</div>';
-            else if(a.acompte&&a.acompte>0&&a.st!=="done")h+='<div class="pb-badge" style="background:rgba(45,154,94,.15);color:#2d9a5e">\ud83d\udcb3 Acompte '+a.acompte+'\u20ac</div>';
-            else h+='<div class="pb-badge" style="background:'+(a.st==="done"?"var(--green-bg);color:var(--green)":"var(--blue-bg);color:var(--blue)")+'">'+(a.st==="done"?"\u2714 Encaiss\u00e9":(a.isOnline?"\u2714 Confirm\u00e9":"\ud83d\udcc5 Pr\u00e9vu"))+'</div>';
-          }
+          // 22/12/2026 (7.0.10, affichage seulement) : contenu « proposition 2 » (horaire, client, prestation, état) ; étapes : heures de
+          // l'étape, la dernière rappelle le forfait entier (même information qu'en 7.0.9)
+          h+=_lxPbContenu({a:a, l:(ph&&ph.l)||(sv?sv.n:""), deb:(_multiEt?cur:startM), fin:(_multiEt?cur+ph.d:endM), multi:_multiEt, forfait:((_multiEt&&pi===_derW)?'Forfait '+a.time+' \u2192 '+endTime:""), hPx:hPx, hD:Math.max(hPx-2,SLOT_H-2)});
           h+='</div>';
         }else{
           h+=_lxPauseHTML(a, sty, dk, cur, cur+ph.d, topPx, hPx, allWork, cl);
@@ -13926,8 +14002,8 @@ function printPlanning(){
       
       sa.forEach(function(a){
         var sv=gS(a.sId),cl=gC(a.cId);
-        var phases2=a.aPhases||(sv?sv.phases:null);
-        var td=0;if(phases2)phases2.forEach(function(p){td+=p.d;});else td=sv?svcTotalDur(sv):30;
+        var phases2=_lxPlanPhasesAff(a); // 22/12/2026 (7.0.10, affichage) : même durée que le planning (avant : tableau vide = « 0min »)
+        var td=0;phases2.forEach(function(p){td+=p.d;});
         var endMin=toM(a.time)+td;
         var endT=String(Math.floor(endMin/60)).padStart(2,"0")+":"+String(endMin%60).padStart(2,"0");
         var htP=Math.round((a.pr||0)*100/(100+txTVA)*100)/100;
@@ -13987,7 +14063,7 @@ function clickSlot(stId,time,date,force){
   if(!force && dkHrs && (slotMin<toM(dkHrs.o)||slotMin>=toM(dkHrs.c))){
     // Permet \u00e0 l'utilisateur de forcer la cr\u00e9ation m\u00eame si hors plage horaire (RDV exceptionnel)
     var _forceArg2='clickSlot('+stId+',\''+time+'\',\''+dk+'\',true)';
-    document.getElementById("modal").innerHTML='<div class="mbg" onclick="cM()"><div class="mbox" onclick="event.stopPropagation()" style="max-width:340px;text-align:center"><div style="font-size:36px;margin-bottom:8px">\u26a0\ufe0f</div><h2 style="color:#ef5350">Hors horaires</h2><div style="font-size:14px;color:rgba(255,255,255,.6);margin-bottom:6px">'+(gT(stId)?gT(stId).n:"")+' \u2014 '+time+'</div><div style="padding:12px;border-radius:10px;background:rgba(244,67,54,.08);border:1px solid rgba(244,67,54,.15);color:#ef5350;font-weight:700;font-size:14px;margin-bottom:14px">Horaires normaux : '+dkHrs.o+' \u2192 '+dkHrs.c+'</div><div style="font-size:12px;color:rgba(255,255,255,.55);margin-bottom:14px;line-height:1.5">Vous pouvez cr\u00e9er ce RDV exceptionnellement en dehors des horaires d&apos;ouverture si le client l&apos;accepte.</div><div style="display:flex;flex-direction:column;gap:8px"><button class="btn" style="background:rgba(232,200,115,.12);color:#e8c873;border:1px solid rgba(232,200,115,.4);font-weight:700" onclick="cM();'+_forceArg2+'">\ud83d\udd13 Cr\u00e9er quand m\u00eame (RDV exceptionnel)</button><button class="btn" style="background:rgba(255,255,255,.06)" onclick="cM()">Annuler</button></div></div></div>';
+    document.getElementById("modal").innerHTML='<div class="mbg" onclick="cM()"><div class="mbox" onclick="event.stopPropagation()" style="max-width:340px;text-align:center"><div style="font-size:36px;margin-bottom:8px">\u26a0\ufe0f</div><h2 style="color:#ff8a80">Hors horaires</h2><div style="font-size:15px;color:#fff;margin-bottom:8px">'+(gT(stId)?gT(stId).n:"")+' \u2014 '+time+'</div><div style="padding:12px;border-radius:10px;background:rgba(244,67,54,.16);border:1px solid rgba(255,138,128,.55);color:#fff;font-weight:800;font-size:15px;margin-bottom:14px">Horaires normaux : '+dkHrs.o+' \u2192 '+dkHrs.c+'</div><div style="font-size:14px;color:rgba(255,255,255,.9);margin-bottom:14px;line-height:1.5">Vous pouvez cr\u00e9er ce rendez-vous \u00e0 titre exceptionnel, en dehors des horaires, si le client l&apos;accepte.</div><div style="display:flex;flex-direction:column;gap:8px"><button class="btn bg" style="background:linear-gradient(135deg,#f5d685,#e8c873 30%,#c8a84e 60%,#a8862e)!important;color:#0a0a0e!important;border:1px solid rgba(212,168,67,.5)!important;font-weight:800" onclick="cM();'+_forceArg2+'">\ud83d\udd13 Cr\u00e9er quand m\u00eame (RDV exceptionnel)</button><button class="btn" style="background:rgba(255,255,255,.06)" onclick="cM()">Annuler</button></div></div></div>'; // 22/12/2026 (7.0.10, maquette) : texte blanc en taille normale, bouton doré de la caisse ; même contenu
     return;
   }
   // 02/11/2026 (O'R STUDIO) : une case de la grille qui tombe dans la pause libre d'un forfait de ce collaborateur
@@ -14705,14 +14781,18 @@ function showRdvPopup(id,evt){
   var sv=gS(a.sId),cl=gC(a.cId),sty=gT(a.stId);
   var phases=a.aPhases||(sv?sv.phases:[]);
   var td=0;phases.forEach(function(p){td+=p.d;});
-  var endTime=frM(toM(a.time)+td);
+  // 22/12/2026 (7.0.10, AFFICHAGE SEULEMENT) : durée affichée = celle que le planning dessine (_lxPlanPhasesAff). Avant, une vente
+  // encaissée directement en caisse (aPhases vide) affichait « 15:00 → 15:00 (0min) ». td (ancien calcul) reste utilisé tel quel
+  // pour la liste « Assigner à » des RDV en ligne (créneau libre des collaborateurs : comportement de la 7.0.9 inchangé).
+  var _tdAff=0;_lxPlanPhasesAff(a).forEach(function(p){_tdAff+=(Number(p.d)||0);});
+  var endTime=frM(toM(a.time)+_tdAff);
   var pop=document.getElementById("rdvPopup");
   var h='<div class="rp-name">'+apptClientLabelH(a)+'</div>';
   h+='<div class="rp-svc">'+(sv?sv.n:"")+(sty?" \u2022 "+sty.n:"")+'</div>';
   var _addP=(typeof lxAddedPresta==="function")?lxAddedPresta(a):"";
   if(_addP) h+='<div class="rp-svc" style="color:#2d9a5e;font-weight:700">+ '+_addP+' (ajout\u00e9 \u00e0 la facture)</div>';
   h+='<div class="rp-info">';
-  h+='\ud83d\udd52 '+a.time+' \u2192 '+endTime+' ('+td+'min)';
+  h+='\ud83d\udd52 '+a.time+' \u2192 '+endTime+' ('+_tdAff+' min)';
   if(cl&&cl.ph)h+='<br>\ud83d\udcf1 '+_lxH(cl.ph);
   if(a.isOnline)h+='<br>\ud83c\udf10 R\u00e9serv\u00e9 en ligne';
   if(a.lieu==="domicile")h+='<br>\ud83d\ude97 \u00c0 domicile'+(a.adresse?' \u2022 '+_lxH(a.adresse):'');
@@ -14807,6 +14887,10 @@ function clickAppt(id){
   var colors=getSvcColor(sv?sv.cat:"Coupe");
   // Get phases: per-appointment override or from service
   var phases=a.aPhases||(sv?sv.phases:[]);
+  // 22/12/2026 (7.0.10, AFFICHAGE SEULEMENT) : RDV encaissé (détail en lecture seule, aucun bouton de modification) = mêmes
+  // étapes que le planning (_lxPlanPhasesAff). Avant, une vente encaissée directement en caisse (aPhases vide) donnait un
+  // « Détails du RDV » vide. RDV non encaissé : inchangé (les n° de ligne servent aux boutons qui modifient les étapes).
+  if(a.st==="done") phases=_lxPlanPhasesAff(a);
   var td=0;phases.forEach(function(p){td+=p.d;});
   var endTime=frM(toM(a.time)+td);
   var label=DF[calD.getDay()]+" "+calD.getDate()+" "+MO[calD.getMonth()]+" \u00e0 "+a.time;
@@ -31046,7 +31130,7 @@ function aAp(){
   // systématique, même quand on venait de « forcer » le créneau depuis le planning).
   if((_rdvMin<toM(_effHrs.o)||_rdvMin>=toM(_effHrs.c)) && !window._lxHorsHorairesOk && window._lxHorsHorairesOkTime!==t){
     var _dpH=document.getElementById("depi");
-    if(_dpH){ _dpH.innerHTML='<div style="background:rgba(255,152,0,.12);border:1px solid rgba(255,152,0,.45);color:#ffb74d;padding:10px;border-radius:8px;font-size:13px;margin-top:6px">\u26a0\ufe0f '+t+' est en dehors des heures de travail ('+_effHrs.o+' \u2192 '+_effHrs.c+'). Rendez-vous exceptionnel : vos horaires et la r\u00e9servation en ligne ne changent pas.<button class="btn bg" style="display:block;width:100%;margin-top:8px;padding:10px;font-weight:700" onclick="window._lxHorsHorairesOk=true;try{aAp();}finally{window._lxHorsHorairesOk=false;}">Cr\u00e9er quand m\u00eame \u00e0 '+t+'</button></div>'; try{_dpH.scrollIntoView({block:"center"});}catch(_eS){} }
+    if(_dpH){ _dpH.innerHTML='<div style="background:rgba(255,152,0,.16);border:1px solid rgba(255,183,77,.7);color:#fff;padding:12px;border-radius:10px;font-size:14px;line-height:1.5;margin-top:6px">\u26a0\ufe0f '+t+' est en dehors des heures de travail ('+_effHrs.o+' \u2192 '+_effHrs.c+'). Rendez-vous exceptionnel : vos horaires et la r\u00e9servation en ligne ne changent pas.<button class="btn bg" style="display:block;width:100%;margin-top:8px;padding:10px;font-weight:800;background:linear-gradient(135deg,#f5d685,#e8c873 30%,#c8a84e 60%,#a8862e)!important;color:#0a0a0e!important;border:1px solid rgba(212,168,67,.5)!important" onclick="window._lxHorsHorairesOk=true;try{aAp();}finally{window._lxHorsHorairesOk=false;}">Cr\u00e9er quand m\u00eame \u00e0 '+t+'</button></div>'; try{_dpH.scrollIntoView({block:"center"});}catch(_eS){} }
     else showAlert("\u26d4 L\u2019horaire "+t+" est en dehors des heures de travail ("+_effHrs.o+" \u2192 "+_effHrs.c+").","error");
     return;
   }
@@ -37921,7 +38005,7 @@ function exportTicketsCSV(){
 // (caractères 3, 7, 13 et 19 de la signature base64url), version du logiciel, nombre de lignes,
 // duplicatas numérotés. La signature est calculée côté serveur ; le ticket papier en reprend l'extrait.
 // =====================================================================
-var LX_VERSION="7.0.9", LX_CAISSE="C01"; // 2026-12-21 (7.0.9, MINEURE, NON publiée) : envoi du montant carte au terminal de paiement par l'application Android « Luxyra Terminal » de la même tablette (réglage PAR APPAREIL lx_tpe_v1, désactivé par défaut = encaissement de la 7.0.8) ; écran d'attente, refus / annulation / injoignable = retour au règlement sans rien enregistrer, résultat inconnu = vérification sur le terminal par le collaborateur ; saisie manuelle notée au journal (TPE_SAISIE_MANUELLE, supervision) ; doFinalPayExecute : bloc après les contrôles déplacé tel quel dans _lxFinalPayApresControles ; contre-vérification : carte acceptée = contrôles existants refaits puis même chemin, avertissement avant « Annuler » / abandon / attente / devis d'une vente dont la carte est acceptée, règlement carte changé après acceptation refusé, repère gardé jusqu'au ticket, appareils non Android (iPhone, iPad, Mac, ordinateur) : explication seule, jamais d'activation ; aucune fonction de ticket, numérotation, empreinte, signature, chaînage, clôture, TVA ni remboursement modifiée, rien d'ajouté au ticket. // 2026-12-15 (7.0.8, MINEURE) : fil d'échange établissement / client sur les demandes sur mesure (écran de la demande, pastilles « nouveau message » sur l'accueil et dans la liste, notification du client) ; adresse de l'établissement choisie dans la liste officielle (Base Adresse Nationale) dans Réglages > Infos établissement, enregistrement et trace d'identité (JET 410) inchangés ; aucune fonction de ticket, numérotation, empreinte, signature, clôture, TVA ni remboursement modifiée. // 2026-12-07 (7.0.7, MINEURE) : échappement à l'affichage du nom du client et du collaborateur dans le ticket et six fenêtres de la caisse ; boutons « client de passage » nommés et confirmation avant de remplacer une fiche choisie (rendez-vous, rendez-vous groupé, encaissement) ; aucune donnée, empreinte, chaînage, signature ni numérotation modifié. // 2026-11-18 (7.0.6, MINEURE, « Promos ») : pose automatique, à l'ajout d'un article en promo, d'une remise de ligne EXISTANTE (it.remise, modifiable ou retirable, tracée) ; remise d'une réservation en ligne en promo reprise du serveur (rdv_online.promo_detail) sur la ligne, sans nouveau calcul ; trois corrections de la remise de ligne (plus de double affichage « REMISE TICKET », remise suivie à la quantité, fusion des lignes) ; aucune donnée nouvelle enregistrée dans le ticket (items, raw_data, ticket_html : ticket imprimé « Remise ») ; formats d'empreinte, chaînage, signature et numérotation inchangés ; // 2026-11-12 (7.0.5, MINEURE) : compteur local des n° de ticket jamais repoussé par la série du serveur (900001+, paiements en ligne) ni par une ligne 90000x refusée (au chargement, nextTicketNum, _lxProchainTkNum) ; rien d'autre ne change (enregistré, scellé, imprimé, exporté) ; 2026-11-07 (7.0.4, MINEURE) : impression directe USB ESC/POS + tiroir-caisse ouvert seulement pour les espèces ; mode désactivé par défaut = impression inchangée ; contenu du ticket inchangé (texte tiré de buildTicketHTML après n° légal / signature / enregistrement du duplicata) ; 2026-11-06 (7.0.3, MINEURE) : impression plus rapide — la signature n'est plus attendue 3,5 s (elle n'arrivait jamais à temps), le n° légal garde son attente ; contenu imprimé inchangé ; // 2026-11-06 (7.0.2, MINEURE) : réglages d'impression par appareil (A4 couleur / noir et blanc, ticket 80 / 58 mm, taille du texte, logo converti, aperçu Luxyra, format des Z, ticket d'essai sans valeur), rappel de la note de prestation dès 25 € ; MISE EN PAGE SEULEMENT, contenu du ticket inchangé (buildTicketHTML, classes CSS ajoutées), aucune donnée ni fonction NF525 modifiée ; // 2026-11-06 (7.0.1, MINEURE, accord d'Alexandre) : original imprimé une seule fois puis duplicata enregistré (reçu de fin d'encaissement), n° légal et signature aussi sur l'original d'une vente directe, « Conserver 6 ans » retiré du ticket client, commune d'une prestation à domicile ; aucun format d'empreinte, chaînage, signature, numérotation ni fonction serveur modifié ; // 2026-11-05 (7.0.0) : VERSION MAJEURE (BOI § 340) — requalification des évolutions de sécurisation 6.4 → 6.8.10, nouvelle attestation (racine 7), aucun changement fonctionnel de la caisse ; // 2026-11-05 (6.8.10) : contre-audits 6.8.9 / franchise et audit des problèmes anciens — trace serveur des tickets provisoires renvoyée (JET 125), liste des provisoires figée dans la Z, bons cadeaux à 0 % conservés, table unique des moyens de paiement, n° légal dans le compte client, duplicata de Z strict, PS retiré, config en objet. // 2026-11-05 (6.8.9) : audit v2 — trame « simulation » en mode test, prix unitaire, suivi des tickets provisoires, purge d'essai sans coupure de déclencheur. // 2026-11-05 (6.8.8) : n° légal imprimé, notice et contrôle serveur des archives (audit du 05/11). // 2026-10-29 (-9) : 6.8.7 = factures clients, réserves du contre-audit du lot 4 (lot 4b) : bon à usage unique = ligne « Bon cadeau … (réglé lors de l'achat du bon) » (jamais une remise, TVA acquittée à la vente du bon), remise de ligne détaillée (prix unitaire brut, remise, net) sur la facture et le XML EN 16931, numérotation F-/A- unique expliquée ; aucun calcul de caisse modifié (version MINEURE, dossier docs/dossier-attestation-version-mineure-6.8.7.md) ; 2026-10-28 (-8) : 6.8.6 = protections après enregistrement (lot 4 de l'audit indépendant : M4 colonnes figées des tickets, annulation = contre-ticket ; M10 bons cadeaux : solde dérivé des tickets, journal scellé ; M9 conditions des devis ; mineurs : FEC test, rapport / FEC, lien bon-ticket, Stripe, arrondis, factures clients). // 2026-10-28 : 6.8.5 = règle TVA UNIQUE dans tous les documents (lot 3 de l'audit indépendant, constats M1/M2/M3) : HT et TVA = somme, par taux, des montants enregistrés sur chaque ticket (Z, clôtures, rapport, Excel, ZIP, FEC, EBP / Quadratus, e-mail au comptable, statistiques) ; une ligne de TVA par taux sur le ticket imprimé et le duplicata ; ventilation figée dans le ticket (raw_data.lxTva, hors empreinte) ; documents d'une période passée calculés avec les valeurs ENREGISTRÉES (jamais au taux actuel). Formats d'empreinte, chaînage, signatures, numérotation et JET inchangés (BOI-TVA-DECLA-30-10-30 § 340 : version MINEURE). 2026-10-28 (-6) : 6.8.4 = corrections du contre-audit 3 (6.8.0 à 6.8.3 jamais publiées) : forçage de clôture soumis à un délai serveur de 5 minutes entre deux contrôles (contrôle refait au moment du forçage, heure possible affichée), journées retenues de plus de 60 jours signalées sur la carte « Caisse » (déblocage par l'administrateur Luxyra). 2026-10-28 (-5) : 6.8.3 = corrections du contre-audit final (6.8.0 à 6.8.2 jamais publiées) : journée retenue (ventes encaissées non transmises) -> Z refusée avec cause et marche à suivre, forçage tracé par un administrateur (lx_z_forcer), clôtures dans l'ordre des dates, carte « Caisse » de l'accueil ; date réelle d'une vente reportée SCELLÉE dans le ticket (items[0].lxRep, champ couvert par l'empreinte, format inchangé) ; exports à la date du journal avec la liste des ventes reportées ; seuil de version du serveur 6.8.3 (BOI-TVA-DECLA-30-10-30 § 340 : version MINEURE). 2026-10-28 (-4) : 6.8.2 = corrections du contre-audit (6.8.0 et 6.8.1 jamais publiées) : un ticket encaissé n'est plus jamais abandonné par la file de secours (vente d'une journée déjà close enregistrée sur la journée ouverte, date réelle de vente en mention ; clôture forcée = ticket gardé en file), seuil de version de référence du serveur ; formats de hash, chaînage, signatures et clôtures inchangés (BOI-TVA-DECLA-30-10-30 § 340 : version MINEURE). 2026-10-28 (-3) : 6.8.1 = corrections de l'audit de la 6.8.0 (jamais publiée) : version transmise dans chaque ticket (raw_data.lxVersion) et contrôlée par le serveur, série de n° imprimés propre au serveur (900001+) exclue du compteur des appareils ; formats de hash, chaînage et signatures inchangés (BOI-TVA-DECLA-30-10-30 § 340). 2026-10-28 (-2) : 6.8.0 = version MINEURE (recettes encaissées en ligne enregistrées par le serveur au paiement confirmé, avec la MÊME chaîne de numérotation, empreinte, sceau et signature ; BOI-TVA-DECLA-30-10-30 § 340 : aucune fonction d'inaltérabilité, de sécurisation, de conservation ou d'archivage modifiée). 6.7.0 = version MINEURE (bons cadeaux à usage unique / multiple, CGI art. 256 ter) : formats de hash, chaînage et signatures inchangés (BOI-TVA-DECLA-30-10-30 § 340)
+var LX_VERSION="7.0.10", LX_CAISSE="C01"; // 2026-12-22 (7.0.10, MINEURE, NON publiée) : AFFICHAGE du planning seulement — bloc de rendez-vous « proposition 2 » (horaire, client, prestation, état lisible) dans les vues 1 jour et plusieurs jours, largeur partagée seulement entre rendez-vous qui se chevauchent, grille qui ne dépasse plus le cadre sur téléphone, durée et détail d'une vente encaissée directement en caisse dans la fiche, le détail et l'impression (_lxPlanPhasesAff = calcul du planning), messages « hors horaires » lisibles, bandeau « PLANNING » opaque ; aucune fonction de ticket, numérotation, empreinte, signature, chaînage, clôture, TVA, durée enregistrée ni créneau modifiée. // 2026-12-21 (7.0.9, MINEURE, NON publiée) : envoi du montant carte au terminal de paiement par l'application Android « Luxyra Terminal » de la même tablette (réglage PAR APPAREIL lx_tpe_v1, désactivé par défaut = encaissement de la 7.0.8) ; écran d'attente, refus / annulation / injoignable = retour au règlement sans rien enregistrer, résultat inconnu = vérification sur le terminal par le collaborateur ; saisie manuelle notée au journal (TPE_SAISIE_MANUELLE, supervision) ; doFinalPayExecute : bloc après les contrôles déplacé tel quel dans _lxFinalPayApresControles ; contre-vérification : carte acceptée = contrôles existants refaits puis même chemin, avertissement avant « Annuler » / abandon / attente / devis d'une vente dont la carte est acceptée, règlement carte changé après acceptation refusé, repère gardé jusqu'au ticket, appareils non Android (iPhone, iPad, Mac, ordinateur) : explication seule, jamais d'activation ; aucune fonction de ticket, numérotation, empreinte, signature, chaînage, clôture, TVA ni remboursement modifiée, rien d'ajouté au ticket. // 2026-12-15 (7.0.8, MINEURE) : fil d'échange établissement / client sur les demandes sur mesure (écran de la demande, pastilles « nouveau message » sur l'accueil et dans la liste, notification du client) ; adresse de l'établissement choisie dans la liste officielle (Base Adresse Nationale) dans Réglages > Infos établissement, enregistrement et trace d'identité (JET 410) inchangés ; aucune fonction de ticket, numérotation, empreinte, signature, clôture, TVA ni remboursement modifiée. // 2026-12-07 (7.0.7, MINEURE) : échappement à l'affichage du nom du client et du collaborateur dans le ticket et six fenêtres de la caisse ; boutons « client de passage » nommés et confirmation avant de remplacer une fiche choisie (rendez-vous, rendez-vous groupé, encaissement) ; aucune donnée, empreinte, chaînage, signature ni numérotation modifié. // 2026-11-18 (7.0.6, MINEURE, « Promos ») : pose automatique, à l'ajout d'un article en promo, d'une remise de ligne EXISTANTE (it.remise, modifiable ou retirable, tracée) ; remise d'une réservation en ligne en promo reprise du serveur (rdv_online.promo_detail) sur la ligne, sans nouveau calcul ; trois corrections de la remise de ligne (plus de double affichage « REMISE TICKET », remise suivie à la quantité, fusion des lignes) ; aucune donnée nouvelle enregistrée dans le ticket (items, raw_data, ticket_html : ticket imprimé « Remise ») ; formats d'empreinte, chaînage, signature et numérotation inchangés ; // 2026-11-12 (7.0.5, MINEURE) : compteur local des n° de ticket jamais repoussé par la série du serveur (900001+, paiements en ligne) ni par une ligne 90000x refusée (au chargement, nextTicketNum, _lxProchainTkNum) ; rien d'autre ne change (enregistré, scellé, imprimé, exporté) ; 2026-11-07 (7.0.4, MINEURE) : impression directe USB ESC/POS + tiroir-caisse ouvert seulement pour les espèces ; mode désactivé par défaut = impression inchangée ; contenu du ticket inchangé (texte tiré de buildTicketHTML après n° légal / signature / enregistrement du duplicata) ; 2026-11-06 (7.0.3, MINEURE) : impression plus rapide — la signature n'est plus attendue 3,5 s (elle n'arrivait jamais à temps), le n° légal garde son attente ; contenu imprimé inchangé ; // 2026-11-06 (7.0.2, MINEURE) : réglages d'impression par appareil (A4 couleur / noir et blanc, ticket 80 / 58 mm, taille du texte, logo converti, aperçu Luxyra, format des Z, ticket d'essai sans valeur), rappel de la note de prestation dès 25 € ; MISE EN PAGE SEULEMENT, contenu du ticket inchangé (buildTicketHTML, classes CSS ajoutées), aucune donnée ni fonction NF525 modifiée ; // 2026-11-06 (7.0.1, MINEURE, accord d'Alexandre) : original imprimé une seule fois puis duplicata enregistré (reçu de fin d'encaissement), n° légal et signature aussi sur l'original d'une vente directe, « Conserver 6 ans » retiré du ticket client, commune d'une prestation à domicile ; aucun format d'empreinte, chaînage, signature, numérotation ni fonction serveur modifié ; // 2026-11-05 (7.0.0) : VERSION MAJEURE (BOI § 340) — requalification des évolutions de sécurisation 6.4 → 6.8.10, nouvelle attestation (racine 7), aucun changement fonctionnel de la caisse ; // 2026-11-05 (6.8.10) : contre-audits 6.8.9 / franchise et audit des problèmes anciens — trace serveur des tickets provisoires renvoyée (JET 125), liste des provisoires figée dans la Z, bons cadeaux à 0 % conservés, table unique des moyens de paiement, n° légal dans le compte client, duplicata de Z strict, PS retiré, config en objet. // 2026-11-05 (6.8.9) : audit v2 — trame « simulation » en mode test, prix unitaire, suivi des tickets provisoires, purge d'essai sans coupure de déclencheur. // 2026-11-05 (6.8.8) : n° légal imprimé, notice et contrôle serveur des archives (audit du 05/11). // 2026-10-29 (-9) : 6.8.7 = factures clients, réserves du contre-audit du lot 4 (lot 4b) : bon à usage unique = ligne « Bon cadeau … (réglé lors de l'achat du bon) » (jamais une remise, TVA acquittée à la vente du bon), remise de ligne détaillée (prix unitaire brut, remise, net) sur la facture et le XML EN 16931, numérotation F-/A- unique expliquée ; aucun calcul de caisse modifié (version MINEURE, dossier docs/dossier-attestation-version-mineure-6.8.7.md) ; 2026-10-28 (-8) : 6.8.6 = protections après enregistrement (lot 4 de l'audit indépendant : M4 colonnes figées des tickets, annulation = contre-ticket ; M10 bons cadeaux : solde dérivé des tickets, journal scellé ; M9 conditions des devis ; mineurs : FEC test, rapport / FEC, lien bon-ticket, Stripe, arrondis, factures clients). // 2026-10-28 : 6.8.5 = règle TVA UNIQUE dans tous les documents (lot 3 de l'audit indépendant, constats M1/M2/M3) : HT et TVA = somme, par taux, des montants enregistrés sur chaque ticket (Z, clôtures, rapport, Excel, ZIP, FEC, EBP / Quadratus, e-mail au comptable, statistiques) ; une ligne de TVA par taux sur le ticket imprimé et le duplicata ; ventilation figée dans le ticket (raw_data.lxTva, hors empreinte) ; documents d'une période passée calculés avec les valeurs ENREGISTRÉES (jamais au taux actuel). Formats d'empreinte, chaînage, signatures, numérotation et JET inchangés (BOI-TVA-DECLA-30-10-30 § 340 : version MINEURE). 2026-10-28 (-6) : 6.8.4 = corrections du contre-audit 3 (6.8.0 à 6.8.3 jamais publiées) : forçage de clôture soumis à un délai serveur de 5 minutes entre deux contrôles (contrôle refait au moment du forçage, heure possible affichée), journées retenues de plus de 60 jours signalées sur la carte « Caisse » (déblocage par l'administrateur Luxyra). 2026-10-28 (-5) : 6.8.3 = corrections du contre-audit final (6.8.0 à 6.8.2 jamais publiées) : journée retenue (ventes encaissées non transmises) -> Z refusée avec cause et marche à suivre, forçage tracé par un administrateur (lx_z_forcer), clôtures dans l'ordre des dates, carte « Caisse » de l'accueil ; date réelle d'une vente reportée SCELLÉE dans le ticket (items[0].lxRep, champ couvert par l'empreinte, format inchangé) ; exports à la date du journal avec la liste des ventes reportées ; seuil de version du serveur 6.8.3 (BOI-TVA-DECLA-30-10-30 § 340 : version MINEURE). 2026-10-28 (-4) : 6.8.2 = corrections du contre-audit (6.8.0 et 6.8.1 jamais publiées) : un ticket encaissé n'est plus jamais abandonné par la file de secours (vente d'une journée déjà close enregistrée sur la journée ouverte, date réelle de vente en mention ; clôture forcée = ticket gardé en file), seuil de version de référence du serveur ; formats de hash, chaînage, signatures et clôtures inchangés (BOI-TVA-DECLA-30-10-30 § 340 : version MINEURE). 2026-10-28 (-3) : 6.8.1 = corrections de l'audit de la 6.8.0 (jamais publiée) : version transmise dans chaque ticket (raw_data.lxVersion) et contrôlée par le serveur, série de n° imprimés propre au serveur (900001+) exclue du compteur des appareils ; formats de hash, chaînage et signatures inchangés (BOI-TVA-DECLA-30-10-30 § 340). 2026-10-28 (-2) : 6.8.0 = version MINEURE (recettes encaissées en ligne enregistrées par le serveur au paiement confirmé, avec la MÊME chaîne de numérotation, empreinte, sceau et signature ; BOI-TVA-DECLA-30-10-30 § 340 : aucune fonction d'inaltérabilité, de sécurisation, de conservation ou d'archivage modifiée). 6.7.0 = version MINEURE (bons cadeaux à usage unique / multiple, CGI art. 256 ter) : formats de hash, chaînage et signatures inchangés (BOI-TVA-DECLA-30-10-30 § 340)
 window.LX_SIG_CACHE=window.LX_SIG_CACHE||{};
 function _lxSigExtrait(sg){ sg=String(sg||""); return [3,7,13,19].map(function(i){ return sg.charAt(i-1)||""; }).join(""); }
 async function _lxSignerMaintenant(){
