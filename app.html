@@ -2254,7 +2254,7 @@ async function editOperateur(opId) {
   
   // Lien optionnel avec un collaborateur du planning (label adapt\u00e9 au m\u00e9tier)
   if (coiffeurs.length) {
-    var _cLab = (typeof getCollabLabel === "function") ? getCollabLabel().toLowerCase() : "collaborateur";
+    var _cLab = "collaborateur"; // 7.0.11 (contre-vérification) : avant getCollabLabel() (« un coiffeuse », accord faux)
     htm += '<div class="fg"><label>Li\u00e9 \u00e0 un '+_cLab+' du planning (facultatif)</label>';
     htm += '<select id="opCollabLink"><option value="">Aucun \u2014 op\u00e9rateur uniquement</option>';
     for (var c=0; c<coiffeurs.length; c++) {
@@ -2498,7 +2498,7 @@ async function saveCollabAccount(collabId) {
   var _collabIdStr = String(collabId);
   var existing = OPERATEURS.find(function(o){return o.collab_id != null && String(o.collab_id) === _collabIdStr;});
   if (existing) {
-    toast("Un compte existe d\u00e9j\u00e0 pour ce "+((typeof getCollabLabel==="function")?getCollabLabel().toLowerCase():"collaborateur"), "warning");
+    toast("Un compte existe d\u00e9j\u00e0 pour ce collaborateur", "warning"); // 7.0.11 : « ce coiffeuse » corrigé
     return;
   }
   var nameParts = (collab.n||"").split(" ");
@@ -2647,7 +2647,7 @@ async function savePermsUI(opId) {
 
 // Supprimer le compte de connexion d'un collaborateur (mais garder le collab)
 function removeCollabAccountUI(opId, collabId) {
-  var _cLab = (typeof getCollabLabel === "function") ? getCollabLabel().toLowerCase() : "collaborateur";
+  var _cLab = "collaborateur"; // 7.0.11 (contre-vérification) : « Le coiffeuse » corrigé
   showConfirm("Supprimer le compte de connexion ? Le "+_cLab+" restera dans le planning mais ne pourra plus se connecter.", function(){
     deleteOperateur(opId).then(function(ok){
       if (ok) {
@@ -12762,14 +12762,14 @@ function rHome(){
   if(_canSeePrevMois){
   h+='<div style="margin:0 10px 8px;background:linear-gradient(135deg,rgba(156,39,176,.1),rgba(103,58,183,.08));border:1.5px solid rgba(156,39,176,.25);border-radius:12px;padding:12px">';
   h+='<div style="text-align:center;font-size:11px;font-weight:800;letter-spacing:2px;color:rgba(206,147,216,.7);text-transform:uppercase;margin-bottom:6px">\ud83d\udcc8 Pr\u00e9visionnel '+moisStr+'</div>';
-  h+='<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;text-align:center">';
-  h+='<div><div style="font-size:18px;font-weight:900;color:#ce93d8">'+lxEurEcran(caPasseMois)+'</div>';
+  h+='<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center;container-type:inline-size">'; // 22/12/2026 (7.0.11, contre-vérification) : colonnes égales sans débordement, montants sur une ligne
+  h+='<div style="min-width:0"><div style="font-size:14px;font-size:clamp(12px,4.3cqi,18px);white-space:nowrap;font-weight:900;color:#ce93d8">'+lxEurEcran(caPasseMois)+'</div>';
   h+='<div style="font-size:10px;color:rgba(255,255,255,.35)">HT : '+lxEurEcran((caPasseMois/(1+tvaR/100)))+'</div>';
   h+='<div style="font-size:11px;color:rgba(206,147,216,.6);font-weight:700">\u2705 R\u00e9alis\u00e9</div></div>';
-  h+='<div><div style="font-size:18px;font-weight:900;color:#b39ddb">'+lxEurEcran(caFuturMois)+'</div>';
+  h+='<div style="min-width:0"><div style="font-size:14px;font-size:clamp(12px,4.3cqi,18px);white-space:nowrap;font-weight:900;color:#b39ddb">'+lxEurEcran(caFuturMois)+'</div>';
   h+='<div style="font-size:10px;color:rgba(255,255,255,.35)">HT : '+lxEurEcran((caFuturMois/(1+tvaR/100)))+'</div>';
   h+='<div style="font-size:11px;color:rgba(179,157,219,.6);font-weight:700">\ud83d\udcc5 \u00c0 venir</div></div>';
-  h+='<div style="background:rgba(255,255,255,.05);border-radius:8px;padding:4px"><div style="font-size:20px;font-weight:900;color:#fff">'+lxEurEcran(caPrevMois)+'</div>';
+  h+='<div style="min-width:0;background:rgba(255,255,255,.05);border-radius:8px;padding:4px"><div style="font-size:14px;font-size:clamp(12px,4.3cqi,20px);white-space:nowrap;font-weight:900;color:#fff">'+lxEurEcran(caPrevMois)+'</div>';
   h+='<div style="font-size:10px;color:rgba(255,255,255,.35)">HT : '+lxEurEcran((caPrevMois/(1+tvaR/100)))+'</div>';
   h+='<div style="font-size:11px;color:var(--gold);font-weight:700">\ud83c\udfaf Total pr\u00e9visionnel</div></div>';
   h+='</div>';
@@ -12777,13 +12777,13 @@ function rHome(){
   h+='</div>';
   } // end if(_canSeePrevMois)
   // Nouveaux clients + collabs
-  h+='<div style="padding:0 10px 8px;display:flex;gap:6px">';
-  h+='<div style="flex:1;background:rgba(128,80,168,.08);border:1px solid rgba(128,80,168,.2);border-radius:10px;padding:10px;text-align:center">';
+  h+='<div style="padding:0 10px 8px;display:flex;flex-wrap:wrap;gap:6px">'; // 22/12/2026 (7.0.11, contre-vérification) : cartes à la ligne plutôt que coupées à droite
+  h+='<div style="flex:1 1 90px;min-width:0;background:rgba(128,80,168,.08);border:1px solid rgba(128,80,168,.2);border-radius:10px;padding:10px;text-align:center">';
   h+='<div style="font-size:18px;font-weight:900;color:#fff">'+newClients+'</div>';
   h+='<div style="font-size:11px;color:var(--purple);font-weight:700">\u2728 Nouveaux clients</div></div>';
   for(var si=0;si<styNames.length;si++){var sn=styNames[si],sd=perSty[sn];
-    h+='<div style="flex:1;background:var(--gold-bg);border:1px solid var(--gold-bg2);border-radius:10px;padding:10px;text-align:center">';
-    h+='<div style="font-size:18px;font-weight:900;color:#fff">'+lxEurEcran(sd.ca)+' <span style="font-size:10px;color:rgba(255,255,255,.4)">TTC</span></div>';
+    h+='<div style="flex:1 1 120px;min-width:0;background:var(--gold-bg);border:1px solid var(--gold-bg2);border-radius:10px;padding:10px;text-align:center">';
+    h+='<div style="font-size:clamp(15px,4.2vw,18px);font-weight:900;color:#fff"><span style="white-space:nowrap">'+lxEurEcran(sd.ca)+'</span> <span style="font-size:10px;color:rgba(255,255,255,.4)">TTC</span></div>';
     h+='<div style="font-size:11px;color:rgba(255,255,255,.35)">HT : '+lxEurEcran((sd.ca/(1+tvaR/100)))+'</div>';
     h+='<div style="font-size:11px;color:var(--gold);font-weight:700">'+sn+' \u2022 '+sd.nb+' client'+(sd.nb>1?'s':'')+'</div></div>';
   }
@@ -26200,10 +26200,10 @@ function rAccounting(){
   h+='</div>';
 
   // Sub-row (centimes pour compta exacte)
-  h+='<div style="display:flex;gap:8px;margin-bottom:14px">';
-  h+='<div style="flex:1;background:var(--card);border-radius:8px;padding:8px;text-align:center"><span style="font-weight:700">'+lxEurEcran(tPr)+'</span> <span style="font-size:11px;color:var(--text3)">Prest.</span></div>';
-  h+='<div style="flex:1;background:var(--card);border-radius:8px;padding:8px;text-align:center"><span style="font-weight:700">'+lxEurEcran(tPd)+'</span> <span style="font-size:11px;color:var(--text3)">Prod.</span></div>';
-  h+='<div style="flex:1;background:var(--card);border-radius:8px;padding:8px;text-align:center"><span style="font-weight:700">'+lxEurEcran(tCB,{sym:false})+' / '+lxEurEcran(tE,{sym:false})+'</span> <span style="font-size:11px;color:var(--text3)">CB/Esp</span></div>';
+  h+='<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px">'; // 7.0.11 (contre-vérification) : sur téléphone, la carte CB/Esp passe sur sa propre ligne plutôt que de couper ses montants
+  h+='<div style="flex:1 1 90px;background:var(--card);border-radius:8px;padding:8px;text-align:center"><span style="font-weight:700;white-space:nowrap">'+lxEurEcran(tPr)+'</span> <span style="font-size:11px;color:var(--text3)">Prest.</span></div>';
+  h+='<div style="flex:1 1 90px;background:var(--card);border-radius:8px;padding:8px;text-align:center"><span style="font-weight:700;white-space:nowrap">'+lxEurEcran(tPd)+'</span> <span style="font-size:11px;color:var(--text3)">Prod.</span></div>';
+  h+='<div style="flex:1.4 1 180px;min-width:0;background:var(--card);border-radius:8px;padding:8px;text-align:center"><span style="font-weight:700;white-space:nowrap">'+lxEurEcran(tCB,{sym:false})+' / '+lxEurEcran(tE,{sym:false})+'</span> <span style="font-size:11px;color:var(--text3)">CB/Esp</span></div>';
   h+='</div>';
   
   // ===== REPARTITION PAR COLLABORATEUR (LS Coiffure style - FIRST) =====
@@ -26237,11 +26237,17 @@ function rAccounting(){
   h+='</tr>';
   // Data rows - alternating
   var rowI=0;
+  // 22/12/2026 (7.0.11, contre-vérification, décision du dirigeant : option A) : la ligne Total est la SOMME DES LIGNES AFFICHÉES
+  // (montants arrondis au centime comme à l'écran). Les lignes comptent prestations et produits (caPerCollabForAppt part du
+  // montant du ticket) ; l'ancien total ne comptait que les prestations (tPr, _tvA.ph / _tvA.pv). Écran seulement : ce tableau
+  // n'alimente aucun document (le rapport comptable calcule le sien dans _lxRapportDonnees, sans ligne Total).
+  var _r2c=function(v){ return Math.round((Number(v)||0)*100); }, totLigCa=0, totLigHT=0, totLigTVA=0;
   T.forEach(function(t){var s=perStyAcc[t.id];
     var _cxA=_tvAC[t.id]||_tvAC[String(t.id)]||{ht:0,tva:0}; // 2026-10-28 (6.8.5)
     var sHT=_cxA.ht;
     var sTVA=_cxA.tva;
     tRemAcc+=s.rem;
+    totLigCa+=_r2c(s.ca); totLigHT+=_r2c(sHT); totLigTVA+=_r2c(sTVA);
     var bg=rowI%2===0?"transparent":"rgba(200,168,78,0.06)";rowI++;
     h+='<tr style="background:'+bg+';border-bottom:1px solid var(--border2)">';
     h+='<td style="padding:10px">'+s.n+'</td>';
@@ -26252,17 +26258,17 @@ function rAccounting(){
     h+='</tr>';
   });
   // Total row
-  var prHT=_tvA.ph;var prTVA=_tvA.pv; // 2026-10-28 (6.8.5) : prestations, somme des tickets
-  h+='<tr style="background:var(--gold-bg);font-weight:900;border-top:2px solid var(--gold)">';
-  h+='<td style="padding:10px"></td>';
-  h+='<td style="padding:10px;text-align:right">'+lxEurEcran(tPr)+'</td>';
+  var totCa=totLigCa/100, prHT=totLigHT/100, prTVA=totLigTVA/100; // 7.0.11 : somme des lignes (avant : tPr, _tvA.ph, _tvA.pv = prestations seules)
+  h+='<tr class="lx-acc-total" style="background:var(--gold-bg);font-weight:900;border-top:2px solid var(--gold)">';
+  h+='<td style="padding:10px">Total</td>';
+  h+='<td style="padding:10px;text-align:right">'+lxEurEcran(totCa)+'</td>';
   h+='<td style="padding:10px;text-align:right">'+lxEurEcran(prHT)+'</td>';
   h+='<td style="padding:10px;text-align:right">'+lxEurEcran(prTVA)+'</td>';
   h+='<td style="padding:10px;text-align:right">'+(tRemAcc>0?lxEurEcran(tRemAcc):'')+'</td>';
   h+='</tr>';
   // Average row
-  if(T.length>1){var mAcc=Math.round(tPr/T.length*100)/100;var mH=Math.round(prHT/T.length*100)/100;var mT=Math.round((mAcc-mH)*100)/100;var mR=tRemAcc>0?Math.round(tRemAcc/T.length*100)/100:0;
-  h+='<tr style="color:var(--text3);font-style:italic">';
+  if(T.length>1){var mAcc=Math.round(totCa/T.length*100)/100;var mH=Math.round(prHT/T.length*100)/100;var mT=Math.round(prTVA/T.length*100)/100; /* 7.0.11 : moyenne de chaque colonne = total de la colonne / nombre de collaborateurs */var mR=tRemAcc>0?Math.round(tRemAcc/T.length*100)/100:0;
+  h+='<tr class="lx-acc-moyenne" style="color:var(--text3);font-style:italic">';
   h+='<td style="padding:8px 10px;font-size:11px">Moyenne</td>';
   h+='<td style="padding:8px 10px;text-align:right;font-size:11px">'+lxEurEcran(mAcc)+'</td>';
   h+='<td style="padding:8px 10px;text-align:right;font-size:11px">'+lxEurEcran(mH)+'</td>';
