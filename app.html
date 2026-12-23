@@ -18602,7 +18602,7 @@ function rSettings(){
     // 2026-10-10 : salon inscrit « en cours d'immatriculation » -> il saisit son SIRET UNE fois (vérifié au
     // répertoire officiel), ensuite le champ est verrouillé comme pour tout le monde.
     if(!String(S.siret||"").trim()){
-      h+='<div class="fg" style="border:1px solid rgba(255,152,0,.4);border-radius:10px;padding:10px;background:rgba(255,152,0,.06)"><label>SIRET <span style="font-size:10px;color:#ffb74d">en cours d\u2019immatriculation</span></label>';
+      h+='<div class="fg" style="border:1px solid rgba(255,152,0,.4);border-radius:10px;padding:10px;background:rgba(255,152,0,.06)"><label>SIRET <span class="lx-avert" style="display:inline-block;font-size:13px;font-weight:700;letter-spacing:0;text-transform:none;padding:1px 8px;margin-left:4px;vertical-align:middle">en cours d\u2019immatriculation</span></label>';
       h+='<div style="display:flex;gap:6px"><input id="lxSiretAjout" inputmode="numeric" maxlength="17" placeholder="14 chiffres, d\u00e8s r\u00e9ception" style="flex:1;font-family:monospace"><button class="btn bg" style="font-size:12px;padding:8px 12px" onclick="lxSiretAjouter()">V\u00e9rifier et enregistrer</button></div>';
       h+='<div id="lxSiretAjoutMsg" style="font-size:11px;color:var(--text3);margin-top:6px">Obligatoire pour activer votre abonnement. Une fois enregistr\u00e9, il ne peut plus \u00eatre modifi\u00e9 (il appara\u00eet sur vos tickets).</div></div>';
     }
@@ -32288,7 +32288,7 @@ function _lxPastilleHorsLigne(){
   try{
     var off=(navigator.onLine===false);
     var el=document.getElementById("lxHorsLigne");
-    if(!off){ if(el) el.remove(); try{ var h0=document.getElementById("hdr"); if(h0&&h0.style.flexWrap==="wrap") h0.style.flexWrap=""; }catch(_eH){} return; }
+    if(!off){ if(el) el.remove(); try{ var c0=document.getElementById("lxHorsLigneFen"); if(c0) c0.remove(); }catch(_eC){} try{ var h0=document.getElementById("hdr"); if(h0&&h0.style.flexWrap==="wrap") h0.style.flexWrap=""; }catch(_eH){} return; }
     var n=0; try{ if(typeof window._walGetAll==="function") n=window._walGetAll().filter(function(e){return e&&!e.synced;}).length; }catch(_eW){}
     if(!el){ el=document.createElement("div"); el.id="lxHorsLigne"; el.setAttribute("role","status"); el.appendChild(document.createElement("span")); }
     var pa=el.firstChild;
@@ -32310,11 +32310,20 @@ function _lxPastilleHorsLigne(){
     var txt="\u26a1 Hors connexion"+(n?" \u00b7 "+n+" en attente":"");
     if(pa.textContent!==txt) pa.textContent=txt;
     el.title="Hors connexion \u2014 enregistr\u00e9 sur cet appareil"+(n?" ("+n+" en attente)":""); el.setAttribute("aria-label",el.title);
+    // contre-vérification (23/12/2026) : une fenêtre ouverte (règlement, fidélité, terminal, fin de vente…) couvre le bandeau
+    // (z-index 200 > 100) : une copie de la pastille (#lxHorsLigneFen, aria-hidden : la pastille du bandeau reste seule lue)
+    // se pose AU-DESSUS de la fenêtre, en haut à gauche ; la pastille du bandeau ne bouge pas (pas de décalage à la fermeture).
+    var fen=!!(dansBandeau&&document.querySelector("#modal .mbg, body > .mbg")), cp=document.getElementById("lxHorsLigneFen");
+    if(fen){
+      if(!cp){ cp=document.createElement("div"); cp.id="lxHorsLigneFen"; cp.setAttribute("aria-hidden","true"); cp.appendChild(document.createElement("span")); document.body.appendChild(cp);
+        cp.style.cssText="position:fixed;top:calc(env(safe-area-inset-top,0px) + 2px);left:4px;z-index:9997;pointer-events:none;max-width:calc(100% - 8px)"; }
+      cp.firstChild.style.cssText=PA; if(cp.firstChild.textContent!==txt) cp.firstChild.textContent=txt;
+    } else if(cp) cp.remove();
   }catch(_e){}
 }
 // 23/12/2026 (7.0.13) : le bandeau est réécrit à chaque changement d'écran (go) : la pastille y est remise aussitôt
-try{ (function(){ var h=document.getElementById("hdr"); if(h&&typeof MutationObserver==="function") new MutationObserver(function(){ if(navigator.onLine===false) _lxPastilleHorsLigne(); }).observe(h,{childList:true,attributes:true,attributeFilter:["style"]}); })(); }catch(_eMo){}
-try{ window.addEventListener("offline", _lxPastilleHorsLigne); window.addEventListener("online", function(){ setTimeout(_lxPastilleHorsLigne,300); }); setInterval(function(){ if(navigator.onLine===false) _lxPastilleHorsLigne(); else { var e=document.getElementById("lxHorsLigne"); if(e) e.remove(); } },15000); }catch(_eHl){}
+try{ (function(){ var h=document.getElementById("hdr"); if(h&&typeof MutationObserver==="function") new MutationObserver(function(){ if(navigator.onLine===false) _lxPastilleHorsLigne(); }).observe(h,{childList:true,attributes:true,attributeFilter:["style"]}); var md=document.getElementById("modal"); if(md&&typeof MutationObserver==="function") new MutationObserver(function(){ if(navigator.onLine===false) _lxPastilleHorsLigne(); }).observe(md,{childList:true}); })(); }catch(_eMo){} // contre-vérification : ouverture / fermeture d'une fenêtre
+try{ window.addEventListener("offline", _lxPastilleHorsLigne); window.addEventListener("online", function(){ setTimeout(_lxPastilleHorsLigne,300); }); setInterval(function(){ if(navigator.onLine===false) _lxPastilleHorsLigne(); else { var e=document.getElementById("lxHorsLigne"); if(e) e.remove(); var e2=document.getElementById("lxHorsLigneFen"); if(e2) e2.remove(); } },15000); }catch(_eHl){}
 try{ window.addEventListener("pagehide", _lxPanierMemoriser); document.addEventListener("visibilitychange", function(){ if(document.visibilityState==="hidden") _lxPanierMemoriser(); }); }catch(_eP){}
 
 function annulerAcompte(apptId){
@@ -36482,6 +36491,18 @@ function _lxFidLibSuite(method,lib,derniere){
     if(method!=="done"||typeof lxTpeActif!=="function"||!lxTpeActif()) return lib;
     if(!(typeof _lxTpeCentimesCarte==="function"&&_lxTpeCentimesCarte()>=1)) return lib;
     if(!derniere&&_tk&&Array.isArray(_tk._fidQueue)&&_tk._fidQueue.length>0) return lib; // un autre client suit
+    // contre-vérification (23/12/2026) : mêmes conditions que lxTpeDoitEnvoyer, relues SANS rien écrire, pour ne jamais annoncer
+    // un envoi qui ne partira pas (carte déjà acceptée ou saisie à la main pour ce montant, enregistrement en cours, règlement
+    // devenu supérieur au total après une remise de fidélité d'un client précédent…)
+    if(!_tk||!Array.isArray(_tk.items)||!_tk.items.length) return lib;
+    var cts=_lxTpeCentimesCarte(), v=window._lxTpeVente;
+    if(v&&v.tk===_tk&&(v.accepte!==null||(v.manuel!==null&&v.manuel===cts))) return lib;
+    if((Number(window._lxContraEnregEnCours)||0)>0) return lib;
+    var total=0; _tk.items.forEach(function(it){ total+=it.price*it.qty-(it.remise||0); }); total-=(_tk.remise||0);
+    if(!(total>=0)) return lib;
+    var du=Math.max(0,Math.round((total-(_tk.acompte||0))*100)/100), regle=0;
+    (_tk.payments||[]).forEach(function(p){ regle+=Number(p&&p.amount)||0; });
+    if(regle>du+0.009) return lib;
     return "Continuer vers le paiement par carte";
   }catch(_e){ return lib; }
 }
@@ -39191,9 +39212,19 @@ function _lxTpeEcranEchec(ctx,res){
   var dt=_lxTpeDetailTerminal(res.rep);
   // 23/12/2026 (7.0.13) : titre et phrase communs de la maquette ; la précision de chaque cas (annulé, refusé, injoignable,
   // autorisation de Chrome…) reste dans la phrase de détail ; une ligne d'explication sous chaque bouton. Mêmes boutons, mêmes actions.
+  // Contre-vérification (23/12/2026, décision du dirigeant) : la précision du cas ne dit que l'information nouvelle. Refus /
+  // annulation : phrase du terminal sans « Aucun montant n'a été encaissé » (déjà dans la phrase commune), sans l'ancien titre
+  // « Paiement refusé ou annulé » ; « Paiement non abouti. » seul -> « Le terminal n'a pas accepté le paiement. » (repli 7.0.12).
+  // Autres cas : titre du cas + sa phrase + son conseil, inchangés. Affichage seulement : même cause, mêmes boutons, mêmes actions.
+  var dtl;
+  if(res.cause==="refus"||res.cause==="annule_caisse"){
+    var m2=String(msg||"").replace(/\s*Aucun montant n'a été encaissé\.?/g,"").replace(/\s*Aucun ticket n'a été enregistré\.?/g,"").trim();
+    if(!m2||/^Paiement non abouti\.?$/.test(m2)) m2="Le terminal n'a pas accepté le paiement.";
+    dtl=_lxTpeH(m2);
+  } else dtl='<strong>'+_lxTpeH(e[0])+'.</strong>'+(msg?' '+_lxTpeH(msg):'');
   var h='<div class="lxTpeRes k" role="alert"><b>Le paiement n\'a pas abouti</b>Aucun montant n\'a été encaissé et <strong>la vente n\'est pas enregistrée</strong>. Votre panier est conservé. Que voulez-vous faire ?'
-    +'<p class="lxTpeDtl"><strong>'+_lxTpeH(e[0])+'.</strong>'+(msg?' '+_lxTpeH(msg):'')+'</p>'+(e[2]?'<p>'+_lxTpeH(e[2])+'</p>':'')+(dt?'<div class="lxTpeDt">Réponse du terminal : '+_lxTpeH(dt)+'</div>':'')+'</div>';
-  h+='<button type="button" class="btn bg bk lxTpeB lxTpeB2" onclick="lxTpeReessayer()">'+(res.cause==="refus"?'Réessayer sur le terminal':'Réessayer')+'<small>La même carte, ou une autre carte du client</small></button>';
+    +'<p class="lxTpeDtl">'+dtl+'</p>'+(e[2]?'<p>'+_lxTpeH(e[2])+'</p>':'')+(dt?'<div class="lxTpeDt">Réponse du terminal : '+_lxTpeH(dt)+'</div>':'')+'</div>';
+  h+='<button type="button" class="btn bg bk lxTpeB lxTpeB2" onclick="lxTpeReessayer()">'+(res.cause==="refus"?'Réessayer sur le terminal<small>La même carte, ou une autre carte du client</small>':'Réessayer<small>Le montant est envoyé au terminal</small>')+'</button>';
   h+='<button type="button" class="btn bk lxTpeB lxTpeB2" onclick="lxTpeAutreMoyen()">Choisir un autre moyen de paiement<small>Espèces, chèque… vous revenez à l\'écran de règlement</small></button>';
   h+='<button type="button" class="btn bk lxTpeB lxTpeB2" onclick="lxTpeManuel()">J\'ai encaissé sur le terminal à la main<small>Vous avez tapé le montant vous-même et la carte est passée</small></button>';
   _lxTpeModal(h);
