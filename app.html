@@ -23522,7 +23522,7 @@ window.lxOpenPampModal=lxOpenPampModal;
 function lxResetPamp(mode){
   cM();
   var label=mode==="zero"?"à zéro (0 €)":"au prix d\'achat HT défini par produit";
-  showConfirmDanger("Réinitialiser le PAMP de tous les produits "+label+" ?\n\nLes PAMP existants seront perdus définitivement.", function(){
+  showConfirmDanger("Réinitialiser le prix d\u2019achat moyen de tous les produits "+label+" ?\n\nLes prix d\u2019achat moyens existants seront perdus définitivement.", function(){ // finition 7.0.14 (point 4) : texte du message seulement
     var nb=0, _pP=[];
     for(var i=0;i<PRODS.length;i++){
       var p=PRODS[i];
@@ -23538,7 +23538,7 @@ function lxResetPamp(mode){
     }
     if(typeof auditLog==="function")auditLog("PAMP_RESET","Réinitialisation PAMP "+label+" - "+nb+" produits");
     // 2026-10-15 : succes seulement si TOUS les produits sont enregistres (chaque echec est deja signale)
-    Promise.all(_pP).then(function(rs){ if(!rs.some(function(r){ return !(r&&r.ok); })&&typeof toast==="function") toast("✓ PAMP réinitialisé "+label+" pour "+nb+" produit(s)","success"); });
+    Promise.all(_pP).then(function(rs){ if(!rs.some(function(r){ return !(r&&r.ok); })&&typeof toast==="function") toast("✓ Prix d\u2019achat moyen réinitialisé "+label+" pour "+nb+" produit(s)","success"); }); // finition 7.0.14 (point 4) : texte du message seulement
     go("products");
   });
 }
@@ -23570,7 +23570,7 @@ function validateStockEntry(){
             PRODS[j].pampQty=oldQty+c.qty;
           }
         }
-        summary.push(c.name+" : +"+c.qty+" (total "+PRODS[j].stk+", PAMP "+(PRODS[j].pamp!=null?PRODS[j].pamp.toFixed(2)+'€':'—')+")");
+        summary.push(c.name+" : +"+c.qty+" (total "+PRODS[j].stk+", prix d\u2019achat moyen "+(PRODS[j].pamp!=null?PRODS[j].pamp.toFixed(2)+'€':'—')+")"); // finition 7.0.14 (point 4) : texte du message seulement (même calcul, même valeur)
         if(typeof saveProduct==="function")saveProduct(PRODS[j]);
         if(typeof logMouvementStock==="function")logMouvementStock(PRODS[j].id,c.name,"entree",c.qty,_stkBefore,PRODS[j].stk,motifObj.l,null,motifKey,motifObj.l);
         break;
