@@ -43014,13 +43014,23 @@ function _lxCampImgDelai(p,ms){ return Promise.race([p,new Promise(function(_o,k
 // étape ; seul un travail qui ne répond vraiment pas est abandonné.
 function _lxCampImgDelaiPrep(p,ms){ return new Promise(function(ok,ko){ var n=0, t=setTimeout(function f(){ if(++n>=10) ko(new Error("délai dépassé")); else t=setTimeout(f,ms/10); },ms/10); p.then(function(v){ clearTimeout(t); ok(v); },function(e){ clearTimeout(t); ko(e); }); }); }
 function _lxCampImgUuid(){ try{ if(crypto.randomUUID) return crypto.randomUUID(); }catch(_e){} var o=crypto.getRandomValues(new Uint8Array(16)); o[6]=(o[6]&15)|64; o[8]=(o[8]&63)|128; var h=Array.from(o,function(x){ return (x+256).toString(16).slice(1); }).join(""); return h.slice(0,8)+"-"+h.slice(8,12)+"-"+h.slice(12,16)+"-"+h.slice(16,20)+"-"+h.slice(20); }
-// Raison en clair ; « hors connexion » annoncé par l'appareil ne sert qu'au message (ce signal se trompe parfois : on essaie toujours)
-function _lxCampImgRaison(e){ return (e&&e.lisible)?e.message:(navigator.onLine===false?"Pas de connexion internet : l’image n’a pas pu être enregistrée.":"L’image n’a pas pu être enregistrée."); }
+// Raison en clair, avec le conseil qui convient. La connexion n'est mise en cause que si le service n'a pas répondu ; un refus du service dit
+// qu'il s'agit d'un refus. « Hors connexion » annoncé par l'appareil ne sert qu'au message, et seulement si aucun service n'a répondu (ce signal se trompe parfois).
+function _lxCampImgRaison(e){
+  if(e&&e.lisible) return e.message;
+  var m=String((e&&e.message)||""), st=Number(e&&(e.statusCode||e.status))||0;
+  if(/LX_CAMP_LIMITE/.test(m)) return "L’image a été refusée : 100 images ont déjà été enregistrées en 24 heures, c’est la limite. Réessayez demain.";
+  if(/row-level security/i.test(m)) return "L’image a été refusée. La limite de 100 images en 24 heures est sans doute atteinte : dans ce cas, réessayez demain.";
+  if(!st&&navigator.onLine===false) return "Pas de connexion internet : l’image n’a pas pu être enregistrée. Rétablissez la connexion, puis réessayez.";
+  if(!st&&(e instanceof TypeError||(e&&e.name==="StorageUnknownError")||/délai dépassé|failed to fetch|network|load failed/i.test(m))) return "L’image n’a pas pu être enregistrée. Vérifiez la connexion internet, puis réessayez.";
+  if(/illisible/.test(m)) return "L’image a été enregistrée, mais elle ne s’affiche pas encore. Réessayez dans un instant.";
+  return "L’enregistrement des images est indisponible pour le moment. Votre connexion internet n’est pas en cause. Réessayez dans quelques minutes.";
+}
 // Dépose l'image et vérifie qu'elle s'affiche depuis son adresse ; renvoie {url, l, alt, place}. Une même image n'est déposée qu'une fois.
 async function _lxCampImgDeposer(im,objet){
   var x=await _lxCampImgProduire(im,objet), E=window._campImg;
   if(E&&E.depot&&E.depot.data===x.data) return {url:E.depot.url,l:x.l,alt:x.alt,place:im.place};
-  if(typeof _sb==="undefined"||!_sb||!window._salonId) throw _lxCampImgErreur("Pas de connexion à Luxyra.");
+  if(typeof _sb==="undefined"||!_sb||!window._salonId) throw _lxCampImgErreur("Pas de connexion à Luxyra : l’image n’a pas pu être enregistrée. Rechargez la page, puis réessayez.");
   var d=new Date(), jour=d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0");
   var nom=window._salonId+"/"+jour+"-"+_lxCampImgUuid()+".jpg", s=_sb.storage.from(LX_CAMP_IMG_SEAU);
   var up=await _lxCampImgDelai(s.upload(nom,x.blob,{contentType:"image/jpeg",upsert:false,cacheControl:"31536000"}),45000);
@@ -43179,7 +43189,7 @@ async function lxCampImgEssai(){
   if(window._lxDemo){ dire(false,"Démonstration : aucun e-mail n’est envoyé."); return; }
   E.occupe="essai"; E.erreur=""; E.info=""; _lxCampImgRafraichir();
   var image=null;
-  if(im){ try{ image=await _lxCampImgDeposer(im,x.objet); }catch(e){ console.warn("[image campagne]",e); dire(true,_lxCampImgRaison(e)+" L’essai n’est pas parti. Vérifiez la connexion, puis réessayez."); return; } }
+  if(im){ try{ image=await _lxCampImgDeposer(im,x.objet); }catch(e){ console.warn("[image campagne]",e); dire(true,_lxCampImgRaison(e)+" L’essai n’est pas parti."); return; } }
   try{
     var r=await _lxEmailPost({to:adr,toName:SALON_CONFIG.nom,salonName:SALON_CONFIG.nom,salonEmail:adr,subject:"Essai - "+x.objet,context:"essai_campagne",salon_id:window._salonId,htmlContent:_lxEmailTexteHtml(x.objet,x.texte,image),textContent:x.texte}), d=r.data||{};
     if(d.success) dire(false,"Essai envoyé à "+(d.destinataire||adr)+". Il ne compte pas comme une campagne.");
@@ -43196,7 +43206,7 @@ function _lxCampImgAvantEnvoi(p){
   function rendre(){ window._campEnCours=false; _lxCampBoutonOccupe(false); if(b) b.innerHTML=lib; }
   _lxCampImgDeposer(p.image,p.subject).then(function(x){ lxCampImgFermer(true); rendre(); sendCampaignV2(Object.assign({},p,{imagePrete:x})); },function(e){
     console.warn("[image campagne]",e); rendre();
-    _lxCampImgChoixEchec("L’image n’est pas partie",_lxCampImgRaison(e),"Vérifiez la connexion internet, puis réessayez. Vous pouvez aussi envoyer la campagne sans image.",p,function(){ sendCampaignV2(p); });
+    _lxCampImgChoixEchec("L’image n’est pas partie",_lxCampImgRaison(e),"Vous pouvez aussi envoyer la campagne sans image.",p,function(){ sendCampaignV2(p); });
   });
 }
 
