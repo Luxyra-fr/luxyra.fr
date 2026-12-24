@@ -43128,6 +43128,13 @@ function _lxCampImgChoixEchec(titre,raison,conseil,p,reessayer){
     +'<div class="lxci-pile">'+(reessayer?'<button type="button" class="lxe-btn-or" data-focus="1" data-a="re"><span>Réessayer</span></button>':'')+'<button type="button" class="lxe-btn plein"'+(reessayer?'':' data-focus="1"')+' data-a="sans"><span>Envoyer sans image</span></button><button type="button" class="lxe-btn plein" data-a="non"><span>Annuler</span></button></div>',{nom:titre,choix:true});
   d.querySelectorAll("[data-a]").forEach(function(x){ x.onclick=function(){ var a=x.getAttribute("data-a"); lxCampImgFermer(); if(a==="re") reessayer(); if(a==="sans") sendCampaignV2(Object.assign({},p,{image:null,imagePrete:null})); if(a==="non"){ var b=document.getElementById("campSendBtn"); if(b) b.focus({preventScroll:true}); } }; });
 }
+// Le formulaire de campagne, gardé tel quel (cases, textes, nature, image) quand une autre fenêtre prend sa place, puis remis à l'identique
+function _lxCampImgForm(){ var m=document.getElementById("modal"), b=document.getElementById("campSendBtn"), x=m&&m.querySelector(".mbox"); if(!m||!document.getElementById("campMsg")) return null; return {n:Array.prototype.slice.call(m.childNodes),lib:b?b.innerHTML:"",haut:x?x.scrollTop:0}; }
+function _lxCampImgFormRemettre(F){
+  var m=document.getElementById("modal"); if(!F||!m||document.getElementById("campMsg")) return;
+  m.textContent=""; F.n.forEach(function(n){ m.appendChild(n); }); _lxCampBoutonOccupe(false); var b=document.getElementById("campSendBtn"), x=m.querySelector(".mbox"); if(b) b.innerHTML=F.lib;
+  _lxCampImgRafraichir(); if(x) x.scrollTop=F.haut;
+}
 // même pied que celui ajouté par le serveur à chaque e-mail de campagne (lxAjouterPiedDesinscription)
 function _lxCampImgPied(html){ return html.replace(/<\/body>/i,'<div style="text-align:center;font-size:11px;color:#999;padding:14px 10px;font-family:Arial,sans-serif">Vous ne souhaitez plus recevoir ces e-mails ? <a href="#" style="color:#999;text-decoration:underline">Se désinscrire</a></div></body>'); }
 
@@ -43141,9 +43148,16 @@ function _lxCampImgFenetre(contenu,o){
     if(e.key==="Escape"){ e.stopPropagation(); if(!o.bloque) lxCampImgFermer(); return; } if(e.key!=="Tab") return;
     var l=Array.prototype.filter.call(d.querySelectorAll("button:not([disabled])"),function(x){ return x.getClientRects().length; }); if(!l.length){ e.preventDefault(); return; }
     var i=l.indexOf(document.activeElement); if(e.shiftKey?i<=0:i===l.length-1){ e.preventDefault(); l[e.shiftKey?l.length-1:0].focus(); } });
+  // le clavier reste dans la fenêtre : un clic sur le fond ne retire pas le focus, et rien de ce qui est dessous ne peut le recevoir
+  var dessous=function(t){ return !t||t===document.body||t===document.documentElement||(t.closest&&!!t.closest("#modal,#app,#hdr,#rdvPopup")); };
+  var rentrer=function(){ (d.querySelector("button:not([disabled])")||d.firstChild).focus({preventScroll:true}); };
+  d.addEventListener("mousedown",function(e){ if(e.target===d) e.preventDefault(); });
+  d._tab=function(e){ if(e.key==="Tab"&&dessous(e.target)){ e.preventDefault(); e.stopPropagation(); rentrer(); } };
+  d._foc=function(e){ if(e.target!==document&&dessous(e.target)) rentrer(); };
+  document.addEventListener("keydown",d._tab,true); document.addEventListener("focusin",d._foc,true);
   document.body.appendChild(d); (d.querySelector("[data-focus]")||d.firstChild).focus({preventScroll:true}); return d;
 }
-function lxCampImgFermer(sansFocus){ var d=document.getElementById("lxCampImgSur"); if(!d) return; var a=d._avant; d.remove(); if(!sansFocus&&a&&a.isConnected&&a.focus) a.focus({preventScroll:true}); }
+function lxCampImgFermer(sansFocus){ var d=document.getElementById("lxCampImgSur"); if(!d) return; var a=d._avant; document.removeEventListener("keydown",d._tab,true); document.removeEventListener("focusin",d._foc,true); d.remove(); if(!sansFocus&&a&&a.isConnected&&a.focus) a.focus({preventScroll:true}); }
 async function lxCampImgApercu(){
   var im=_lxCampImgChoisie(), x=_lxCampImgExemple(), image=null; if(_lxCampImgRefuser(im)) return;
   if(im){ _lxCampImgVue(im); var p=await _lxCampImgProduire(im,x.objet); image={url:p.data,l:p.l,alt:p.alt,place:im.place}; } // le fichier même qui partira
@@ -43174,6 +43188,8 @@ async function lxCampImgEssai(){
 }
 // Avant l'envoi d'une campagne : l'image est déposée D'ABORD ; en cas d'échec, RIEN ne part (ni e-mail ni SMS) et l'utilisateur choisit.
 function _lxCampImgAvantEnvoi(p){
+  _lxCampImgFormRemettre(p.formulaire); // après « Crédits SMS insuffisants », le formulaire est remis sous la fenêtre de dépôt
+  p.formulaire=_lxCampImgForm();
   var b=document.getElementById("campSendBtn"), lib=b?b.innerHTML:"";
   window._campEnCours=true; _lxCampBoutonOccupe(true);
   _lxCampImgFenetre('<h2>Préparation de l’image…</h2><p class="lxci-txt" role="status">Les envois commencent juste après.</p>',{nom:"Préparation de l’image",bloque:true});
@@ -43489,6 +43505,7 @@ function sendCampaignV2(p){
       htmW+='<button id="campForceBtn" style="padding:12px;border-radius:10px;border:1px solid rgba(245,158,11,.4);background:rgba(245,158,11,.1);color:#f59e0b;font-weight:700;cursor:pointer;font-size:13px">Envoyer quand m\u00eame ('+smsAvail+' SMS '+(doEmail?'+ tous les emails':'')+')</button>';
       htmW+='<button onclick="cM()" style="padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,.1);background:transparent;color:rgba(255,255,255,.5);cursor:pointer;font-size:13px">Annuler</button>';
       htmW+='</div></div></div>';
+      if(p.image) p.formulaire=_lxCampImgForm(); // 7.0.15 : remis si l'image ne part pas
       document.getElementById("modal").innerHTML=htmW;
       // « Envoyer quand même » : relance avec les paramètres DÉJÀ capturés (le formulaire n'existe plus)
       document.getElementById("campForceBtn").onclick=function(){
