@@ -23264,10 +23264,10 @@ function renderConsumption(){
   h+='<label class="lxe-rech-champ">'+LXE.i("recherche")+'<input id="consoSearch" placeholder="Recherche ou scan..." aria-label="Rechercher ou scanner un produit" oninput="filterConsoList(this.value)" onkeydown="if(event.key===\'Enter\'){addConsoByCode(this.value);this.value=\'\';}"></label>';
   h+=LXE.ico("openBarcodeScanner(function(c){addConsoByCode(c)})","scan","Scanner un code-barres");
   h+='</div>';
-  h+='<div class="lxe-pastilles" style="margin:10px 0">';
-  h+='<button type="button" class="lxe-pastille on" onclick="filterConsoList(\'\');document.getElementById(\'consoSearch\').value=\'\'"><span>Toutes</span></button>';
+  h+='<div class="lxe-pastilles" data-lxe-filtre="conso" style="margin:10px 0">'; // finition 7.0.14 (point 1) : data-lxe-* = repères d'affichage (pastille allumée)
+  h+='<button type="button" class="lxe-pastille on" data-lxe-val="" aria-pressed="true" onclick="filterConsoList(\'\');document.getElementById(\'consoSearch\').value=\'\'"><span>Toutes</span></button>';
   for(var i=0;i<PCATS.length;i++){
-    h+='<button type="button" class="lxe-pastille" onclick="filterConsoList(\''+PCATS[i].replace(/'/g,"\\'")+'\')"><span>'+PCATS[i]+'</span></button>';
+    h+='<button type="button" class="lxe-pastille" data-lxe-val="'+_lxAttr(PCATS[i])+'" aria-pressed="false" onclick="filterConsoList(\''+PCATS[i].replace(/'/g,"\\'")+'\')"><span>'+PCATS[i]+'</span></button>';
   }
   h+='</div>';
   h+='<div id="consoGrid" class="lxe-choix">';
@@ -23322,6 +23322,7 @@ function filterConsoList(q){
     if(!q)el.style.display="";
     else el.style.display=(name.indexOf(q)>=0||cat.toLowerCase().indexOf(q)>=0)?"":"none";
   });
+  _lxeFiltreChoisi("conso",q); // finition 7.0.14 (point 1) : AFFICHAGE seulement — la pastille du filtre appliqué s'allume, les autres s'éteignent
 }
 function validateConsumption(){
   if(!_consumptionList.length)return;
@@ -23378,6 +23379,15 @@ function _lxePleinTete(a,b,ico,titre,intro){
 function _lxeTeteRetour(a,b,ico,titre,intro,ocRetour,libRetour,icoRetour){
   return '<div class="lxe-plein-tete"><div>'+_lxePleinTete(a,b,ico,titre,intro)+'</div>'+LXE.btn(ocRetour,icoRetour||"gauche",libRetour||"Retour")+'</div>';
 }
+// finition 7.0.14 (point 1) : AFFICHAGE seulement — dans les pastilles de catégorie d'Entrée / Sortie de stock, allume la pastille du filtre
+// réellement appliqué (q, en minuscules : « » = Toutes, nom exact d'une catégorie) et éteint les autres ; une recherche libre n'allume aucune
+// pastille. Ne filtre rien, n'écrit rien (le filtrage reste fait par filterEntryList / filterConsoList, inchangé).
+function _lxeFiltreChoisi(nom,q){
+  var c=document.querySelector('.lxe-pastilles[data-lxe-filtre="'+nom+'"]'); if(!c)return;
+  q=String(q==null?"":q).toLowerCase();
+  var bs=c.querySelectorAll(".lxe-pastille[data-lxe-val]");
+  for(var i=0;i<bs.length;i++){ var on=(bs[i].getAttribute("data-lxe-val")||"").toLowerCase()===q; bs[i].classList.toggle("on",on); bs[i].setAttribute("aria-pressed",on?"true":"false"); }
+}
 // motifs : pastilles ; le libellé enregistré (m.l, repris dans les mouvements) n'est PAS modifié, seul l'émoji de tête n'est pas affiché
 function _lxeMotifs(liste, courant, ocPrefixe, ocSuffixe){
   var h='<div class="lxe-pastilles">';
@@ -23400,10 +23410,10 @@ function renderStockEntry(){
   h+=LXE.ico("openBarcodeScanner(function(c){addEntryByCode(c)})","scan","Scanner un code-barres");
   h+='</div>';
   // Quick category filter
-  h+='<div class="lxe-pastilles" style="margin:10px 0">';
-  h+='<button type="button" class="lxe-pastille on" onclick="filterEntryList(\'\');document.getElementById(\'entrySearch\').value=\'\'"><span>Toutes</span></button>';
+  h+='<div class="lxe-pastilles" data-lxe-filtre="entry" style="margin:10px 0">'; // finition 7.0.14 (point 1) : data-lxe-* = repères d'affichage (pastille allumée)
+  h+='<button type="button" class="lxe-pastille on" data-lxe-val="" aria-pressed="true" onclick="filterEntryList(\'\');document.getElementById(\'entrySearch\').value=\'\'"><span>Toutes</span></button>';
   for(var i=0;i<PCATS.length;i++){
-    h+='<button type="button" class="lxe-pastille" onclick="filterEntryList(\''+PCATS[i]+'\')"><span>'+PCATS[i]+'</span></button>';
+    h+='<button type="button" class="lxe-pastille" data-lxe-val="'+_lxAttr(PCATS[i])+'" aria-pressed="false" onclick="filterEntryList(\''+PCATS[i]+'\')"><span>'+PCATS[i]+'</span></button>';
   }
   h+='</div>';
   // Product grid
@@ -23470,6 +23480,7 @@ function filterEntryList(q){
     if(!q)el.style.display="";
     else el.style.display=(name.indexOf(q)>=0||cat.toLowerCase().indexOf(q)>=0)?"":"none";
   });
+  _lxeFiltreChoisi("entry",q); // finition 7.0.14 (point 1) : AFFICHAGE seulement — la pastille du filtre appliqué s'allume, les autres s'éteignent
 }
 // ===== GESTION DU PAMP (Prix Achat Moyen Pondéré) =====
 function lxOpenPampModal(){
