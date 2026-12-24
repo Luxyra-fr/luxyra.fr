@@ -380,10 +380,13 @@ button.lxe-ligne{width:100%;border-width:0 0 1px;border-style:solid;border-color
 /* couleur planning : une seule pastille (le sélecteur) et le mot « Changer » */
 .lxe-couleur{display:flex;align-items:center;gap:10px;margin:10px 0 4px;padding:6px 6px 6px 12px;border:1px solid var(--lxe-l2);border-radius:var(--lxe-r2);background:var(--lxe-champ);font-size:13.5px;color:var(--lxe-txt2)}
 .lxe-couleur>span{flex:1;font-weight:700}
-.lxe-couleur label{display:inline-flex;align-items:center;gap:9px;min-height:40px;padding:3px 12px 3px 4px;border:1px solid var(--lxe-l2);border-radius:var(--lxe-r2);background:var(--lxe-card);color:var(--lxe-txt2);font-weight:700;cursor:pointer;position:relative}
-.lxe-couleur input[type=color]{width:30px;height:30px;padding:0;border:0;border-radius:8px;background:none;cursor:pointer;flex:none}
-.lxe-couleur input[type=color]::-webkit-color-swatch-wrapper{padding:0}.lxe-couleur input[type=color]::-webkit-color-swatch{border:1px solid rgba(255,255,255,.25);border-radius:8px}
-.lxe-couleur input[type=color]::-moz-color-swatch{border:1px solid rgba(255,255,255,.25);border-radius:8px}
+/* finition 7.0.14 (point 8) : même habillage pour « Couleurs et icônes » (.lxe-couleur-choix) ; le champ reste l'input type=color natif
+   (saisie par le navigateur), seule sa présentation change : pastille arrondie avec filet, sans le cadre du navigateur */
+.lxe-couleur label,.mbox.lxe-m .lxe-couleur-choix{display:inline-flex;align-items:center;gap:9px;min-height:40px;padding:3px 12px 3px 4px;border:1px solid var(--lxe-l2);border-radius:var(--lxe-r2);background:var(--lxe-card);color:var(--lxe-txt2)!important;font-family:var(--lxe-fb)!important;font-size:13px!important;font-weight:700;cursor:pointer;position:relative;flex:none}
+.lxe-couleur input[type=color],.mbox.lxe-m .lxe-couleur-choix input[type=color]{-webkit-appearance:none;appearance:none;width:30px;height:30px;min-height:0;padding:0;border:0;border-radius:8px;background:none;cursor:pointer;flex:none}
+.lxe-couleur input[type=color]::-webkit-color-swatch-wrapper,.lxe-couleur-choix input[type=color]::-webkit-color-swatch-wrapper{padding:0}.lxe-couleur input[type=color]::-webkit-color-swatch,.lxe-couleur-choix input[type=color]::-webkit-color-swatch{border:1px solid rgba(255,255,255,.25);border-radius:8px}
+.lxe-couleur input[type=color]::-moz-color-swatch,.lxe-couleur-choix input[type=color]::-moz-color-swatch{border:1px solid rgba(255,255,255,.25);border-radius:8px}
+.mbox.lxe-m .lxe-couleur-choix:focus-within{border-color:var(--lxe-acc)}
 /* bandeau du haut sur téléphone (élément commun) — contre-vérification 7.0.14 (A5) : titre sur une ligne (taille adaptative, espacement
    des lettres réduit, troncature propre en dernier recours) ; hors connexion, la pastille passe sur une seconde ligne du bandeau, sous le
    titre, entière. Ne vise que le bloc du titre des pages autres que l'accueil (bloc sans attribut style ni id) et la pastille qui le suit
@@ -25169,7 +25172,7 @@ function editProdColors(){
     htm+='<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.08)">';
     htm+='<div class="lxe-tactile" onclick="editProdCatIconPrompt(\''+catEsc+'\')" style="width:36px;height:36px;border-radius:10px;background:'+pc.border+';display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:'+(icon?'18px':'16px')+';font-weight:800;color:#fff" title="Modifier l\u2019ic\u00f4ne">'+(icon||PCATS[i].charAt(0).toUpperCase())+'</div>';
     htm+='<div style="flex:1;font-weight:700;font-size:14px">'+PCATS[i]+'</div>';
-    htm+='<input type="color" class="lxe-tactile" value="'+pc.border+'" style="width:36px;height:30px;border:none;padding:0;cursor:pointer;border-radius:6px" onchange="setProdCatColor(\''+catEsc+'\',this.value)">'; // contre-vérification 7.0.14 : classe lxe-tactile (zone ≥ 40 px) au lieu d'un sélecteur sur onclick
+    htm+='<label class="lxe-couleur-choix" title="Changer la couleur"><input type="color" value="'+pc.border+'" aria-label="Couleur de la cat\u00e9gorie '+_lxAttr(PCATS[i])+'" onchange="setProdCatColor(\''+catEsc+'\',this.value)"><span>Changer</span></label>'; // finition 7.0.14 (point 8) : même sélecteur natif, même valeur, même onchange ; habillé comme « Couleur planning » (pastille + « Changer », zone de 40 px)
     htm+='</div>';
   }
   htm+='<button class="btn bg bk" style="margin-top:14px;width:100%" onclick="cM()">Fermer</button>';
