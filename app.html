@@ -245,7 +245,7 @@ select option:checked,select option:hover{background:rgba(200,168,78,.12);}
 .lxe-vide b{display:block;color:var(--lxe-txt2);font-size:15px;margin-bottom:4px}
 /* page large : la page catalogue utilise la largeur (contenu jusqu'à 1240 px au lieu de 900 px) */
 .app-content:has(>.lxe-page){max-width:1240px}
-/* finition 7.0.14 (point 2) : grand écran (à partir de 1600 px) : contenu élargi, marges latérales équilibrées (1920 px : 240 px de chaque côté au lieu de 356) ; sans :has(), la page garde 900 px (repli inchangé) */
+/* finition 7.0.14 (point 2) : grand écran (à partir de 1600 px) : contenu élargi, marges latérales équilibrées (1920 px : 256 px de chaque côté au lieu de 356) ; sans :has(), la page garde 900 px (repli inchangé) */
 @media (min-width:1600px){.lxe-page{max-width:1440px}.app-content:has(>.lxe-page){max-width:1440px}}
 .lxe-tete{display:flex;flex-direction:column;gap:12px}
 @media (min-width:1000px){.lxe-tete{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(250px,1fr);gap:10px;align-items:stretch}.lxe-tete>.lxe-tuiles{display:contents}.lxe-tete>.lxe-btn-or{order:2;height:100%;min-height:88px;flex-direction:column;gap:6px}.lxe-tuile{flex-direction:row;gap:12px;justify-content:center;padding:12px 14px}}
@@ -11007,12 +11007,20 @@ var LXE={
   var origine=null, origineOc=null, suivi=false;
   function plein(){ var m=document.getElementById("modal"); return m?m.querySelector(".lxe-plein"):null; }
   function atteignables(p){ return Array.prototype.filter.call(p.querySelectorAll(SEL),function(el){ return el.getClientRects().length>0 && getComputedStyle(el).visibility!=="hidden"; }); }
+  // contre-vérification finition : les bandeaux « modifié sur un autre appareil », posés au-dessus de la page, restent atteignables au clavier
+  function bandeaux(){ var l=[]; ["lxMajDistante","lxColsDistantes"].forEach(function(id){ var b=document.getElementById(id); if(b) l=l.concat(atteignables(b)); }); return l; }
   function auDessus(p){ var e=document.elementFromPoint(Math.floor(innerWidth/2),Math.floor(innerHeight/2)); return !e || p.contains(e); }
   document.addEventListener("keydown",function(e){
     if(e.key!=="Tab"||e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey)return;
     var p=plein(); if(!p||!auDessus(p))return;
     var l=atteignables(p); if(!l.length)return;
-    var a=document.activeElement, i=l.indexOf(a);
+    var a=document.activeElement, x=bandeaux();
+    if(x.length){ // la boucle passe par la page puis par les bandeaux
+      var t=l.concat(x), k=t.indexOf(a);
+      if(k<0&&a&&p.contains(a))return;
+      e.preventDefault(); t[k<0?(e.shiftKey?t.length-1:0):(k+(e.shiftKey?-1:1)+t.length)%t.length].focus(); return;
+    }
+    var i=l.indexOf(a);
     if(!a||!p.contains(a)){ e.preventDefault(); (e.shiftKey?l[l.length-1]:l[0]).focus(); return; }
     if(i<0)return;
     if(e.shiftKey&&i===0){ e.preventDefault(); l[l.length-1].focus(); }
@@ -23569,7 +23577,7 @@ window.lxOpenPampModal=lxOpenPampModal;
 function lxResetPamp(mode){
   cM();
   var label=mode==="zero"?"à zéro (0 €)":"au prix d\'achat HT défini par produit";
-  showConfirmDanger("Réinitialiser le prix d\u2019achat moyen de tous les produits "+label+" ?\n\nLes prix d\u2019achat moyens existants seront perdus définitivement.", function(){ // finition 7.0.14 (point 4) : texte du message seulement
+  showConfirmDanger("Réinitialiser le prix d\u2019achat moyen de tous les produits "+label.replace(/'/g,"\u2019")+" ?\n\nLes prix d\u2019achat moyens existants seront perdus définitivement.", function(){ // finition 7.0.14 (point 4) : texte du message seulement
     var nb=0, _pP=[];
     for(var i=0;i<PRODS.length;i++){
       var p=PRODS[i];
@@ -23585,7 +23593,7 @@ function lxResetPamp(mode){
     }
     if(typeof auditLog==="function")auditLog("PAMP_RESET","Réinitialisation PAMP "+label+" - "+nb+" produits");
     // 2026-10-15 : succes seulement si TOUS les produits sont enregistres (chaque echec est deja signale)
-    Promise.all(_pP).then(function(rs){ if(!rs.some(function(r){ return !(r&&r.ok); })&&typeof toast==="function") toast("✓ Prix d\u2019achat moyen réinitialisé "+label+" pour "+nb+" produit(s)","success"); }); // finition 7.0.14 (point 4) : texte du message seulement
+    Promise.all(_pP).then(function(rs){ if(!rs.some(function(r){ return !(r&&r.ok); })&&typeof toast==="function") toast("✓ Prix d\u2019achat moyen réinitialisé "+label.replace(/'/g,"\u2019")+" pour "+nb+" produit(s)","success"); }); // finition 7.0.14 (point 4) : texte du message seulement
     go("products");
   });
 }
