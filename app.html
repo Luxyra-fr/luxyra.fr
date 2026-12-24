@@ -342,6 +342,8 @@ button.lxe-ligne{width:100%;border-width:0 0 1px;border-style:solid;border-color
 .lxe-titre em{white-space:nowrap}
 .lxe-titre em .lxe-i{display:inline-block;vertical-align:-2px;width:12px;height:12px}
 @media (min-width:1000px){.lxe-2col>div>.lxe-titre:first-child{min-height:40px;margin-top:4px}.mbox.lxe-m .lxe-2col>div>.lxe-titre.lxe-compo{margin-top:0;min-height:0}.lxe-2col.lxe-2col-compo{grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr)}}
+/* finition 7.0.14 (point 7) : composeur de forfait à partir de 1000 px : fenêtre jusqu'à 1160 px (16 px de marge à l'écran), colonne des étapes élargie */
+@media (min-width:1000px){.mbox.lxe-m.lxe-fiche.lxe-fiche-compo{max-width:min(1160px,calc(100vw - 32px))!important}.lxe-fiche-compo .lxe-2col.lxe-2col-compo{grid-template-columns:minmax(300px,.7fr) minmax(0,1.3fr)}}
 @media (max-width:480px){.lxe-plein-tete>.lxe-btn{width:40px;padding:0;gap:0}.lxe-plein-tete>.lxe-btn span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
 .lxe input:focus-visible,.lxe select:focus-visible,.lxe textarea:focus-visible,.mbox.lxe-m input:not([type=checkbox]):not([type=radio]):focus-visible,.mbox.lxe-m select:focus-visible,.mbox.lxe-m textarea:focus-visible{outline:0!important;box-shadow:0 0 0 1px var(--lxe-acc)!important}
 .lxe-val{font-family:var(--lxe-ft);font-weight:700;color:var(--lxe-acc);font-size:18px;line-height:1.2;white-space:nowrap}
@@ -22123,7 +22125,7 @@ function _renderForfaitComposer(){
   // (fcName, fcPrice, fcCat, Site, Réservation, fcDevis, fcAPartir, _forfaitMoveStep, _forfaitStepDur, _forfaitSetDur, _forfaitDelStep,
   // _forfaitOpenSvcPicker, _forfaitAddPause, _forfaitSave, Annuler), mêmes boutons désactivés (flèches en bout de liste, Enregistrer),
   // même ordre des étapes, mêmes durées, même total. Plus de flèches en caractères ni de cadres verts / orange.
-  var h = '<div class="mbox lxe-m lxe-fiche" style="max-height:90vh;overflow-y:auto">';
+  var h = '<div class="mbox lxe-m lxe-fiche lxe-fiche-compo" style="max-height:90vh;overflow-y:auto">'; // finition 7.0.14 (point 7) : classe d'affichage lxe-fiche-compo (fenêtre plus large, colonne des étapes élargie)
   h += '<h2>'+LXE.i(d.editId?'crayon':'boite')+(d.editId?'Modifier le forfait':'Nouveau forfait')+'</h2>';
   h += '<div class="lxe-intro">Composez \u00e0 partir de vos prestations existantes</div>';
   h += '<div class="lxe-2col lxe-2col-compo"><div>';
