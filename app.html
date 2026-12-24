@@ -476,6 +476,28 @@ details[open] > .lx-collab-summary .lx-collab-chev{transform:rotate(180deg);}
 /* === MODALS PREMIUM — Refonte 2026-05-07 v6 === */
 /* Override global pour toutes les ~80 modals de l'app : structure noir+or premium signature Luxyra */
 /* Le helper lxModalShell rend le même style ; ce CSS applique aussi aux modals legacy <div class="mbox"> */
+/* ==== 7.0.15 — bloc « Image de l'e-mail » de la fenêtre de campagne (préfixe lxci- ; éléments de la charte Écrin : .lxe) ==== */
+.lxci{margin:4px 0 14px;padding:12px;border:1px solid var(--lxe-l2);border-radius:12px;background:rgba(232,200,115,.04)}
+.lxci-tit{font-size:13px;font-weight:700;color:#e8c873!important;margin-bottom:8px}.lxci-tit span{font-weight:400;color:var(--lxe-sub)!important}
+.lxci .lxe-seg>*{white-space:normal;line-height:1.2;text-align:center;font-size:12.5px}
+.lxci .lxe-seg>* span,.lxci .lxe-btn span,.lxci-pile span{color:inherit!important}
+.lxci .fg{margin:10px 0 0}
+.lxci-gal{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.lxci-gal>button{display:block;padding:4px;border:1px solid var(--lxe-l2);border-radius:11px;background:var(--lxe-card);cursor:pointer;min-width:0;font-family:var(--lxe-fb)}
+.lxci-gal>button.on{border-color:#e8c873;box-shadow:inset 0 0 0 1px #e8c873}
+.lxci-gal canvas{display:block;width:100%;height:auto;aspect-ratio:12/5;border-radius:7px}
+.lxci-gal span{display:block;padding:6px 2px 4px;font-size:12px;font-weight:700;line-height:1.2;color:var(--lxe-sub)!important}.lxci-gal .on span{color:#e8c873!important}
+.lxci-perso{display:flex;gap:12px;align-items:center;margin-top:10px}.lxci-perso>img{width:104px;height:78px;object-fit:contain;border-radius:9px;background:#0b0a0e;border:1px solid var(--lxe-l2);flex:none}.lxci-perso>div{min-width:0;flex:1}
+.lxci-nom{font-size:13px;font-weight:700;color:var(--lxe-txt)!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lxci-note{font-size:12px;line-height:1.4;color:#a9a3b3!important;margin-top:6px}
+.lxci-bts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.lxci-bts>*{flex:1 1 auto}
+.lxci-place{margin-top:12px}.lxci-place>span{display:block;font-size:12.5px;font-weight:700;color:var(--lxe-sub)!important;margin-bottom:6px}
+.lxci-msg{font-size:12.5px;line-height:1.45;margin-top:10px;padding:9px 11px;border-radius:9px;border:1px solid #2f5a44;background:#0f1a14;color:#9ad8b4!important;overflow-wrap:anywhere}.lxci-msg.err{border-color:rgba(236,154,154,.45);background:#1c0f10;color:#f0a8a8!important}.lxci-msg:empty{display:none}
+#lxCampImgSur .lxci-large{max-width:680px;display:flex;flex-direction:column;overflow:hidden}
+#lxCampImgSur .lxci-txt{font-size:14px;line-height:1.55;color:#d9d3c4!important;margin:0 0 4px}
+.lxci-pile{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.lxci-ent{font-size:13px;line-height:1.5;margin-bottom:10px}.lxci-ent div{display:flex;gap:8px}.lxci-ent span{color:#a9a3b3!important;flex:0 0 44px}.lxci-ent b{color:#f4f1ea!important;min-width:0;overflow-wrap:anywhere}
+.lxci-cadre{display:block;width:100%;flex:1 1 560px;min-height:180px;height:560px;border:1px solid #37323f;border-radius:12px;background:#0a0a0a}
 .mbg{position:fixed;inset:0;background:rgba(0,0,0,.7);backdrop-filter:blur(4px);z-index:200;display:flex;align-items:center;justify-content:center;padding:16px;}
 .mbox{position:relative;background:radial-gradient(ellipse at top,#15101a 0%,#0a0a0e 70%);border-radius:14px;padding:28px 24px 24px;width:100%;max-width:500px;max-height:90vh;overflow:auto;color:#fff!important;border-top:3px solid;border-bottom:3px solid;border-left:1px solid rgba(212,168,67,.3);border-right:1px solid rgba(212,168,67,.3);border-image:linear-gradient(90deg,transparent,#a8862e 18%,#e8c873 50%,#a8862e 82%,transparent) 1;box-shadow:0 8px 40px rgba(0,0,0,.5);--text:#fff;--text2:rgba(255,255,255,.7);--text3:rgba(255,255,255,.45);--border2:rgba(212,168,67,.18);--border:rgba(212,168,67,.15);--bg:rgba(0,0,0,.35);--bg2:rgba(255,255,255,.03);--sh:none;--sh2:0 2px 8px rgba(0,0,0,.3);}
 .mbox h2{color:#e8c873;font-family:var(--f1,Georgia,serif)!important;font-weight:500!important;font-size:20px!important;letter-spacing:3px!important;text-transform:uppercase!important;text-align:center;margin:0 0 18px!important;}
@@ -38338,7 +38360,7 @@ function exportTicketsCSV(){
 // (caractères 3, 7, 13 et 19 de la signature base64url), version du logiciel, nombre de lignes,
 // duplicatas numérotés. La signature est calculée côté serveur ; le ticket papier en reprend l'extrait.
 // =====================================================================
-var LX_VERSION="7.0.14", LX_CAISSE="C01"; // 2026-12-24 (7.0.14, MINEURE proposée, NON publiée) : AFFICHAGE seulement — style « Écrin » (vague 1 : catalogue et stock) : charte lxe-* définie une fois (CSS préfixé + aides LXE, pictogrammes au trait LXE_ICO), Boutique (liste par défaut, cartes conservées, tableau aligné sur grand écran), Entrée / Sortie de stock, Inventaire, fiche produit (deux colonnes sur grand écran), Prix, Mouvements, Inventaires passés, Fournisseurs, Prix d'achat moyen, Suppression, catégories, liste de commande, Services et Forfaits, fiches prestation / forfait, nouvelle famille ; mêmes rubriques, mêmes gestionnaires, mêmes identifiants, mêmes droits ; deux libellés renommés (« PAMP » -> « Prix d'achat moyen », « Historique inv. » -> « Inventaires passés ») et boutons simplifiés de la maquette ; aucun calcul, aucune donnée enregistrée, aucun document (ticket, Z, facture, export, étiquette) modifié. // 2026-12-23 (7.0.13, MINEURE proposée, NON publiée) : AFFICHAGE ET TEXTES seulement — messages d'avertissement « petit texte orange sur fond orange translucide » rendus lisibles (classe .lx-avert : texte très clair 14 px sur fond opaque, mêmes phrases ; planning « hors des heures d'ouverture », réglages du site et de Stripe, compétences du collaborateur, modification pas encore vue par le client) ; pastille « Hors connexion » placée dans le bandeau du haut (ne recouvre plus aucun titre ni bouton) ; paiement par carte avec le terminal : textes de l'écran d'attente (proposition 1) et de l'écran d'échec (titre commun, ligne sous chaque bouton) de la maquette validée, libellé « Continuer vers le paiement par carte » des fenêtres de fidélité quand le terminal est actif et que le règlement comprend une part par carte ; ordre des étapes, conditions, appels au relais, journal TPE_*, tickets, documents, données enregistrées et calculs inchangés. // 2026-12-22 (7.0.12, MINEURE — décision du dirigeant du 23/12/2026 —, NON publiée ; contre-vérification du 23/12/2026 : critère du reçu conservé resserré (une seule table des lignes, en-tête 7.0.12 à sa place), repli de fin de vente aligné, accueil en finition 2 « verre teinté » avec repli, 3 tuiles par rang sur tablette) : TICKET — quatre retouches d'écriture (proposition 1) pour les tickets de vente FAITS à partir de la 7.0.12 : « Qté » / « Désignation » séparés, « Collaborateur : » et « Client : » avec l'espace, plus de pictogramme dans la ligne du client, « Total HT : 55.00 € » ; rendu choisi d'après le reçu conservé du ticket (a.ticketHtml, _lxTk7012) : ancien ticket, ticket sans reçu conservé (serveur, annulation, retour, acompte) = rendu d'avant à l'identique ; ACCUEIL rangé en quatre familles (proposition D : Au quotidien, Clients et catalogue, Commercial, Gestion), couleurs et pictogrammes, finition 2 « verre teinté », mêmes tuiles, mêmes droits, mêmes pastilles ; bande de clôture (Z) et bande Z mensuelle NON modifiées (aucune version enregistrée dans une clôture : règle « anciennes clôtures à l'identique » impossible à garantir) ; aucun montant, aucune mention obligatoire, aucune fonction de numérotation, empreinte, signature, chaînage, clôture, TVA ni donnée enregistrée modifiée (seul le reçu conservé d'un ticket neuf reflète la nouvelle écriture, hors empreinte). // 2026-12-22 (7.0.11, MINEURE, NON publiée) : AFFICHAGE À L'ÉCRAN seulement — couleur sombre sous la photo de fond (fond « Aucun » ou photo non chargée), fenêtre de fin de vente à hauteur limitée (boutons Imprimer / E-mail / Fermer toujours visibles, seul le ticket défile), bandeau du haut opaque sur toutes les pages, pavé du code opaque, pastille « Hors connexion » en bas à gauche ; montants écrits pour l'écran par lxEurEcran (« 17 172,80 € »), modes de paiement accentués par lxModeEcran (table d'affichage), vocabulaire des écrans (collaborateur, établissement, rendez-vous, e-mail, « 30 min ») ; les sept fonctions d'écriture des documents, le ticket, la Z, les clôtures, les devis, les factures, les exports, les e-mails, le journal et toute valeur enregistrée sont inchangés (comparaison octet pour octet 7.0.10 / 7.0.11 sur banc) ; aucune fonction de ticket, numérotation, empreinte, signature, chaînage, clôture, TVA ni calcul modifiée. // 2026-12-22 (7.0.10, MINEURE, NON publiée) : AFFICHAGE du planning seulement — bloc de rendez-vous « proposition 2 » (horaire, client, prestation, état lisible) dans les vues 1 jour et plusieurs jours, largeur partagée seulement entre rendez-vous qui se chevauchent, grille qui ne dépasse plus le cadre sur téléphone, durée et détail d'une vente encaissée directement en caisse dans la fiche, le détail et l'impression (_lxPlanPhasesAff = calcul du planning), messages « hors horaires » lisibles, bandeau « PLANNING » opaque ; contre-vérification (22/12/2026, affichage seulement) : sur téléphone, colonnes d'au moins 88 px (n × 46 px avec n rendez-vous côte à côte) et défilement horizontal de la grille, colonne des heures fixe à gauche ; fond des blocs opaque et texte d'une pause placé hors des rendez-vous ; largeur des blocs calculée sur les blocs dessinés (étapes fusionnées, hauteur minimale d'un créneau) ; nom du client affiché comme texte dans le « fantôme » du glisser ; aucune fonction de ticket, numérotation, empreinte, signature, chaînage, clôture, TVA, durée enregistrée ni créneau modifiée. // 2026-12-21 (7.0.9, MINEURE, NON publiée) : envoi du montant carte au terminal de paiement par l'application Android « Luxyra Terminal » de la même tablette (réglage PAR APPAREIL lx_tpe_v1, désactivé par défaut = encaissement de la 7.0.8) ; écran d'attente, refus / annulation / injoignable = retour au règlement sans rien enregistrer, résultat inconnu = vérification sur le terminal par le collaborateur ; saisie manuelle notée au journal (TPE_SAISIE_MANUELLE, supervision) ; doFinalPayExecute : bloc après les contrôles déplacé tel quel dans _lxFinalPayApresControles ; contre-vérification : carte acceptée = contrôles existants refaits puis même chemin, avertissement avant « Annuler » / abandon / attente / devis d'une vente dont la carte est acceptée, règlement carte changé après acceptation refusé, repère gardé jusqu'au ticket, appareils non Android (iPhone, iPad, Mac, ordinateur) : explication seule, jamais d'activation ; aucune fonction de ticket, numérotation, empreinte, signature, chaînage, clôture, TVA ni remboursement modifiée, rien d'ajouté au ticket. // 2026-12-15 (7.0.8, MINEURE) : fil d'échange établissement / client sur les demandes sur mesure (écran de la demande, pastilles « nouveau message » sur l'accueil et dans la liste, notification du client) ; adresse de l'établissement choisie dans la liste officielle (Base Adresse Nationale) dans Réglages > Infos établissement, enregistrement et trace d'identité (JET 410) inchangés ; aucune fonction de ticket, numérotation, empreinte, signature, clôture, TVA ni remboursement modifiée. // 2026-12-07 (7.0.7, MINEURE) : échappement à l'affichage du nom du client et du collaborateur dans le ticket et six fenêtres de la caisse ; boutons « client de passage » nommés et confirmation avant de remplacer une fiche choisie (rendez-vous, rendez-vous groupé, encaissement) ; aucune donnée, empreinte, chaînage, signature ni numérotation modifié. // 2026-11-18 (7.0.6, MINEURE, « Promos ») : pose automatique, à l'ajout d'un article en promo, d'une remise de ligne EXISTANTE (it.remise, modifiable ou retirable, tracée) ; remise d'une réservation en ligne en promo reprise du serveur (rdv_online.promo_detail) sur la ligne, sans nouveau calcul ; trois corrections de la remise de ligne (plus de double affichage « REMISE TICKET », remise suivie à la quantité, fusion des lignes) ; aucune donnée nouvelle enregistrée dans le ticket (items, raw_data, ticket_html : ticket imprimé « Remise ») ; formats d'empreinte, chaînage, signature et numérotation inchangés ; // 2026-11-12 (7.0.5, MINEURE) : compteur local des n° de ticket jamais repoussé par la série du serveur (900001+, paiements en ligne) ni par une ligne 90000x refusée (au chargement, nextTicketNum, _lxProchainTkNum) ; rien d'autre ne change (enregistré, scellé, imprimé, exporté) ; 2026-11-07 (7.0.4, MINEURE) : impression directe USB ESC/POS + tiroir-caisse ouvert seulement pour les espèces ; mode désactivé par défaut = impression inchangée ; contenu du ticket inchangé (texte tiré de buildTicketHTML après n° légal / signature / enregistrement du duplicata) ; 2026-11-06 (7.0.3, MINEURE) : impression plus rapide — la signature n'est plus attendue 3,5 s (elle n'arrivait jamais à temps), le n° légal garde son attente ; contenu imprimé inchangé ; // 2026-11-06 (7.0.2, MINEURE) : réglages d'impression par appareil (A4 couleur / noir et blanc, ticket 80 / 58 mm, taille du texte, logo converti, aperçu Luxyra, format des Z, ticket d'essai sans valeur), rappel de la note de prestation dès 25 € ; MISE EN PAGE SEULEMENT, contenu du ticket inchangé (buildTicketHTML, classes CSS ajoutées), aucune donnée ni fonction NF525 modifiée ; // 2026-11-06 (7.0.1, MINEURE, accord d'Alexandre) : original imprimé une seule fois puis duplicata enregistré (reçu de fin d'encaissement), n° légal et signature aussi sur l'original d'une vente directe, « Conserver 6 ans » retiré du ticket client, commune d'une prestation à domicile ; aucun format d'empreinte, chaînage, signature, numérotation ni fonction serveur modifié ; // 2026-11-05 (7.0.0) : VERSION MAJEURE (BOI § 340) — requalification des évolutions de sécurisation 6.4 → 6.8.10, nouvelle attestation (racine 7), aucun changement fonctionnel de la caisse ; // 2026-11-05 (6.8.10) : contre-audits 6.8.9 / franchise et audit des problèmes anciens — trace serveur des tickets provisoires renvoyée (JET 125), liste des provisoires figée dans la Z, bons cadeaux à 0 % conservés, table unique des moyens de paiement, n° légal dans le compte client, duplicata de Z strict, PS retiré, config en objet. // 2026-11-05 (6.8.9) : audit v2 — trame « simulation » en mode test, prix unitaire, suivi des tickets provisoires, purge d'essai sans coupure de déclencheur. // 2026-11-05 (6.8.8) : n° légal imprimé, notice et contrôle serveur des archives (audit du 05/11). // 2026-10-29 (-9) : 6.8.7 = factures clients, réserves du contre-audit du lot 4 (lot 4b) : bon à usage unique = ligne « Bon cadeau … (réglé lors de l'achat du bon) » (jamais une remise, TVA acquittée à la vente du bon), remise de ligne détaillée (prix unitaire brut, remise, net) sur la facture et le XML EN 16931, numérotation F-/A- unique expliquée ; aucun calcul de caisse modifié (version MINEURE, dossier docs/dossier-attestation-version-mineure-6.8.7.md) ; 2026-10-28 (-8) : 6.8.6 = protections après enregistrement (lot 4 de l'audit indépendant : M4 colonnes figées des tickets, annulation = contre-ticket ; M10 bons cadeaux : solde dérivé des tickets, journal scellé ; M9 conditions des devis ; mineurs : FEC test, rapport / FEC, lien bon-ticket, Stripe, arrondis, factures clients). // 2026-10-28 : 6.8.5 = règle TVA UNIQUE dans tous les documents (lot 3 de l'audit indépendant, constats M1/M2/M3) : HT et TVA = somme, par taux, des montants enregistrés sur chaque ticket (Z, clôtures, rapport, Excel, ZIP, FEC, EBP / Quadratus, e-mail au comptable, statistiques) ; une ligne de TVA par taux sur le ticket imprimé et le duplicata ; ventilation figée dans le ticket (raw_data.lxTva, hors empreinte) ; documents d'une période passée calculés avec les valeurs ENREGISTRÉES (jamais au taux actuel). Formats d'empreinte, chaînage, signatures, numérotation et JET inchangés (BOI-TVA-DECLA-30-10-30 § 340 : version MINEURE). 2026-10-28 (-6) : 6.8.4 = corrections du contre-audit 3 (6.8.0 à 6.8.3 jamais publiées) : forçage de clôture soumis à un délai serveur de 5 minutes entre deux contrôles (contrôle refait au moment du forçage, heure possible affichée), journées retenues de plus de 60 jours signalées sur la carte « Caisse » (déblocage par l'administrateur Luxyra). 2026-10-28 (-5) : 6.8.3 = corrections du contre-audit final (6.8.0 à 6.8.2 jamais publiées) : journée retenue (ventes encaissées non transmises) -> Z refusée avec cause et marche à suivre, forçage tracé par un administrateur (lx_z_forcer), clôtures dans l'ordre des dates, carte « Caisse » de l'accueil ; date réelle d'une vente reportée SCELLÉE dans le ticket (items[0].lxRep, champ couvert par l'empreinte, format inchangé) ; exports à la date du journal avec la liste des ventes reportées ; seuil de version du serveur 6.8.3 (BOI-TVA-DECLA-30-10-30 § 340 : version MINEURE). 2026-10-28 (-4) : 6.8.2 = corrections du contre-audit (6.8.0 et 6.8.1 jamais publiées) : un ticket encaissé n'est plus jamais abandonné par la file de secours (vente d'une journée déjà close enregistrée sur la journée ouverte, date réelle de vente en mention ; clôture forcée = ticket gardé en file), seuil de version de référence du serveur ; formats de hash, chaînage, signatures et clôtures inchangés (BOI-TVA-DECLA-30-10-30 § 340 : version MINEURE). 2026-10-28 (-3) : 6.8.1 = corrections de l'audit de la 6.8.0 (jamais publiée) : version transmise dans chaque ticket (raw_data.lxVersion) et contrôlée par le serveur, série de n° imprimés propre au serveur (900001+) exclue du compteur des appareils ; formats de hash, chaînage et signatures inchangés (BOI-TVA-DECLA-30-10-30 § 340). 2026-10-28 (-2) : 6.8.0 = version MINEURE (recettes encaissées en ligne enregistrées par le serveur au paiement confirmé, avec la MÊME chaîne de numérotation, empreinte, sceau et signature ; BOI-TVA-DECLA-30-10-30 § 340 : aucune fonction d'inaltérabilité, de sécurisation, de conservation ou d'archivage modifiée). 6.7.0 = version MINEURE (bons cadeaux à usage unique / multiple, CGI art. 256 ter) : formats de hash, chaînage et signatures inchangés (BOI-TVA-DECLA-30-10-30 § 340)
+var LX_VERSION="7.0.15", LX_CAISSE="C01"; // 2026-12-24 (7.0.15, MINEURE proposée, NON publiée) : CAMPAGNES seulement — image facultative dans l'e-mail de campagne (« Sans image » par défaut : e-mail identique à la 7.0.14 à l'octet près ; quatre modèles « Écrin nuit » dessinés dans le navigateur ; image personnelle JPEG / PNG ré-encodée ; place au-dessus ou sous le texte ; aperçu ; essai à l'adresse de l'établissement) ; image déposée dans le stockage Luxyra avant l'envoi, rien ne part si le dépôt échoue ; SMS, relances automatiques et autres e-mails inchangés ; aucun ticket, aucune clôture, aucun calcul, aucun document, aucune fonction de numérotation, empreinte, signature, chaînage ni journal fiscal modifié. // 2026-12-24 (7.0.14, MINEURE proposée, NON publiée) : AFFICHAGE seulement — style « Écrin » (vague 1 : catalogue et stock) : charte lxe-* définie une fois (CSS préfixé + aides LXE, pictogrammes au trait LXE_ICO), Boutique (liste par défaut, cartes conservées, tableau aligné sur grand écran), Entrée / Sortie de stock, Inventaire, fiche produit (deux colonnes sur grand écran), Prix, Mouvements, Inventaires passés, Fournisseurs, Prix d'achat moyen, Suppression, catégories, liste de commande, Services et Forfaits, fiches prestation / forfait, nouvelle famille ; mêmes rubriques, mêmes gestionnaires, mêmes identifiants, mêmes droits ; deux libellés renommés (« PAMP » -> « Prix d'achat moyen », « Historique inv. » -> « Inventaires passés ») et boutons simplifiés de la maquette ; aucun calcul, aucune donnée enregistrée, aucun document (ticket, Z, facture, export, étiquette) modifié. // 2026-12-23 (7.0.13, MINEURE proposée, NON publiée) : AFFICHAGE ET TEXTES seulement — messages d'avertissement « petit texte orange sur fond orange translucide » rendus lisibles (classe .lx-avert : texte très clair 14 px sur fond opaque, mêmes phrases ; planning « hors des heures d'ouverture », réglages du site et de Stripe, compétences du collaborateur, modification pas encore vue par le client) ; pastille « Hors connexion » placée dans le bandeau du haut (ne recouvre plus aucun titre ni bouton) ; paiement par carte avec le terminal : textes de l'écran d'attente (proposition 1) et de l'écran d'échec (titre commun, ligne sous chaque bouton) de la maquette validée, libellé « Continuer vers le paiement par carte » des fenêtres de fidélité quand le terminal est actif et que le règlement comprend une part par carte ; ordre des étapes, conditions, appels au relais, journal TPE_*, tickets, documents, données enregistrées et calculs inchangés. // 2026-12-22 (7.0.12, MINEURE — décision du dirigeant du 23/12/2026 —, NON publiée ; contre-vérification du 23/12/2026 : critère du reçu conservé resserré (une seule table des lignes, en-tête 7.0.12 à sa place), repli de fin de vente aligné, accueil en finition 2 « verre teinté » avec repli, 3 tuiles par rang sur tablette) : TICKET — quatre retouches d'écriture (proposition 1) pour les tickets de vente FAITS à partir de la 7.0.12 : « Qté » / « Désignation » séparés, « Collaborateur : » et « Client : » avec l'espace, plus de pictogramme dans la ligne du client, « Total HT : 55.00 € » ; rendu choisi d'après le reçu conservé du ticket (a.ticketHtml, _lxTk7012) : ancien ticket, ticket sans reçu conservé (serveur, annulation, retour, acompte) = rendu d'avant à l'identique ; ACCUEIL rangé en quatre familles (proposition D : Au quotidien, Clients et catalogue, Commercial, Gestion), couleurs et pictogrammes, finition 2 « verre teinté », mêmes tuiles, mêmes droits, mêmes pastilles ; bande de clôture (Z) et bande Z mensuelle NON modifiées (aucune version enregistrée dans une clôture : règle « anciennes clôtures à l'identique » impossible à garantir) ; aucun montant, aucune mention obligatoire, aucune fonction de numérotation, empreinte, signature, chaînage, clôture, TVA ni donnée enregistrée modifiée (seul le reçu conservé d'un ticket neuf reflète la nouvelle écriture, hors empreinte). // 2026-12-22 (7.0.11, MINEURE, NON publiée) : AFFICHAGE À L'ÉCRAN seulement — couleur sombre sous la photo de fond (fond « Aucun » ou photo non chargée), fenêtre de fin de vente à hauteur limitée (boutons Imprimer / E-mail / Fermer toujours visibles, seul le ticket défile), bandeau du haut opaque sur toutes les pages, pavé du code opaque, pastille « Hors connexion » en bas à gauche ; montants écrits pour l'écran par lxEurEcran (« 17 172,80 € »), modes de paiement accentués par lxModeEcran (table d'affichage), vocabulaire des écrans (collaborateur, établissement, rendez-vous, e-mail, « 30 min ») ; les sept fonctions d'écriture des documents, le ticket, la Z, les clôtures, les devis, les factures, les exports, les e-mails, le journal et toute valeur enregistrée sont inchangés (comparaison octet pour octet 7.0.10 / 7.0.11 sur banc) ; aucune fonction de ticket, numérotation, empreinte, signature, chaînage, clôture, TVA ni calcul modifiée. // 2026-12-22 (7.0.10, MINEURE, NON publiée) : AFFICHAGE du planning seulement — bloc de rendez-vous « proposition 2 » (horaire, client, prestation, état lisible) dans les vues 1 jour et plusieurs jours, largeur partagée seulement entre rendez-vous qui se chevauchent, grille qui ne dépasse plus le cadre sur téléphone, durée et détail d'une vente encaissée directement en caisse dans la fiche, le détail et l'impression (_lxPlanPhasesAff = calcul du planning), messages « hors horaires » lisibles, bandeau « PLANNING » opaque ; contre-vérification (22/12/2026, affichage seulement) : sur téléphone, colonnes d'au moins 88 px (n × 46 px avec n rendez-vous côte à côte) et défilement horizontal de la grille, colonne des heures fixe à gauche ; fond des blocs opaque et texte d'une pause placé hors des rendez-vous ; largeur des blocs calculée sur les blocs dessinés (étapes fusionnées, hauteur minimale d'un créneau) ; nom du client affiché comme texte dans le « fantôme » du glisser ; aucune fonction de ticket, numérotation, empreinte, signature, chaînage, clôture, TVA, durée enregistrée ni créneau modifiée. // 2026-12-21 (7.0.9, MINEURE, NON publiée) : envoi du montant carte au terminal de paiement par l'application Android « Luxyra Terminal » de la même tablette (réglage PAR APPAREIL lx_tpe_v1, désactivé par défaut = encaissement de la 7.0.8) ; écran d'attente, refus / annulation / injoignable = retour au règlement sans rien enregistrer, résultat inconnu = vérification sur le terminal par le collaborateur ; saisie manuelle notée au journal (TPE_SAISIE_MANUELLE, supervision) ; doFinalPayExecute : bloc après les contrôles déplacé tel quel dans _lxFinalPayApresControles ; contre-vérification : carte acceptée = contrôles existants refaits puis même chemin, avertissement avant « Annuler » / abandon / attente / devis d'une vente dont la carte est acceptée, règlement carte changé après acceptation refusé, repère gardé jusqu'au ticket, appareils non Android (iPhone, iPad, Mac, ordinateur) : explication seule, jamais d'activation ; aucune fonction de ticket, numérotation, empreinte, signature, chaînage, clôture, TVA ni remboursement modifiée, rien d'ajouté au ticket. // 2026-12-15 (7.0.8, MINEURE) : fil d'échange établissement / client sur les demandes sur mesure (écran de la demande, pastilles « nouveau message » sur l'accueil et dans la liste, notification du client) ; adresse de l'établissement choisie dans la liste officielle (Base Adresse Nationale) dans Réglages > Infos établissement, enregistrement et trace d'identité (JET 410) inchangés ; aucune fonction de ticket, numérotation, empreinte, signature, clôture, TVA ni remboursement modifiée. // 2026-12-07 (7.0.7, MINEURE) : échappement à l'affichage du nom du client et du collaborateur dans le ticket et six fenêtres de la caisse ; boutons « client de passage » nommés et confirmation avant de remplacer une fiche choisie (rendez-vous, rendez-vous groupé, encaissement) ; aucune donnée, empreinte, chaînage, signature ni numérotation modifié. // 2026-11-18 (7.0.6, MINEURE, « Promos ») : pose automatique, à l'ajout d'un article en promo, d'une remise de ligne EXISTANTE (it.remise, modifiable ou retirable, tracée) ; remise d'une réservation en ligne en promo reprise du serveur (rdv_online.promo_detail) sur la ligne, sans nouveau calcul ; trois corrections de la remise de ligne (plus de double affichage « REMISE TICKET », remise suivie à la quantité, fusion des lignes) ; aucune donnée nouvelle enregistrée dans le ticket (items, raw_data, ticket_html : ticket imprimé « Remise ») ; formats d'empreinte, chaînage, signature et numérotation inchangés ; // 2026-11-12 (7.0.5, MINEURE) : compteur local des n° de ticket jamais repoussé par la série du serveur (900001+, paiements en ligne) ni par une ligne 90000x refusée (au chargement, nextTicketNum, _lxProchainTkNum) ; rien d'autre ne change (enregistré, scellé, imprimé, exporté) ; 2026-11-07 (7.0.4, MINEURE) : impression directe USB ESC/POS + tiroir-caisse ouvert seulement pour les espèces ; mode désactivé par défaut = impression inchangée ; contenu du ticket inchangé (texte tiré de buildTicketHTML après n° légal / signature / enregistrement du duplicata) ; 2026-11-06 (7.0.3, MINEURE) : impression plus rapide — la signature n'est plus attendue 3,5 s (elle n'arrivait jamais à temps), le n° légal garde son attente ; contenu imprimé inchangé ; // 2026-11-06 (7.0.2, MINEURE) : réglages d'impression par appareil (A4 couleur / noir et blanc, ticket 80 / 58 mm, taille du texte, logo converti, aperçu Luxyra, format des Z, ticket d'essai sans valeur), rappel de la note de prestation dès 25 € ; MISE EN PAGE SEULEMENT, contenu du ticket inchangé (buildTicketHTML, classes CSS ajoutées), aucune donnée ni fonction NF525 modifiée ; // 2026-11-06 (7.0.1, MINEURE, accord d'Alexandre) : original imprimé une seule fois puis duplicata enregistré (reçu de fin d'encaissement), n° légal et signature aussi sur l'original d'une vente directe, « Conserver 6 ans » retiré du ticket client, commune d'une prestation à domicile ; aucun format d'empreinte, chaînage, signature, numérotation ni fonction serveur modifié ; // 2026-11-05 (7.0.0) : VERSION MAJEURE (BOI § 340) — requalification des évolutions de sécurisation 6.4 → 6.8.10, nouvelle attestation (racine 7), aucun changement fonctionnel de la caisse ; // 2026-11-05 (6.8.10) : contre-audits 6.8.9 / franchise et audit des problèmes anciens — trace serveur des tickets provisoires renvoyée (JET 125), liste des provisoires figée dans la Z, bons cadeaux à 0 % conservés, table unique des moyens de paiement, n° légal dans le compte client, duplicata de Z strict, PS retiré, config en objet. // 2026-11-05 (6.8.9) : audit v2 — trame « simulation » en mode test, prix unitaire, suivi des tickets provisoires, purge d'essai sans coupure de déclencheur. // 2026-11-05 (6.8.8) : n° légal imprimé, notice et contrôle serveur des archives (audit du 05/11). // 2026-10-29 (-9) : 6.8.7 = factures clients, réserves du contre-audit du lot 4 (lot 4b) : bon à usage unique = ligne « Bon cadeau … (réglé lors de l'achat du bon) » (jamais une remise, TVA acquittée à la vente du bon), remise de ligne détaillée (prix unitaire brut, remise, net) sur la facture et le XML EN 16931, numérotation F-/A- unique expliquée ; aucun calcul de caisse modifié (version MINEURE, dossier docs/dossier-attestation-version-mineure-6.8.7.md) ; 2026-10-28 (-8) : 6.8.6 = protections après enregistrement (lot 4 de l'audit indépendant : M4 colonnes figées des tickets, annulation = contre-ticket ; M10 bons cadeaux : solde dérivé des tickets, journal scellé ; M9 conditions des devis ; mineurs : FEC test, rapport / FEC, lien bon-ticket, Stripe, arrondis, factures clients). // 2026-10-28 : 6.8.5 = règle TVA UNIQUE dans tous les documents (lot 3 de l'audit indépendant, constats M1/M2/M3) : HT et TVA = somme, par taux, des montants enregistrés sur chaque ticket (Z, clôtures, rapport, Excel, ZIP, FEC, EBP / Quadratus, e-mail au comptable, statistiques) ; une ligne de TVA par taux sur le ticket imprimé et le duplicata ; ventilation figée dans le ticket (raw_data.lxTva, hors empreinte) ; documents d'une période passée calculés avec les valeurs ENREGISTRÉES (jamais au taux actuel). Formats d'empreinte, chaînage, signatures, numérotation et JET inchangés (BOI-TVA-DECLA-30-10-30 § 340 : version MINEURE). 2026-10-28 (-6) : 6.8.4 = corrections du contre-audit 3 (6.8.0 à 6.8.3 jamais publiées) : forçage de clôture soumis à un délai serveur de 5 minutes entre deux contrôles (contrôle refait au moment du forçage, heure possible affichée), journées retenues de plus de 60 jours signalées sur la carte « Caisse » (déblocage par l'administrateur Luxyra). 2026-10-28 (-5) : 6.8.3 = corrections du contre-audit final (6.8.0 à 6.8.2 jamais publiées) : journée retenue (ventes encaissées non transmises) -> Z refusée avec cause et marche à suivre, forçage tracé par un administrateur (lx_z_forcer), clôtures dans l'ordre des dates, carte « Caisse » de l'accueil ; date réelle d'une vente reportée SCELLÉE dans le ticket (items[0].lxRep, champ couvert par l'empreinte, format inchangé) ; exports à la date du journal avec la liste des ventes reportées ; seuil de version du serveur 6.8.3 (BOI-TVA-DECLA-30-10-30 § 340 : version MINEURE). 2026-10-28 (-4) : 6.8.2 = corrections du contre-audit (6.8.0 et 6.8.1 jamais publiées) : un ticket encaissé n'est plus jamais abandonné par la file de secours (vente d'une journée déjà close enregistrée sur la journée ouverte, date réelle de vente en mention ; clôture forcée = ticket gardé en file), seuil de version de référence du serveur ; formats de hash, chaînage, signatures et clôtures inchangés (BOI-TVA-DECLA-30-10-30 § 340 : version MINEURE). 2026-10-28 (-3) : 6.8.1 = corrections de l'audit de la 6.8.0 (jamais publiée) : version transmise dans chaque ticket (raw_data.lxVersion) et contrôlée par le serveur, série de n° imprimés propre au serveur (900001+) exclue du compteur des appareils ; formats de hash, chaînage et signatures inchangés (BOI-TVA-DECLA-30-10-30 § 340). 2026-10-28 (-2) : 6.8.0 = version MINEURE (recettes encaissées en ligne enregistrées par le serveur au paiement confirmé, avec la MÊME chaîne de numérotation, empreinte, sceau et signature ; BOI-TVA-DECLA-30-10-30 § 340 : aucune fonction d'inaltérabilité, de sécurisation, de conservation ou d'archivage modifiée). 6.7.0 = version MINEURE (bons cadeaux à usage unique / multiple, CGI art. 256 ter) : formats de hash, chaînage et signatures inchangés (BOI-TVA-DECLA-30-10-30 § 340)
 window.LX_SIG_CACHE=window.LX_SIG_CACHE||{};
 function _lxSigExtrait(sg){ sg=String(sg||""); return [3,7,13,19].map(function(i){ return sg.charAt(i-1)||""; }).join(""); }
 async function _lxSignerMaintenant(){
@@ -42707,9 +42729,11 @@ async function checkSmsReminders(){
   }
 }
 
-async function sendEmail(to,subject,body,toName,context){ // 2026-10-17 : context « marketing » -> lien de désinscription ajouté par le worker
+// 7.0.15 : UN SEUL gabarit pour l'envoi, l'essai et l'aperçu. Sans image : même chaîne qu'en 7.0.14, à l'octet près.
+function _lxEmailTexteHtml(subject,body,image){ return lxEmailSalonTexte(body,String(subject||"").replace(/ - [^-]*$/,""),undefined,image); }
+async function sendEmail(to,subject,body,toName,context,image){ // 2026-10-17 : context « marketing » -> lien de désinscription ajouté par le worker
   try{
-    var _pr=await _lxEmailPost({to:to,toName:toName||to,salonName:SALON_CONFIG.nom,salonEmail:SALON_CONFIG.email||"contact@luxyra.fr",subject:subject,context:context||undefined,salon_id:(typeof _salonId!=="undefined"?_salonId:undefined),htmlContent:lxEmailSalonTexte(body,String(subject||"").replace(/ - [^-]*$/,"")),textContent:body});
+    var _pr=await _lxEmailPost({to:to,toName:toName||to,salonName:SALON_CONFIG.nom,salonEmail:SALON_CONFIG.email||"contact@luxyra.fr",subject:subject,context:context||undefined,salon_id:(typeof _salonId!=="undefined"?_salonId:undefined),htmlContent:_lxEmailTexteHtml(subject,body,image),textContent:body});
     var resp=_pr.resp, data=_pr.data||{};
     console.log("[EMAIL] sendEmail status:",resp.status,"result:",JSON.stringify(data).slice(0,200));
     auditLog("EMAIL_ENVOYE",to.slice(0,3)+"*** - "+(data.success?"OK":"ERREUR"));
@@ -42758,7 +42782,352 @@ async function buySMSPack(qty){
   });
 }
 
+// ==== 7.0.15 — IMAGE DANS L'E-MAIL DE CAMPAGNE (facultative) ================================================================
+// « Sans image » (défaut) : l'e-mail est EXACTEMENT celui de la 7.0.14. « Modèle Luxyra » : quatre visuels « Écrin nuit » dessinés ici,
+// dans le navigateur (canvas 1200 x 500, polices du site : Cormorant Garamond et Nunito, licence libre OFL, dossier /fonts/). « Ma propre
+// image » : JPEG ou PNG reconnu par son CONTENU, toujours ré-encodé en JPEG (aucune donnée EXIF ni position GPS ne part).
+// L'image est déposée une fois, au moment de l'envoi (ou de l'essai), dans le stockage Luxyra (« campagnes-images », dossier de
+// l'établissement) ; le serveur refuse toute autre adresse. Elle ne concerne jamais les SMS.
+var LX_CAMP_IMG_SEAU="campagnes-images", LX_CAMP_IMG_MAX=5*1024*1024, LX_CAMP_IMG_CIBLE=300*1024;
+var LX_CAMP_IMG_L=1200, LX_CAMP_IMG_H=500, LX_CAMP_IMG_ZONE={x:250,y:92,l:700,h:308}; // zone réservée au texte : aucun motif n'y entre
+var LX_CAMP_IMG_TITRE_MAX=40, LX_CAMP_IMG_SOUS_MAX=60;
+var LX_CAMP_IMG_MODELES=[{k:"an",l:"Nouvelle année"},{k:"fetes",l:"Fêtes de fin d’année"},{k:"anniv",l:"Anniversaire"},{k:"offre",l:"Offre"}];
+function _lxCampImgAnnee(d){ d=d||new Date(); return d.getFullYear()+(d.getMonth()===11?1:0); } // en décembre : l'année à venir
+function _lxCampImgTextesDefaut(k){
+  if(k==="an") return {t:"Belle année "+_lxCampImgAnnee(),s:"Avec tous nos vœux"};
+  if(k==="fetes") return {t:"Joyeuses fêtes",s:"De la part de toute l’équipe"};
+  if(k==="anniv") return {t:"Joyeux anniversaire",s:"Une pensée pour vous"};
+  return {t:"Une attention pour vous",s:"À découvrir dès maintenant"};
+}
+// présélection d'après la campagne (simple proposition : tout reste modifiable)
+function _lxCampImgModelePropose(type,d){
+  if(type==="birthday") return "anniv";
+  if(type==="custom"){ d=d||new Date(); var m=d.getMonth(), j=d.getDate(); if(m===11) return j<=25?"fetes":"an"; if(m===0) return "an"; }
+  return "offre";
+}
+function _lxCampImgNeuf(type){ return {type:type,choix:"sans",modele:_lxCampImgModelePropose(type),textes:{},place:"haut",perso:null,depot:null,erreur:"",info:"",occupe:false}; }
+function _lxCampImgTextes(k){ var E=window._campImg, x=E&&E.textes[k], f=_lxCampImgTextesDefaut(k); return x?{t:x.t,s:x.s}:f; }
+
+// ---- dessin des modèles ----
+function _lxCampImgAlea(g){ return function(){ g=(g*16807)%2147483647; return (g-1)/2147483646; }; }
+// caractères affichés (un caractère accentué composé ou un pictogramme n'est jamais coupé)
+function _lxCampImgLettres(s){ try{ if(window.Intl&&Intl.Segmenter) return Array.from(new Intl.Segmenter("fr",{granularity:"grapheme"}).segment(s),function(x){return x.segment;}); }catch(_e){} return Array.from(s); }
+function _lxCampImgLarg(ctx,s,esp){ // largeur réellement peinte (débord de l'italique compris) ; esp : espace ajouté entre les lettres
+  if(!esp){ ctx.textAlign="center"; var m=ctx.measureText(s); return Math.max(m.width,2*m.actualBoundingBoxLeft,2*m.actualBoundingBoxRight); }
+  var l=_lxCampImgLettres(s), t=0; for(var i=0;i<l.length;i++) t+=ctx.measureText(l[i]).width; return t+esp*Math.max(0,l.length-1);
+}
+function _lxCampImgEcrire(ctx,s,cx,y,esp){
+  if(!esp){ ctx.textAlign="center"; ctx.fillText(s,cx,y); return; }
+  var l=_lxCampImgLettres(s), x=cx-_lxCampImgLarg(ctx,s,esp)/2; ctx.textAlign="left";
+  for(var i=0;i<l.length;i++){ ctx.fillText(l[i],x,y); x+=ctx.measureText(l[i]).width+esp; }
+  ctx.textAlign="center";
+}
+// coupe en deux lignes les plus égales possible (sur une espace) ; null s'il n'y a pas d'espace
+function _lxCampImgCouper(ctx,s,esp){
+  var best=null, re=/\s+/g, m; while((m=re.exec(s))){ var a=s.slice(0,m.index), b=s.slice(m.index+m[0].length); if(!a||!b) continue; var w=Math.max(_lxCampImgLarg(ctx,a,esp),_lxCampImgLarg(ctx,b,esp)); if(!best||w<best.w) best={l:[a,b],w:w}; }
+  return best;
+}
+// plus grande taille qui tient dans la largeur, sur une ligne, ou sur deux si le texte y gagne en lisibilité
+// o = {police(taille), max, max2 (taille maximale sur deux lignes), min, esp (part de la taille), larg}
+function _lxCampImgAjuster(ctx,s,o){
+  function taille(mesure,max){ var t=max; for(var i=0;i<12;i++){ ctx.font=o.police(t); var w=mesure(t*(o.esp||0)); if(w<=o.larg) return t; t=Math.min(t-0.5,Math.floor(t*o.larg/w*2)/2); if(t<=o.min) return o.min; } return o.min; }
+  var t1=taille(function(e){ return _lxCampImgLarg(ctx,s,e); },o.max), un={l:[s],t:t1};
+  if(t1<o.max2){ ctx.font=o.police(o.max2); var c=_lxCampImgCouper(ctx,s,o.max2*(o.esp||0)); if(c){ var t2=taille(function(e){ return Math.max(_lxCampImgLarg(ctx,c.l[0],e),_lxCampImgLarg(ctx,c.l[1],e)); },o.max2); if(t2>t1*1.12) un={l:c.l,t:t2}; } }
+  ctx.font=o.police(un.t);
+  un.l=un.l.map(function(x){ // dernier recours (texte sans espace, plus long que la zone même à la taille minimale) : points de suspension
+    if(_lxCampImgLarg(ctx,x,un.t*(o.esp||0))<=o.larg) return x;
+    var L=_lxCampImgLettres(x); while(L.length>1&&_lxCampImgLarg(ctx,L.join("").replace(/\s+$/,"")+"…",un.t*(o.esp||0))>o.larg) L.pop(); return L.join("").replace(/\s+$/,"")+"…";
+  });
+  return un;
+}
+function _lxCampImgMotif(ctx,k){
+  var or="#d9bd6a", or2="#8f7a3c", Z=LX_CAMP_IMG_ZONE, r=_lxCampImgAlea({an:97,fetes:102,anniv:131,offre:111}[k]*977+124), i, P2=Math.PI*2;
+  function trait(f,c,e,o){ ctx.beginPath(); f(); ctx.strokeStyle=c; ctx.lineWidth=e; ctx.globalAlpha=o==null?1:o; ctx.stroke(); ctx.globalAlpha=1; }
+  function rond(x,y,R,c,o){ ctx.beginPath(); ctx.arc(x,y,R,0,P2); ctx.fillStyle=c; ctx.globalAlpha=o==null?1:o; ctx.fill(); ctx.globalAlpha=1; }
+  // éléments déjà dessinés (centre et rayon) : éclats et confettis passent à côté
+  var pris={an:[[138,158,112],[1064,146,112],[1098,384,70],[104,388,64]],fetes:[[92,223,30],[176,177,30],[1034,139,30],[1110,213,30],[60,100,40],[130,84,40],[200,66,40],[270,56,36],[340,50,36],[1140,400,40],[1070,416,40],[1000,434,40],[930,444,36],[860,450,36]],
+    anniv:[[80,160,58],[166,110,58],[112,354,58],[222,324,58],[1120,160,58],[1034,110,58],[1088,354,58],[978,324,58]],offre:[[1068,150,112],[136,358,106]]}[k];
+  function libre(x,y,m){ for(var j=0;j<pris.length;j++){ if(Math.hypot(x-pris[j][0],y-pris[j][1])<pris[j][2]+m) return false; } return (x+m<Z.x||x-m>Z.x+Z.l||y+m<Z.y||y-m>Z.y+Z.h)&&x-m>30&&x+m<LX_CAMP_IMG_L-30&&y-m>30&&y+m<LX_CAMP_IMG_H-30; } // jamais dans la zone du texte ni sur le cadre
+  function etoile(x,y,R,c,o){ ctx.beginPath(); ctx.moveTo(x,y-R); ctx.quadraticCurveTo(x,y,x+R,y); ctx.quadraticCurveTo(x,y,x,y+R); ctx.quadraticCurveTo(x,y,x-R,y); ctx.quadraticCurveTo(x,y,x,y-R); ctx.fillStyle=c; ctx.globalAlpha=o; ctx.fill(); ctx.globalAlpha=1; }
+  function semer(n,a,b){ for(var j=0,e=0;j<n&&e<600;e++){ var x=r()*LX_CAMP_IMG_L,y=r()*LX_CAMP_IMG_H,R=a+r()*b,c=j%3?or:or2,o=.4+r()*.55; if(!libre(x,y,R+2)) continue; etoile(x,y,R,c,o); j++; } }
+  ctx.lineCap="round"; ctx.lineJoin="round";
+  if(k==="an"){ // gerbes fines et éclats
+    [[138,158,104],[1064,146,104],[1098,384,62],[104,388,56]].forEach(function(g){ var n=g[2]>80?26:18; for(var j=0;j<n;j++){ var a=j/n*P2-.2, r1=g[2]*.26, r2=g[2]*(.66+r()*.32), o=.45+r()*.5, cx=Math.cos(a), sy=Math.sin(a);
+      trait(function(){ ctx.moveTo(g[0]+cx*r1,g[1]+sy*r1); ctx.lineTo(g[0]+cx*r2,g[1]+sy*r2); },j%2?or:or2,j%2?2:1.5,o); if(j%2) rond(g[0]+cx*(r2+5),g[1]+sy*(r2+5),2.2,"#f3e3a6",o); } rond(g[0],g[1],2.6,"#f3e3a6",.9); });
+    semer(30,3,9);
+  }
+  if(k==="fetes"){ // branches de sapin au trait et boules suspendues
+    [1,-1].forEach(function(d){ ctx.save(); if(d<0){ ctx.translate(LX_CAMP_IMG_L,LX_CAMP_IMG_H); ctx.rotate(Math.PI); }
+      function pt(t){ var u=1-t; return [u*u*22+2*u*t*170+t*t*372, u*u*126+2*u*t*62+t*t*48]; }
+      trait(function(){ ctx.moveTo(22,126); ctx.quadraticCurveTo(170,62,372,48); },or2,3);
+      for(var j=1;j<21;j++){ var t=j/21, p=pt(t), q=pt(t+.02), a=Math.atan2(q[1]-p[1],q[0]-p[0]), L=33-t*15; [-.72,.72].forEach(function(b){ trait(function(){ ctx.moveTo(p[0],p[1]); ctx.lineTo(p[0]+Math.cos(a+b)*L,p[1]+Math.sin(a+b)*L); },j%4===0?or:or2,2.1,.92); }); }
+      ctx.restore(); });
+    [[92,98,196],[176,72,150],[1034,22,112],[1110,22,186]].forEach(function(b){ var x=b[0], y=b[2]+27;
+      trait(function(){ ctx.moveTo(x,b[1]); ctx.lineTo(x,b[2]-3); },or,1.4,.85); ctx.beginPath(); ctx.rect(x-5,b[2]-3,10,8); ctx.fillStyle=or; ctx.fill();
+      var g=ctx.createRadialGradient(x-8,y-8,2,x,y,24); g.addColorStop(0,"rgba(243,227,166,.42)"); g.addColorStop(1,"rgba(143,122,60,.10)"); ctx.beginPath(); ctx.arc(x,y,22,0,P2); ctx.fillStyle=g; ctx.fill();
+      trait(function(){ ctx.arc(x,y,22,0,P2); },or,2.3); trait(function(){ ctx.moveTo(x-20,y-6); ctx.quadraticCurveTo(x,y+4,x+20,y-6); },or,1.4,.75); trait(function(){ ctx.moveTo(x-20,y+5); ctx.quadraticCurveTo(x,y+15,x+20,y+5); },or,1.4,.55); });
+    semer(24,3,7);
+  }
+  if(k==="anniv"){ // rubans et confettis
+    [[72,214,-12,or],[176,164,14,or2],[118,408,8,or],[214,378,-10,or2],[1128,214,12,or],[1024,164,-14,or2],[1082,408,-8,or],[986,378,10,or2]].forEach(function(b){ ctx.save(); ctx.translate(b[0],b[1]); ctx.rotate(b[2]*Math.PI/180);
+      trait(function(){ ctx.moveTo(0,0); ctx.bezierCurveTo(26,-18,-26,-36,0,-54); ctx.bezierCurveTo(26,-72,-26,-90,0,-108); },b[3],3.2,.92); ctx.restore(); });
+    for(i=0;i<78;){ var x=r()*LX_CAMP_IMG_L, y=r()*LX_CAMP_IMG_H, a=r()*Math.PI, o=.45+r()*.5, s=r(); if(!libre(x,y,11)){ if(s<.0005) i++; continue; }
+      if(i%3){ ctx.save(); ctx.translate(x,y); ctx.rotate(a); ctx.globalAlpha=o; ctx.fillStyle=i%2?or:or2; ctx.beginPath(); ctx.moveTo(-5,-3); ctx.lineTo(5,-3); ctx.arc(5,0,3,-Math.PI/2,Math.PI/2); ctx.lineTo(-5,3); ctx.arc(-5,0,3,Math.PI/2,Math.PI*1.5); ctx.fill(); ctx.restore(); ctx.globalAlpha=1; } else rond(x,y,2.6+s*3.4,i%2?or:"#f3e3a6",o*.9); i++; }
+  }
+  if(k==="offre"){ // ruban noué et cercles concentriques
+    for(i=0;i<5;i++) trait(function(){ ctx.arc(1068,150,54+i*13,0,P2); },or,1.4,.62-i*.1);
+    for(i=0;i<6;i++) trait(function(){ ctx.arc(136,358,30+i*14,0,P2); },or2,1.5,.72-i*.1);
+    etoile(136,358,15,or,.9);
+    ctx.save(); ctx.translate(1068,136); ctx.scale(.62,.62);
+    trait(function(){ ctx.moveTo(-3,-2); ctx.bezierCurveTo(-34,-52,-82,-46,-76,-10); ctx.bezierCurveTo(-72,18,-30,12,-3,4); ctx.moveTo(3,-2); ctx.bezierCurveTo(34,-52,82,-46,76,-10); ctx.bezierCurveTo(72,18,30,12,3,4); },or,4);
+    trait(function(){ ctx.moveTo(-14,-3); ctx.quadraticCurveTo(-40,-16,-60,-12); ctx.moveTo(14,-3); ctx.quadraticCurveTo(40,-16,60,-12); },or2,2.6,.9);
+    trait(function(){ ctx.moveTo(-5,8); ctx.quadraticCurveTo(-16,46,-44,78); ctx.moveTo(5,8); ctx.quadraticCurveTo(16,46,44,78); },or,4); rond(0,1,11,"#f3e3a6"); ctx.restore();
+    semer(26,3,8);
+  }
+}
+// Peint un modèle dans un repère 1200 x 500 (l'appelant règle l'échelle). quoi : "fond" | "motif" | "texte" | rien = tout (essais).
+function _lxCampImgPeindre(ctx,k,nom,titre,sous,quoi){
+  var W=LX_CAMP_IMG_L, H=LX_CAMP_IMG_H, Z=LX_CAMP_IMG_ZONE, cx=W/2, g, serif='"Cormorant Garamond",Georgia,"Times New Roman",serif', sans='Nunito,"Segoe UI",Roboto,Helvetica,Arial,sans-serif';
+  if(!quoi||quoi==="fond"){
+    g=ctx.createLinearGradient(0,0,W,H); g.addColorStop(0,"#16131f"); g.addColorStop(.6,"#0d0c12"); g.addColorStop(1,"#241b0c"); ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+    ctx.save(); ctx.translate(cx,H/2); ctx.scale(1,.49); g=ctx.createRadialGradient(0,0,0,0,0,430); g.addColorStop(0,"rgba(255,255,255,.10)"); g.addColorStop(1,"rgba(255,255,255,0)"); ctx.fillStyle=g; ctx.beginPath(); ctx.arc(0,0,430,0,Math.PI*2); ctx.fill(); ctx.restore();
+  }
+  if(!quoi||quoi==="motif"){
+    ctx.save(); ctx.beginPath(); ctx.rect(0,0,W,H); ctx.rect(Z.x+Z.l,Z.y,-Z.l,Z.h); ctx.clip("evenodd"); _lxCampImgMotif(ctx,k); ctx.restore(); // la zone du texte est protégée
+    ctx.strokeStyle="#d9bd6a"; ctx.globalAlpha=.55; ctx.lineWidth=1.4; ctx.strokeRect(20,20,W-40,H-40); ctx.globalAlpha=.25; ctx.lineWidth=1; ctx.strokeRect(27,27,W-54,H-54); ctx.globalAlpha=1;
+  }
+  if(!quoi||quoi==="texte"){
+    ctx.textBaseline="alphabetic"; ctx.textAlign="center";
+    var net=function(s){ return String(s==null?"":s).replace(/[\u0000-\u001f\u007f]+/g," ").replace(/\s+/g," ").trim(); };
+    nom=net(nom).toLocaleUpperCase("fr-FR"); titre=net(titre); sous=net(sous);
+    var larg=Z.l-20, i, a;
+    if(nom){ // écriture autre que latine : pas d'espace entre les lettres (les liaisons seraient cassées)
+      a=_lxCampImgAjuster(ctx,nom,{police:function(t){ return "700 "+t+"px "+sans; },max:27,max2:21,min:15,esp:/[^\u0000-\u024f\u2000-\u20cf]/.test(nom)?0:.24,larg:larg});
+      ctx.fillStyle="#d9bd6a"; var esp=/[^\u0000-\u024f\u2000-\u20cf]/.test(nom)?0:a.t*.24; for(i=0;i<a.l.length;i++) _lxCampImgEcrire(ctx,a.l[i],cx,a.l.length>1?122+i*(a.t+6):142,esp);
+      ctx.strokeStyle="#d9bd6a"; ctx.lineWidth=1.6; ctx.globalAlpha=.75; ctx.beginPath(); ctx.moveTo(cx-42,171); ctx.lineTo(cx+42,171); ctx.stroke(); ctx.globalAlpha=1;
+    }
+    if(titre){
+      a=_lxCampImgAjuster(ctx,titre,{police:function(t){ return "italic 600 "+t+"px "+serif; },max:104,max2:66,min:20,larg:larg});
+      for(i=0;i<a.l.length;i++){ var y=a.l.length>1?238+i*(a.t+2):256+a.t*.26; g=ctx.createLinearGradient(0,y-a.t*.7,0,y+a.t*.12); g.addColorStop(0,"#f6e8b4"); g.addColorStop(1,"#cdae56"); ctx.fillStyle=g; _lxCampImgEcrire(ctx,a.l[i],cx,y,0); }
+    }
+    if(sous){
+      a=_lxCampImgAjuster(ctx,sous,{police:function(t){ return "400 "+t+"px "+sans; },max:32,max2:27,min:16,esp:.03,larg:larg});
+      ctx.fillStyle="#d8cfb8"; for(i=0;i<a.l.length;i++) _lxCampImgEcrire(ctx,a.l[i],cx,a.l.length>1?355+i*(a.t+6):360,a.t*.03);
+    }
+  }
+}
+// Polices du site (même adresse que la caisse) ; au bout de 4 s ou hors connexion, polices de l'appareil : Georgia / Segoe UI, Roboto.
+function _lxCampImgPolices(texte){
+  if(!document.fonts||!document.fonts.load) return Promise.resolve(false);
+  var t=String(texte||"")+"Aa…";
+  return Promise.race([ Promise.all([document.fonts.load('italic 600 90px "Cormorant Garamond"',t),document.fonts.load('700 27px Nunito',t.toLocaleUpperCase("fr-FR")),document.fonts.load('400 30px Nunito',t)]).then(function(){ return true; }), new Promise(function(r){ setTimeout(function(){ r(false); },4000); }) ]).catch(function(){ return false; });
+}
+function _lxCampImgVers(canvas,q){ return new Promise(function(ok,ko){ canvas.toBlob(function(b){ b&&b.size&&b.type==="image/jpeg"?ok(b):ko(new Error("encodage")); },"image/jpeg",q); }); }
+function _lxCampImgDataUrl(blob){ return new Promise(function(ok,ko){ var r=new FileReader(); r.onload=function(){ ok(String(r.result)); }; r.onerror=function(){ ko(new Error("lecture")); }; r.readAsDataURL(blob); }); }
+
+// ---- image personnelle : contrôle du CONTENU, réduction, ré-encodage ----
+function _lxCampImgErreur(m){ var e=new Error(m); e.lisible=true; return e; }
+// type et dimensions lus dans les premiers octets du fichier (l'extension et le type annoncé ne comptent pas)
+function _lxCampImgSigner(o){
+  if(o.length>24&&o[0]===0x89&&o[1]===0x50&&o[2]===0x4E&&o[3]===0x47&&o[4]===0x0D&&o[5]===0x0A&&o[6]===0x1A&&o[7]===0x0A&&o[12]===0x49&&o[13]===0x48&&o[14]===0x44&&o[15]===0x52)
+    return {type:"image/png",l:((o[16]<<24)|(o[17]<<16)|(o[18]<<8)|o[19])>>>0,h:((o[20]<<24)|(o[21]<<16)|(o[22]<<8)|o[23])>>>0};
+  if(o.length>4&&o[0]===0xFF&&o[1]===0xD8&&o[2]===0xFF){
+    for(var i=2;i+9<o.length;){ if(o[i]!==0xFF){ i++; continue; } var m=o[i+1]; if(m===0xFF){ i++; continue; } if(m===0x01||(m>=0xD0&&m<=0xD8)){ i+=2; continue; } if(m===0xD9||m===0xDA) break;
+      if(m>=0xC0&&m<=0xCF&&m!==0xC4&&m!==0xC8&&m!==0xCC) return {type:"image/jpeg",h:(o[i+5]<<8)|o[i+6],l:(o[i+7]<<8)|o[i+8]};
+      i+=2+((o[i+2]<<8)|o[i+3]); }
+    return {type:"image/jpeg",l:0,h:0};
+  }
+  return null;
+}
+// fichier coupé (copie ou téléchargement interrompu) : le navigateur en afficherait une partie sans rien dire
+function _lxCampImgEntiere(o,type){
+  if(type==="image/png"){ for(var i=o.length-8;i>=33&&i>o.length-65536;i--) if(o[i]===0x49&&o[i+1]===0x45&&o[i+2]===0x4E&&o[i+3]===0x44) return true; return false; } // IEND
+  var fin=o.length-2; while(fin>0&&!(o[fin]===0xFF&&o[fin+1]===0xD9)) fin--; if(fin<=0) return false; // fin d'image…
+  for(var j=o.length-2;j>0;j--) if(o[j]===0xFF&&o[j+1]===0xDA) return fin>j; // … après le dernier début de données
+  return false;
+}
+async function _lxCampImgPreparerFichier(f){
+  if(!f||!f.size) throw _lxCampImgErreur("Ce fichier est vide.");
+  if(f.size>LX_CAMP_IMG_MAX) throw _lxCampImgErreur("Cette image pèse "+(f.size/1048576).toFixed(1).replace(".",",")+" Mo. Choisissez une image de 5 Mo au plus.");
+  var octets; try{ octets=new Uint8Array(await new Response(f).arrayBuffer()); }catch(_e){ throw _lxCampImgErreur("Ce fichier ne peut pas être lu. Choisissez-en un autre."); }
+  var s=_lxCampImgSigner(octets);
+  if(!s) throw _lxCampImgErreur("Ce fichier n’est pas une image JPEG ou PNG. Choisissez une autre image.");
+  if(!s.l||!s.h) throw _lxCampImgErreur("Cette image est abîmée ou incomplète. Choisissez-en une autre.");
+  if(!_lxCampImgEntiere(octets,s.type)) throw _lxCampImgErreur("Cette image est abîmée ou incomplète. Choisissez-en une autre.");
+  if(s.l*s.h>60e6||s.l>16000||s.h>16000) throw _lxCampImgErreur("Cette image est trop grande ("+s.l+" × "+s.h+" points). Réduisez-la, puis réessayez.");
+  var url=URL.createObjectURL(new Blob([octets],{type:s.type})), img=new Image();
+  try{
+    await new Promise(function(ok,ko){ img.onload=ok; img.onerror=ko; img.src=url; }).catch(function(){ throw _lxCampImgErreur("Cette image est abîmée ou incomplète. Choisissez-en une autre."); });
+    var l=img.naturalWidth, h=img.naturalHeight, max=1200, c=document.createElement("canvas"), b=null, k;
+    if(!l||!h) throw _lxCampImgErreur("Cette image est abîmée ou incomplète. Choisissez-en une autre.");
+    var essais=[[max,.86],[max,.78],[max,.7],[max,.62],[1000,.64],[800,.6],[640,.55]];
+    for(var i=0;i<essais.length;i++){
+      if(!i||essais[i][0]!==essais[i-1][0]){ k=Math.min(1,essais[i][0]/l,essais[i][0]*2/h); c.width=Math.max(1,Math.round(l*k)); c.height=Math.max(1,Math.round(h*k)); // orientation de la photo appliquée par le navigateur
+        var x=c.getContext("2d"); x.fillStyle="#ffffff"; x.fillRect(0,0,c.width,c.height); x.imageSmoothingEnabled=true; if("imageSmoothingQuality" in x) x.imageSmoothingQuality="high"; x.drawImage(img,0,0,c.width,c.height); } // PNG transparent : fond blanc
+      b=await _lxCampImgVers(c,essais[i][1]); if(b.size<=LX_CAMP_IMG_CIBLE) break;
+    }
+    return {nom:String(f.name||"image"),blob:b,l:c.width,h:c.height,data:await _lxCampImgDataUrl(b)};
+  }catch(e){ throw e&&e.lisible?e:_lxCampImgErreur("Cette image ne peut pas être préparée sur cet appareil. Choisissez-en une autre."); }
+  finally{ URL.revokeObjectURL(url); }
+}
+
+// ---- image choisie : photographie des réglages au moment de l'envoi (la fenêtre peut disparaître ensuite) ----
+function _lxCampImgChoisie(){
+  var E=window._campImg, c=document.getElementById("campEmail"); if(!E||E.choix==="sans"||(c&&!c.checked)) return null;
+  if(E.choix==="perso") return E.perso?{choix:"perso",perso:E.perso,place:E.place}:{choix:"perso",manque:true};
+  var t=_lxCampImgTextes(E.modele); return {choix:"modele",modele:E.modele,nom:String((SALON_CONFIG&&SALON_CONFIG.nom)||""),t:t.t,s:t.s,place:E.place};
+}
+// JPEG final : {blob, data, l, h, alt}
+async function _lxCampImgProduire(im,objet){
+  if(im.choix==="perso") return {blob:im.perso.blob,data:im.perso.data,l:im.perso.l,h:im.perso.h,alt:String(objet||"").trim()||String((SALON_CONFIG&&SALON_CONFIG.nom)||"")};
+  await _lxCampImgPolices(im.nom+im.t+im.s);
+  var c=document.createElement("canvas"); c.width=LX_CAMP_IMG_L; c.height=LX_CAMP_IMG_H; _lxCampImgPeindre(c.getContext("2d"),im.modele,im.nom,im.t,im.s);
+  var b=null; for(var q=.9;q>=.5;q-=.1){ b=await _lxCampImgVers(c,q); if(b.size<=LX_CAMP_IMG_CIBLE) break; }
+  return {blob:b,data:await _lxCampImgDataUrl(b),l:c.width,h:c.height,alt:[im.t,im.s,im.nom].map(function(x){ return String(x||"").replace(/\s+/g," ").trim(); }).filter(Boolean).join(" – ")};
+}
+function _lxCampImgDelai(p,ms){ return Promise.race([p,new Promise(function(_o,ko){ setTimeout(function(){ ko(new Error("délai dépassé")); },ms); })]); }
+function _lxCampImgUuid(){ try{ if(crypto.randomUUID) return crypto.randomUUID(); }catch(_e){} var o=crypto.getRandomValues(new Uint8Array(16)); o[6]=(o[6]&15)|64; o[8]=(o[8]&63)|128; var h=Array.from(o,function(x){ return (x+256).toString(16).slice(1); }).join(""); return h.slice(0,8)+"-"+h.slice(8,12)+"-"+h.slice(12,16)+"-"+h.slice(16,20)+"-"+h.slice(20); }
+// Raison en clair ; « hors connexion » annoncé par l'appareil ne sert qu'au message (ce signal se trompe parfois : on essaie toujours)
+function _lxCampImgRaison(e){ return (e&&e.lisible)?e.message:(navigator.onLine===false?"Pas de connexion internet : l’image n’a pas pu être enregistrée.":"L’image n’a pas pu être enregistrée."); }
+// Dépose l'image et vérifie qu'elle s'affiche depuis son adresse ; renvoie {url, l, alt, place}. Une même image n'est déposée qu'une fois.
+async function _lxCampImgDeposer(im,objet){
+  var x=await _lxCampImgProduire(im,objet), E=window._campImg;
+  if(E&&E.depot&&E.depot.data===x.data) return {url:E.depot.url,l:x.l,alt:x.alt,place:im.place};
+  if(typeof _sb==="undefined"||!_sb||!window._salonId) throw _lxCampImgErreur("Pas de connexion à Luxyra.");
+  var d=new Date(), jour=d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0");
+  var nom=window._salonId+"/"+jour+"-"+_lxCampImgUuid()+".jpg", s=_sb.storage.from(LX_CAMP_IMG_SEAU);
+  var up=await _lxCampImgDelai(s.upload(nom,x.blob,{contentType:"image/jpeg",upsert:false,cacheControl:"31536000"}),45000);
+  if(!up||up.error) throw (up&&up.error)||new Error("dépôt refusé");
+  var url=((s.getPublicUrl(nom)||{}).data||{}).publicUrl||""; if(!/^https:\/\//.test(url)) throw new Error("adresse introuvable");
+  await _lxCampImgDelai(new Promise(function(ok,ko){ var t=new Image(); t.onload=ok; t.onerror=function(){ ko(new Error("image déposée mais illisible")); }; t.src=url; }),20000);
+  if(E) E.depot={data:x.data,url:url};
+  return {url:url,l:x.l,alt:x.alt,place:im.place};
+}
+
+// ---- bloc de la fenêtre de campagne ----
+function _lxCampImgPoids(o){ return Math.max(1,Math.round(o/1024))+" Ko"; }
+function _lxCampImgContenu(){
+  var E=window._campImg, h="", e=_lxH;
+  function choix(k,l){ return '<button type="button" data-k="choix-'+k+'" aria-pressed="'+(E.choix===k)+'" class="'+(E.choix===k?"on":"")+'" onclick="lxCampImgChoix(\''+k+'\')"><span>'+l+'</span></button>'; }
+  h+='<div class="lxci-tit" id="campImgTit">Image de l’e-mail <span>(facultatif)</span></div>';
+  h+='<div class="lxe-seg" role="group" aria-labelledby="campImgTit">'+choix("sans","Sans image")+choix("modele","Modèle Luxyra")+choix("perso","Ma propre image")+'</div>';
+  if(E.choix==="modele"){
+    var t=_lxCampImgTextes(E.modele);
+    h+='<div class="lxci-gal" role="group" aria-label="Occasion">'+LX_CAMP_IMG_MODELES.map(function(m){ return '<button type="button" data-k="mod-'+m.k+'" aria-pressed="'+(E.modele===m.k)+'" class="'+(E.modele===m.k?"on":"")+'" onclick="lxCampImgModele(\''+m.k+'\')"><canvas width="480" height="200" data-m="'+m.k+'" aria-hidden="true"></canvas><span>'+m.l+'</span></button>'; }).join("")+'</div>';
+    h+='<div class="fg"><label for="campImgTitre">Titre de l’image</label><input id="campImgTitre" type="text" maxlength="'+LX_CAMP_IMG_TITRE_MAX+'" value="'+e(t.t)+'" oninput="lxCampImgTexte()" style="width:100%"></div>';
+    h+='<div class="fg"><label for="campImgSous">Sous-titre</label><input id="campImgSous" type="text" maxlength="'+LX_CAMP_IMG_SOUS_MAX+'" value="'+e(t.s)+'" oninput="lxCampImgTexte()" style="width:100%"></div>';
+    h+='<div class="lxci-note">Le nom de votre établissement est écrit sur l’image automatiquement.</div>';
+  }
+  if(E.choix==="perso"){
+    h+='<input type="file" id="campImgFichier" accept="image/jpeg,image/png" aria-label="Choisir une image" onchange="lxCampImgFichier(this)" hidden>';
+    if(E.perso) h+='<div class="lxci-perso"><img src="'+E.perso.data+'" alt="Image choisie"><div><div class="lxci-nom" title="'+e(E.perso.nom)+'">'+e(E.perso.nom)+'</div><div class="lxci-note">'+E.perso.l+' × '+E.perso.h+' points,<br>'+_lxCampImgPoids(E.perso.blob.size)+'</div><div class="lxci-bts">'
+      +LXE.btn("lxCampImgParcourir()","","Remplacer","",' data-k="parcourir"')+LXE.btn("lxCampImgRetirer()","","Retirer","",' data-k="retirer"')+'</div></div></div>';
+    else h+='<div class="lxci-bts">'+LXE.btn("lxCampImgParcourir()","photo",E.occupe==="fichier"?"Préparation de l’image…":"Choisir une image","plein",' data-k="parcourir"'+(E.occupe?" disabled":""))+'</div><div class="lxci-note">JPEG ou PNG, 5 Mo au plus. Luxyra réduit l’image pour qu’elle s’affiche vite.</div>';
+  }
+  if(E.choix==="modele"||E.perso&&E.choix==="perso"){
+    h+='<div class="lxci-place"><span id="campImgPlace">Place de l’image</span><div class="lxe-seg" role="group" aria-labelledby="campImgPlace">'+[["haut","Au-dessus du texte"],["bas","Sous le texte"]].map(function(x){ return '<button type="button" data-k="place-'+x[0]+'" aria-pressed="'+(E.place===x[0])+'" class="'+(E.place===x[0]?"on":"")+'" onclick="lxCampImgPlace(\''+x[0]+'\')"><span>'+x[1]+'</span></button>'; }).join("")+'</div></div>';
+  }
+  h+='<div class="lxci-msg'+(E.erreur?" err":"")+'" id="campImgMsg" role="'+(E.erreur?"alert":"status")+'">'+e(E.erreur||E.info||"")+'</div>';
+  h+='<div class="lxci-bts">'+LXE.btn("lxCampImgApercu()","","Aperçu de l’e-mail","",' data-k="apercu"')+LXE.btn("lxCampImgEssai()","",E.occupe==="essai"?"Envoi de l’essai…":"M’envoyer un essai","",' data-k="essai"'+(E.occupe?" disabled":""))+'</div>';
+  if(E.choix!=="sans") h+='<div class="lxci-note">Elle ne part jamais par SMS.</div>';
+  return h;
+}
+function _lxCampImgRafraichir(){
+  var b=document.getElementById("campImgBloc"), E=window._campImg; if(!b||!E) return;
+  var a=document.activeElement, k=a&&b.contains(a)&&a.getAttribute("data-k"); b.innerHTML=_lxCampImgContenu(); lxCampImgVisible();
+  if(k){ var n=b.querySelector('[data-k="'+k+'"]:not([disabled])')||b.querySelector('[data-k="parcourir"]:not([disabled]),[data-k="choix-'+E.choix+'"]'); if(n) n.focus({preventScroll:true}); } // le clavier garde sa place
+  _lxCampImgVignettes();
+}
+function _lxCampImgVignettes(){
+  var E=window._campImg; if(!E||E.choix!=="modele") return; var nom=String((SALON_CONFIG&&SALON_CONFIG.nom)||"");
+  function peindre(){ document.querySelectorAll("#campImgBloc canvas[data-m]").forEach(function(c){ var k=c.getAttribute("data-m"), t=_lxCampImgTextes(k), x=c.getContext("2d"); x.setTransform(c.width/LX_CAMP_IMG_L,0,0,c.height/LX_CAMP_IMG_H,0,0); _lxCampImgPeindre(x,k,nom,t.t,t.s); }); }
+  peindre(); var tous=LX_CAMP_IMG_MODELES.map(function(m){ var t=_lxCampImgTextes(m.k); return t.t+t.s; }).join("")+nom; _lxCampImgPolices(tous).then(peindre);
+}
+function lxCampImgVisible(){ var b=document.getElementById("campImgBloc"), c=document.getElementById("campEmail"); if(b) b.style.display=(!c||c.checked)?"":"none"; }
+function _lxCampImgMaj(f){ var E=window._campImg; if(!E) return; E.erreur=""; E.info=""; f(E); _lxCampImgRafraichir(); }
+function lxCampImgChoix(k){ _lxCampImgMaj(function(E){ E.choix=k; }); }
+function lxCampImgModele(k){ _lxCampImgMaj(function(E){ E.modele=k; }); }
+function lxCampImgPlace(k){ _lxCampImgMaj(function(E){ E.place=k==="bas"?"bas":"haut"; }); }
+function lxCampImgRetirer(){ _lxCampImgMaj(function(E){ E.perso=null; }); }
+function lxCampImgParcourir(){ var i=document.getElementById("campImgFichier"); if(i) i.click(); }
+function lxCampImgTexte(){
+  var E=window._campImg, t=document.getElementById("campImgTitre"), s=document.getElementById("campImgSous"); if(!E||!t||!s) return;
+  E.textes[E.modele]={t:Array.from(t.value).slice(0,LX_CAMP_IMG_TITRE_MAX).join(""),s:Array.from(s.value).slice(0,LX_CAMP_IMG_SOUS_MAX).join("")};
+  clearTimeout(window._campImgMin); window._campImgMin=setTimeout(_lxCampImgVignettes,120);
+}
+function lxCampImgFichier(input){
+  var f=input&&input.files&&input.files[0], E=window._campImg; if(!f||!E||E.occupe) return;
+  E.erreur=""; E.info=""; E.occupe="fichier"; _lxCampImgRafraichir();
+  _lxCampImgPreparerFichier(f).then(function(p){ E.perso=p; },function(e){ E.erreur=e.message; }).then(function(){ E.occupe=false; if(window._campImg===E) _lxCampImgRafraichir(); });
+}
+// exemple de client utilisé par l'aperçu et l'essai (jamais un vrai client)
+function _lxCampImgExemple(){
+  var m=document.getElementById("campMsg"), o=document.getElementById("campSubject");
+  return {texte:String(m?m.value:"").replace(/\{prenom\}/g,"Julie").replace(/\{nom\}/g,"Martin").replace(/\{salon\}/g,SALON_CONFIG.nom),objet:String(o?o.value:"")};
+}
+function _lxCampImgManque(){ _lxCampImgMaj(function(E){ E.erreur="Choisissez une image, ou touchez « Sans image »."; }); var b=document.getElementById("campImgBloc"); if(b) try{ b.scrollIntoView({block:"center"}); }catch(_e){} }
+// même pied que celui ajouté par le serveur à chaque e-mail de campagne (lxAjouterPiedDesinscription)
+function _lxCampImgPied(html){ return html.replace(/<\/body>/i,'<div style="text-align:center;font-size:11px;color:#999;padding:14px 10px;font-family:Arial,sans-serif">Vous ne souhaitez plus recevoir ces e-mails ? <a href="#" style="color:#999;text-decoration:underline">Se désinscrire</a></div></body>'); }
+
+// ---- petites fenêtres posées AU-DESSUS de la campagne (le formulaire reste en place dessous) ----
+function _lxCampImgFenetre(contenu,o){
+  o=o||{}; lxCampImgFermer(true);
+  var avant=document.activeElement, d=document.createElement("div"); d.id="lxCampImgSur"; d.className="mbg"; d.setAttribute("role","dialog"); d.setAttribute("aria-modal","true"); d.setAttribute("aria-label",o.nom||"Campagne"); d.style.zIndex="260";
+  d.innerHTML='<div class="mbox lxe-m'+(o.large?" lxci-large":"")+'" tabindex="-1">'+contenu+'</div>'; d._avant=avant; d._bloque=!!o.bloque;
+  d.addEventListener("click",function(e){ if(e.target===d&&!o.bloque&&!o.choix) lxCampImgFermer(); });
+  d.addEventListener("keydown",function(e){
+    if(e.key==="Escape"){ e.stopPropagation(); if(!o.bloque) lxCampImgFermer(); return; } if(e.key!=="Tab") return;
+    var l=Array.prototype.filter.call(d.querySelectorAll("button:not([disabled])"),function(x){ return x.getClientRects().length; }); if(!l.length){ e.preventDefault(); return; }
+    var i=l.indexOf(document.activeElement); if(e.shiftKey?i<=0:i===l.length-1){ e.preventDefault(); l[e.shiftKey?l.length-1:0].focus(); } });
+  document.body.appendChild(d); (d.querySelector("[data-focus]")||d.firstChild).focus({preventScroll:true}); return d;
+}
+function lxCampImgFermer(sansFocus){ var d=document.getElementById("lxCampImgSur"); if(!d) return; var a=d._avant; d.remove(); if(!sansFocus&&a&&a.isConnected&&a.focus) a.focus({preventScroll:true}); }
+async function lxCampImgApercu(){
+  var im=_lxCampImgChoisie(), x=_lxCampImgExemple(); if(im&&im.manque){ _lxCampImgManque(); return; }
+  var image=null;
+  try{ if(im){ var p=await _lxCampImgProduire(im,x.objet); image={url:p.data,l:p.l,alt:p.alt,place:im.place}; } }catch(_e){ _lxCampImgMaj(function(E){ E.erreur="L’image ne peut pas être préparée sur cet appareil. Choisissez-en une autre, ou « Sans image »."; }); return; }
+  if(!document.getElementById("campImgBloc")) return; // fenêtre fermée entre-temps
+  var html=_lxCampImgPied(_lxEmailTexteHtml(x.objet,x.texte,image));
+  var d=_lxCampImgFenetre('<h2>Aperçu de l’e-mail</h2><div class="lxci-ent"><div><span>De</span><b>'+_lxH(SALON_CONFIG.nom||"")+'</b></div><div><span>Objet</span><b>'+_lxH(x.objet)+'</b></div></div>'
+    +'<iframe class="lxci-cadre" title="Aperçu de l’e-mail" sandbox="allow-same-origin"></iframe><div class="lxci-note">Exemple avec le prénom « Julie » et le nom « Martin »\u00a0: chaque client reçoit les siens.</div>'
+    +'<div class="lxe-barre">'+LXE.btn("lxCampImgFermer()","","Fermer","",' data-focus="1"')+'</div>',{nom:"Aperçu de l’e-mail",large:true});
+  var f=d.querySelector("iframe"); f.addEventListener("load",function(){ try{ f.contentDocument.addEventListener("click",function(e){ e.preventDefault(); },true); }catch(_e){} }); f.srcdoc=html; // les liens de l'aperçu ne s'ouvrent pas ; aucun script n'y est autorisé
+}
+// Essai : un seul e-mail, à l'adresse de l'établissement (le serveur l'impose). Ni campagne, ni historique, ni fiche client.
+async function lxCampImgEssai(){
+  var E=window._campImg; if(!E||E.occupe) return;
+  var im=_lxCampImgChoisie(), x=_lxCampImgExemple(), adr=String(SALON_CONFIG.email||"").trim();
+  if(im&&im.manque){ _lxCampImgManque(); return; }
+  function dire(err,m){ E.occupe=false; if(window._campImg!==E) return; E.erreur=err?m:""; E.info=err?"":m; _lxCampImgRafraichir(); }
+  if(!x.texte.trim()||!x.objet.trim()){ dire(true,"Écrivez d’abord le message et l’objet de l’e-mail."); return; }
+  if(!adr){ dire(true,"Indiquez l’adresse e-mail de votre établissement dans Paramètres, puis réessayez."); return; }
+  if(window._lxDemo){ dire(false,"Démonstration : aucun e-mail n’est envoyé."); return; }
+  E.occupe="essai"; E.erreur=""; E.info=""; _lxCampImgRafraichir();
+  var image=null;
+  if(im){ try{ image=await _lxCampImgDeposer(im,x.objet); }catch(e){ console.warn("[image campagne]",e); dire(true,_lxCampImgRaison(e)+" L’essai n’est pas parti. Vérifiez la connexion, puis réessayez."); return; } }
+  try{
+    var r=await _lxEmailPost({to:adr,toName:SALON_CONFIG.nom,salonName:SALON_CONFIG.nom,salonEmail:adr,subject:"Essai - "+x.objet,context:"essai_campagne",salon_id:window._salonId,htmlContent:_lxEmailTexteHtml(x.objet,x.texte,image),textContent:x.texte}), d=r.data||{};
+    if(d.success) dire(false,"Essai envoyé à "+(d.destinataire||adr)+". Il ne compte pas comme une campagne.");
+    else dire(true,"L’essai n’est pas parti"+(d.error?" : "+d.error:".")+(d.error&&!/[.!?]$/.test(d.error)?".":""));
+  }catch(_e){ dire(true,"L’essai n’est pas parti. Vérifiez la connexion, puis réessayez."); }
+}
+// Avant l'envoi d'une campagne : l'image est déposée D'ABORD ; en cas d'échec, RIEN ne part (ni e-mail ni SMS) et l'utilisateur choisit.
+function _lxCampImgAvantEnvoi(p){
+  var b=document.getElementById("campSendBtn"), lib=b?b.innerHTML:"";
+  window._campEnCours=true; _lxCampBoutonOccupe(true);
+  _lxCampImgFenetre('<h2>Préparation de l’image…</h2><p class="lxci-txt" role="status">Les envois commencent juste après.</p>',{nom:"Préparation de l’image",bloque:true});
+  function rendre(){ window._campEnCours=false; _lxCampBoutonOccupe(false); if(b) b.innerHTML=lib; }
+  _lxCampImgDeposer(p.image,p.subject).then(function(x){ lxCampImgFermer(true); rendre(); sendCampaignV2(Object.assign({},p,{imagePrete:x})); },function(e){
+    console.warn("[image campagne]",e); rendre();
+    var d=_lxCampImgFenetre('<h2>L’image n’est pas partie</h2><p class="lxci-txt">'+_lxH(_lxCampImgRaison(e))+' <b>Rien n’a été envoyé</b>, ni <span style="white-space:nowrap">e-mail</span> ni SMS. Vérifiez la connexion internet, puis réessayez. Vous pouvez aussi envoyer la campagne sans image.</p>'
+      +'<div class="lxci-pile"><button type="button" class="lxe-btn-or" data-focus="1" data-a="re"><span>Réessayer</span></button><button type="button" class="lxe-btn plein" data-a="sans"><span>Envoyer sans image</span></button><button type="button" class="lxe-btn plein" data-a="non"><span>Annuler</span></button></div>',{nom:"L’image n’est pas partie",choix:true});
+    d.querySelectorAll("[data-a]").forEach(function(x){ x.onclick=function(){ var a=x.getAttribute("data-a"); lxCampImgFermer(); if(a==="re") sendCampaignV2(p); if(a==="sans") sendCampaignV2(Object.assign({},p,{image:null})); }; });
+  });
+}
+
 function openCampaignV2(type){
+  // 7.0.15 : l'image choisie est gardée quand la même fenêtre se redessine (délai des clients inactifs), sinon remise à « Sans image »
+  if(!(window._campImg&&window._campImg.type===type&&document.getElementById("campImgBloc"))) window._campImg=_lxCampImgNeuf(type);
   var SC2=window.SITE_CONFIG||{};
   var clients=[];var title="",defaultMsg="";
   var today=new Date();var todayStr=dS(today);
@@ -42854,7 +43223,7 @@ function openCampaignV2(type){
     htm+='<div style="font-size:13px;font-weight:700;color:var(--gold);margin-bottom:6px">Canal d\u0027envoi</div>';
     htm+='<div style="display:flex;gap:8px;margin-bottom:12px">';
     htm+='<label style="flex:1;padding:10px;border-radius:10px;border:1px solid rgba(76,175,80,.3);background:rgba(76,175,80,.08);cursor:pointer;text-align:center"><input type="checkbox" id="campSms" checked style="margin-right:4px"><strong>\ud83d\udcf1 SMS</strong><div style="font-size:11px;color:rgba(255,255,255,.4)">'+smsEligible+' \u00e9ligibles</div></label>';
-    htm+='<label style="flex:1;padding:10px;border-radius:10px;border:1px solid rgba(33,150,243,.3);background:rgba(33,150,243,.08);cursor:pointer;text-align:center"><input type="checkbox" id="campEmail" checked style="margin-right:4px"><strong>\u2709\ufe0f E-mail</strong><div style="font-size:11px;color:rgba(255,255,255,.4)">'+emailEligible+' \u00e9ligibles</div></label>';
+    htm+='<label style="flex:1;padding:10px;border-radius:10px;border:1px solid rgba(33,150,243,.3);background:rgba(33,150,243,.08);cursor:pointer;text-align:center"><input type="checkbox" id="campEmail" checked onchange="lxCampImgVisible()" style="margin-right:4px"><strong>\u2709\ufe0f E-mail</strong><div style="font-size:11px;color:rgba(255,255,255,.4)">'+emailEligible+' \u00e9ligibles</div></label>';
     htm+='</div>';
     
     // Preview clients with checkboxes for exclusion
@@ -42893,6 +43262,7 @@ function openCampaignV2(type){
     // Email subject (for email)
     htm+='<div class="fg" id="campSubjectRow"><label>Objet email</label>';
     htm+='<input id="campSubject" value="'+title.replace(/[\ud83c-\ud83f][\udc00-\udfff]/g,"").trim()+' - '+SALON_CONFIG.nom+'" style="width:100%"></div>';
+    htm+='<div class="lxe lxci" id="campImgBloc">'+_lxCampImgContenu()+'</div>'; // 7.0.15 : image facultative de l'e-mail
     
     // Buttons
     htm+='<div style="display:flex;gap:8px;margin-top:10px">';
@@ -42904,6 +43274,7 @@ function openCampaignV2(type){
   
   window._campClients=clients;window._campTitle=title;window._campType=type;
   document.getElementById("modal").innerHTML=htm;
+  _lxCampImgVignettes(); // 7.0.15
 }
 
 function toggleAllCampClients(checked){
@@ -43018,10 +43389,12 @@ function sendCampaignV2(p){
         subject:document.getElementById("campSubject")?document.getElementById("campSubject").value:"",
         doSms:document.getElementById("campSms")?document.getElementById("campSms").checked:true,
         doEmail:document.getElementById("campEmail")?document.getElementById("campEmail").checked:true,
-        title:window._campTitle||"", type:window._campType||"", nature:window._campNature||null };
+        title:window._campTitle||"", type:window._campType||"", nature:window._campNature||null,
+        image:_lxCampImgChoisie() }; // 7.0.15
   }
   var clients=p.clients, msg=p.msg, subject=p.subject, doSms=p.doSms, doEmail=p.doEmail;
   if(!clients.length||!msg){cM();return;}
+  if(p.image&&p.image.manque){ _lxCampImgManque(); return; } // 7.0.15 : « Ma propre image » sans image choisie
   // 2026-10-17 (sms_libre_et_purge.sql) : « Message libre » par SMS -> nature obligatoire ; « Information » refusée
   // tant que le texte contient un marqueur publicitaire (avertissement + « Envoyer comme publicité » / « Modifier le texte »)
   if(p.type==="custom" && doSms){
@@ -43068,6 +43441,9 @@ function sendCampaignV2(p){
     }
   }
 
+  // 7.0.15 : image choisie et au moins un e-mail à envoyer -> l'image est déposée d'abord ; en cas d'échec, rien n'est envoyé
+  if(p.image && !p.imagePrete && doEmail && clients.some(function(cl){ return cl.emOk&&cl.em&&cl.emPub!==false; })){ _lxCampImgAvantEnvoi(p); return; }
+
   window._campEnCours=true; _lxCampBoutonOccupe(true);
   var emailSent=0,emailErr=0;
   var smsListe=[];
@@ -43092,7 +43468,7 @@ function sendCampaignV2(p){
     chain=chain.then(function(){
       if(quotaAtteint){ emailQuota++; return; }
       var txt=msg.replace(/\{prenom\}/g,cl.pre||"").replace(/\{nom\}/g,cl.nom||"").replace(/\{salon\}/g,SALON_CONFIG.nom);
-      return sendEmail(cl.em,subject,txt,cName(cl),"marketing").then(function(r){
+      return sendEmail(cl.em,subject,txt,cName(cl),"marketing",p.imagePrete).then(function(r){
         if(r.ok) emailSent++;
         else if(r.code==="quota_jour"){ quotaAtteint=true; emailQuota++; }
         else emailErr++;
@@ -43302,17 +43678,26 @@ function lxLogoPourEmail(logo){
   if(/^data:/i.test(l)) return "";
   return l;
 }
+// 7.0.15 : rang de l'image d'une campagne (im = {url, l : largeur en points, alt, place}). Outlook (Windows) ne connaît que l'attribut
+// width, en points ; les autres messageries et les téléphones suivent width:100% / max-width. Texte de remplacement lisible sur fond sombre.
+function _lxEmailImageRang(im){
+  var l=Math.max(1,Math.min(600,Math.round(Number(im.l)||600)));
+  return '<tr><td align="center" style="padding:18px 0 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center"><img src="'+_lxEsc(im.url)+'" alt="'+_lxEsc(im.alt)+'" width="'+l+'" style="display:block;width:100%;max-width:'+l+'px;height:auto;margin:0 auto;border:0;outline:none;text-decoration:none;font-family:Georgia,serif;font-size:18px;line-height:1.4;color:#c8a84e"></td></tr></table></td></tr>';
+}
 function lxEmailSalon(o){
   o=o||{}; var C=SALON_CONFIG||{}, gold="#c8a84e", e=_lxEsc;
   var _lgE=lxLogoPourEmail(C.logo); // 2026-10-17 audit réglages (#28)
+  var _im=(o.image&&o.image.url)?_lxEmailImageRang(o.image):""; // 7.0.15 : campagne avec image (largeur 600) ; vide = gabarit inchangé
   var h='<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;padding:0;background:#0a0a0a">';
   h+='<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0a0a0a"><tr><td align="center" style="padding:24px 14px">';
-  h+='<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:500px;font-family:Helvetica,Arial,sans-serif">';
+  h+='<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:'+(_im?'600':'500')+'px;font-family:Helvetica,Arial,sans-serif">';
   h+='<tr><td style="text-align:center;padding:10px 0 18px">'+(_lgE?'<img src="'+e(_lgE)+'" alt="" style="height:64px;border-radius:14px;margin-bottom:10px;display:inline-block"><br>':'')+'<div style="font-family:Georgia,serif;font-size:24px;font-weight:700;color:'+gold+';letter-spacing:2px">'+e(String(C.nom||"").toUpperCase())+'</div></td></tr>';
   h+='<tr><td style="padding:0 40px"><div style="height:2px;background:linear-gradient(90deg,transparent,'+gold+',transparent)"></div></td></tr>';
+  if(_im&&o.image.place!=="bas") h+=_im;
   if(o.titre) h+='<tr><td style="text-align:center;padding:24px 0 6px"><div style="display:inline-block;background:#1c1a14;border:1px solid rgba(200,168,78,.4);border-radius:50px;padding:8px 22px;font-size:14px;font-weight:700;color:#fff">'+(o.icone?o.icone+' ':'')+e(o.titre)+'</div></td></tr>';
   if(o.salutation||o.intro) h+='<tr><td style="padding:14px 22px 18px;text-align:center;font-size:15px;color:rgba(255,255,255,.75);line-height:1.6">'+(o.salutation?'Bonjour <strong style="color:#fff">'+e(o.salutation)+'</strong>,<br>':'')+(o.intro||'')+'</td></tr>';
   if(o.carte) h+='<tr><td style="padding:0 16px"><div style="background:#141418;border:1px solid #2a2a30;border-radius:16px;padding:20px 20px;font-size:15px;color:#f5f5f7;line-height:1.7">'+o.carte+'</div></td></tr>';
+  if(_im&&o.image.place==="bas") h+=_im;
   if(o.note) h+='<tr><td style="padding:16px 24px 0;text-align:center;font-size:12.5px;color:rgba(255,255,255,.5);line-height:1.5">'+o.note+'</td></tr>';
   if(o.boutons&&o.boutons.length){ h+='<tr><td style="padding:18px 16px 0;text-align:center">'; o.boutons.forEach(function(b){ h+= b.principal ? '<a href="'+b.u+'" style="display:inline-block;background:'+gold+';color:#0a0a0a;padding:13px 26px;border-radius:10px;font-weight:800;text-decoration:none;font-size:14px;margin:5px 4px">'+b.t+'</a>' : '<a href="'+b.u+'" style="display:inline-block;color:'+gold+';border:1px solid '+gold+';padding:12px 22px;border-radius:10px;font-weight:700;text-decoration:none;font-size:13px;margin:5px 4px">'+b.t+'</a>'; }); h+='</td></tr>'; }
   h+='<tr><td style="padding:22px 40px 14px"><div style="height:1px;background:linear-gradient(90deg,transparent,rgba(200,168,78,.35),transparent)"></div></td></tr>';
@@ -43322,9 +43707,9 @@ function lxEmailSalon(o){
 }
 function _lxBoutonsSalon(){ var slug=(SALON_CONFIG&&SALON_CONFIG.slug)||(window.SALON&&window.SALON.slug)||""; var b=[]; if(slug) b.push({t:"✨ Réserver en ligne",u:"https://luxyra.fr/"+slug,principal:true}); b.push({t:"📅 Mon espace client",u:"https://luxyra.fr/compte"}); return b; }
 // Texte simple (anniversaire, campagne, relance…) dans le gabarit du salon
-function lxEmailSalonTexte(texte, titre, icone){
+function lxEmailSalonTexte(texte, titre, icone, image){
   var t=_lxEsc(texte).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" style="color:#c8a84e">$1</a>').replace(/\n/g,"<br>");
-  return lxEmailSalon({ icone: icone||"", titre: titre||"", carte: t, boutons: _lxBoutonsSalon() });
+  return lxEmailSalon({ icone: icone||"", titre: titre||"", carte: t, boutons: _lxBoutonsSalon(), image: image||null });
 }
 function buildCarteEmailHTML(vars,bodyText){
   return lxEmailSalon({ icone:"💳", titre:"Votre carte", carte:_lxEsc(bodyText).replace(/\n/g,"<br>"), boutons:_lxBoutonsSalon() });
