@@ -43209,6 +43209,19 @@ function _lxCampImgAvantEnvoi(p){
     _lxCampImgChoixEchec("L’image n’est pas partie",_lxCampImgRaison(e),"Vous pouvez aussi envoyer la campagne sans image.",p,function(){ sendCampaignV2(p); });
   });
 }
+// Image refusée par le service d'envoi au premier e-mail concerné : tout s'arrête, aucun SMS. r = raison donnée par le service ;
+// envoyes = clients déjà servis (d'ordinaire aucun : l'image est la même pour tous) ; reste = e-mails non partis.
+function _lxCampImgRefusEnvoi(p,r,envoyes,reste){
+  if(window._campImg) window._campImg.depot=null; // un nouvel essai enregistrera l'image de nouveau
+  if(!envoyes.length){
+    cM(); _lxCampImgFormRemettre(p.formulaire);
+    _lxCampImgChoixEchec("L’e-mail avec image a été refusé",r,"Vous pouvez envoyer la campagne sans image, ou revenir au formulaire avec «\u00a0Annuler\u00a0».",p,null); return;
+  }
+  if(p.type==="inactive") envoyes.forEach(function(cl){ try{ cl.relances=(cl.relances||[]).concat([{d:TD,c:"email"}]).slice(-10); if(typeof saveClient==="function") saveClient(cl); }catch(_eR){} });
+  lxSmsHistAjouter({type:p.title||"",title:p.title||"",date:TD,nbSent:envoyes.length,nbSms:0,nbEmail:envoyes.length,nbErrors:reste,channel:"Email"});
+  auditLog("CAMPAGNE_MARKETING",p.title+" - arrêtée : image refusée. "+envoyes.length+" Emails, "+reste+" non envoyés, aucun SMS");
+  cM(); _lxCampImgFenetre('<h2>Campagne arrêtée</h2><p class="lxci-txt">'+_lxH(r)+' <b>'+envoyes.length+' e-mail'+(envoyes.length>1?'s sont partis':' est parti')+'</b> avant l’arrêt, '+reste+' ne '+(reste>1?'sont pas partis':'est pas parti')+'. Aucun SMS n’a été envoyé.</p><div class="lxe-barre">'+LXE.btn("lxCampImgFermer()","","Fermer","",' data-focus="1"')+'</div>',{nom:"Campagne arrêtée",choix:true});
+}
 
 function openCampaignV2(type){
   // 7.0.15 : l'image choisie est gardée quand la même fenêtre se redessine (délai des clients inactifs), sinon remise à « Sans image »
@@ -43541,6 +43554,7 @@ function sendCampaignV2(p){
   var chain=Promise.resolve();
   // 2026-10-31 : e-mails espacés (3,1 s) avec nouvelle tentative sur « trop de requêtes » (voir _lxEmailPost) + progression ;
   // limite du jour atteinte (quota_jour) : on s'arrête et les e-mails restants sont comptés « non envoyés » (pas « erreurs »).
+  var refusImage=null, servis=[]; // 7.0.15 : image refusée par le service d'envoi -> arrêt, aucun SMS (campagne avec image seulement)
   var emailQuota=0, emailListe=doEmail?clients.filter(function(cl){ return cl.emOk&&cl.em&&cl.emPub!==false; }):[], emailFait=0, quotaAtteint=false;
   function _campProgres(){
     try{ var m=document.getElementById("modal"); if(!m) return;
@@ -43553,17 +43567,20 @@ function sendCampaignV2(p){
   if(emailListe.length) _campProgres();
   emailListe.forEach(function(cl){
     chain=chain.then(function(){
+      if(refusImage) return;
       if(quotaAtteint){ emailQuota++; return; }
       var txt=msg.replace(/\{prenom\}/g,cl.pre||"").replace(/\{nom\}/g,cl.nom||"").replace(/\{salon\}/g,SALON_CONFIG.nom);
       return sendEmail(cl.em,subject,txt,cName(cl),"marketing",p.imagePrete).then(function(r){
-        if(r.ok) emailSent++;
+        if(r.ok){ emailSent++; servis.push(cl); }
+        else if(p.imagePrete&&r.code==="image_refusee") refusImage=r.error||"L’image a été refusée.";
         else if(r.code==="quota_jour"){ quotaAtteint=true; emailQuota++; }
         else emailErr++;
       },function(){emailErr++;}).then(function(){ emailFait++; _campProgres(); });
     });
   });
   var smsRes={envoyes:0,enFile:0,ignores:0,erreurs:0};
-  chain.then(function(){ return _lxCampSmsEnvoyer(smsListe, p.title, (p.type==="custom"&&p.nature==="info")?"libre_info":"marketing").then(function(r){ smsRes=r; }); }).then(function(){
+  chain.then(function(){ if(refusImage) return; return _lxCampSmsEnvoyer(smsListe, p.title, (p.type==="custom"&&p.nature==="info")?"libre_info":"marketing").then(function(r){ smsRes=r; }); }).then(function(){
+    if(refusImage){ _lxCampImgRefusEnvoi(p,refusImage,servis,emailListe.length-servis.length); return; } // 7.0.15
     // 2026-10-11 : mémorise la relance sur la fiche (anti-harcèlement)
     if(p.type==="inactive"){
       clients.forEach(function(cl){
