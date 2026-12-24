@@ -5997,6 +5997,84 @@ function lxAjouterPiedDesinscription(html, lien) {
   const h = String(html || "");
   return /<\/body>/i.test(h) ? h.replace(/<\/body>/i, pied + "</body>") : h + pied;
 }
+// ============================================================
+// 7.0.15 — IMAGES DES E-MAILS DE CAMPAGNE (appels venant du navigateur, contextes publicitaires et essai)
+// Seules images acceptées : celles de Luxyra (logo, réseaux sociaux), le logo de CET établissement, et UNE image déposée dans le
+// stockage Luxyra « campagnes-images », dossier de CET établissement. Tout le reste (image externe, traceur, autre établissement,
+// image cachée dans un style, une balise ou un commentaire) fait refuser l'e-mail AVANT toute réservation et tout décompte.
+// Lecture stricte : seules les balises du gabarit sont admises ; un doute = refus. Le texte du client est déjà échappé par la caisse.
+// ============================================================
+const LX_CAMP_IMG_SEAU = "campagnes-images";
+const LX_CAMP_BALISES = new Set(["html", "head", "meta", "body", "table", "tbody", "tr", "td", "div", "span", "p", "br", "b", "strong", "i", "em", "u", "a", "img"]);
+const LX_CAMP_LOGO_STYLE = "height:64px;border-radius:14px;margin-bottom:10px;display:inline-block";
+function lxCampImgNomOk(nom, salonId) { // <établissement>/<AAAAMMJJ>-<uuid>.jpg
+  const m = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/\d{8}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$/.exec(String(nom));
+  return !!m && (salonId == null || m[1] === String(salonId).toLowerCase());
+}
+function lxBalisesLire(h) { // -> [{nom, attrs:[[nom, valeur]], debut, fin}] ou null (HTML ambigu)
+  const out = []; let i = 0; const n = h.length, blanc = (c) => c === " " || c === "\n" || c === "\r" || c === "\t" || c === "\f";
+  while ((i = h.indexOf("<", i)) >= 0) {
+    const debut = i, c = h[i + 1] || "";
+    if (c === "!") { if (debut === 0 && /^<!DOCTYPE html>/i.test(h)) { i = 15; continue; } return null; } // commentaire, CDATA… : refusé
+    if (c === "?") return null;
+    const ferme = c === "/"; let j = i + (ferme ? 2 : 1);
+    if (!/[a-z]/i.test(h[j] || "")) { if (ferme) return null; i++; continue; } // « < » isolé : simple texte
+    let k = j; while (k < n && !blanc(h[k]) && h[k] !== "/" && h[k] !== ">") k++;
+    const nom = h.slice(j, k).toLowerCase(), attrs = []; j = k;
+    for (;;) {
+      while (j < n && (blanc(h[j]) || h[j] === "/")) j++;
+      if (j >= n) return null;
+      if (h[j] === ">") break;
+      k = j; if (h[k] === "=") return null;
+      while (k < n && !blanc(h[k]) && h[k] !== "/" && h[k] !== ">" && h[k] !== "=") k++;
+      const an = h.slice(j, k).toLowerCase(); let v = ""; j = k;
+      while (j < n && blanc(h[j])) j++;
+      if (h[j] === "=") {
+        j++; while (j < n && blanc(h[j])) j++;
+        const q = h[j]; if (q !== '"' && q !== "'") return null; // valeur sans guillemets : jamais produite par la caisse
+        k = h.indexOf(q, j + 1); if (k < 0) return null; v = h.slice(j + 1, k); j = k + 1;
+      }
+      attrs.push([an, v]);
+    }
+    out.push({ nom, ferme, attrs, debut, fin: j + 1 }); i = j + 1;
+  }
+  return out;
+}
+// -> { ok:true, html } | { ok:false, motif }. logoEnregistre : fonction async -> logo de la fiche (lue seulement si nécessaire).
+async function lxCampImagesControler(html, salonId, logoEnregistre) {
+  const h = String(html || ""), non = (motif) => ({ ok: false, motif });
+  const balises = lxBalisesLire(h); if (!balises) return non("html");
+  const base = `${CONFIG.SUPABASE_URL}/storage/v1/object/public/${LX_CAMP_IMG_SEAU}/`; let images = 0, logos = 0, remplace = null;
+  for (const b of balises) {
+    if (!LX_CAMP_BALISES.has(b.nom)) return non("balise " + b.nom.slice(0, 20));
+    if (b.ferme) continue;
+    const vus = new Set(); let src = null, style = "";
+    for (const [a, v] of b.attrs) {
+      if (vus.has(a)) return non("attribut répété"); vus.add(a);
+      if (/^on/.test(a) || ["srcset", "background", "poster", "data", "lowsrc", "dynsrc", "xlink:href", "ping", "http-equiv", "srcdoc"].includes(a)) return non("attribut " + a.slice(0, 20));
+      if (a === "src") { if (b.nom !== "img") return non("src hors image"); src = v; }
+      if (a === "style") { style = v; if (/url|image\s*\(|image-set|expression|@|\\|\/\*|&#|binding|behavior/i.test(v)) return non("style"); }
+    }
+    if (b.nom !== "img") continue;
+    if (src == null) return non("image sans adresse");
+    const s = src.replace(/&amp;/g, "&");
+    if (s === "https://luxyra.fr/email/luxyra-logo-128.png" || /^https:\/\/luxyra\.fr\/icons\/social\/(facebook|instagram|tiktok)\.png$/.test(s)) continue;
+    if (salonId && new RegExp(`^https:\\/\\/luxyra\\.fr\\/api\\/salon-logo\\/${salonId}\\.png\\?v=\\d{1,9}$`).test(s)) continue;
+    if (s.startsWith(base)) { if (!lxCampImgNomOk(s.slice(base.length), salonId)) return non("autre établissement ou adresse incorrecte"); if (++images > 1) return non("plusieurs images"); continue; }
+    // logo saisi par son adresse (Paramètres) : admis s'il est celui de la fiche ; sinon (appareil pas à jour), remplacé par celui de la fiche
+    if (style === LX_CAMP_LOGO_STYLE && ++logos === 1) {
+      const l = String((await logoEnregistre()) || "").trim();
+      const dec = src.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
+      if (l && dec === l) continue;
+      const bon = /^data:image\/(png|jpe?g|webp);base64,/i.test(l) ? `https://luxyra.fr/api/salon-logo/${salonId}.png?v=${l.length}` : (/^https?:\/\//i.test(l) ? l : "");
+      remplace = { b, src, bon }; continue;
+    }
+    return non("adresse extérieure");
+  }
+  if (!remplace) return { ok: true, html: h };
+  const t = h.slice(remplace.b.debut, remplace.b.fin), e = (x) => x.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  return { ok: true, html: h.slice(0, remplace.b.debut) + (remplace.bon ? t.split(remplace.src).join(e(remplace.bon)) : "") + h.slice(remplace.b.fin) };
+}
 async function lxSha256Hex(t) {
   const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(t)));
   return Array.from(new Uint8Array(b)).map((x) => x.toString(16).padStart(2, "0")).join("");
@@ -6209,6 +6287,7 @@ async function handleEmailCustom(request, env) {
   if (_acces.user && !checkRateLimit("email_custom_u:" + _acces.user.id, 30)) return jsonResponse({ error: "Trop de requêtes. Réessayez dans 1 minute." }, 429);
   const _corps = await request.json();
   let { to, toName, salonName, salonEmail, subject, htmlContent, textContent } = _corps;
+  const _essai = _corps.context === "essai_campagne"; // 7.0.15 : essai d'une campagne, à l'adresse de l'établissement seulement
   if (!to || !subject) return jsonResponse({ error: "to et subject requis" }, 400);
   // 01/11/2026 (audit global serveur I3) : un seul destinataire valide ; depuis le navigateur, un destinataire LIBRE n'est permis
   // qu'au propriétaire d'un établissement actif (nom d'expéditeur et adresse de réponse lus en base) ; sinon seulement l'équipe
@@ -6219,7 +6298,7 @@ async function handleEmailCustom(request, env) {
   toName = _nomPropre(toName, 80); salonName = _nomPropre(salonName, 70); subject = String(subject).replace(/[\r\n]+/g, " ").slice(0, 200);
   if (_acces.ok && !_acces.internal && _acces.user && !lxIsAdminUser(_acces.user)) {
     const _toL = to.toLowerCase();
-    const _equipeOuSoi = _toL === "contact@luxyra.fr" || _toL === "support@luxyra.fr" || (_acces.user.email && _toL === String(_acces.user.email).toLowerCase());
+    const _equipeOuSoi = !_essai && (_toL === "contact@luxyra.fr" || _toL === "support@luxyra.fr" || (_acces.user.email && _toL === String(_acces.user.email).toLowerCase()));
     const _sid = await lxEmailSalonAppelant(env, _acces, _corps.salon_id);
     let _sal = null;
     if (_sid) { try { _sal = await supabaseGet(env, _sid); } catch (_) { _sal = null; } }
@@ -6230,6 +6309,21 @@ async function handleEmailCustom(request, env) {
       salonEmail = /^[^\s@<>]+@[^\s@<>]+\.[A-Za-z0-9-]{2,63}$/.test(String(_sal.email || "")) ? String(_sal.email) : undefined;
     } else if (!_equipeOuSoi) { salonName = "Luxyra"; salonEmail = undefined; }
     if (salonEmail && !/^[^\s@<>]+@[^\s@<>]+\.[A-Za-z0-9-]{2,63}$/.test(String(salonEmail))) salonEmail = undefined;
+    if (_essai) { // le destinataire n'est jamais celui demandé : c'est l'adresse enregistrée de l'établissement
+      if (!salonEmail) return jsonResponse({ success: false, code: "sans_adresse", error: "Indiquez l'adresse e-mail de votre établissement dans Paramètres." }, 400);
+      if (!checkRateLimit("email_essai:" + _sid, 5)) return jsonResponse({ success: false, code: "essais", error: "Trop d'essais à la suite. Réessayez dans une minute." }, 400);
+      to = salonEmail; toName = salonName;
+    }
+  } else if (_essai) return jsonResponse({ success: false, error: "Essai réservé à l'établissement." }, 403);
+  // 7.0.15 : images d'une campagne (ou d'un essai) venant du navigateur -> seulement Luxyra et CET établissement
+  if (_acces.ok && !_acces.internal && (_essai || LX_EMAIL_CONTEXTES_MARKETING.has(String(_corps.context || "")) || String(htmlContent || "").includes(LX_CAMP_IMG_SEAU))) {
+    const _sidI = await lxEmailSalonAppelant(env, _acces, _corps.salon_id);
+    const _ctl = await lxCampImagesControler(htmlContent, _sidI, async () => { try { const x = _sidI ? await supabaseGet(env, _sidI) : null; return x && x.logo; } catch (_) { return null; } });
+    if (!_ctl.ok) {
+      try { await reportWorkerError(env, "worker:email-image", new Error("image de campagne refusée : " + _ctl.motif), { salon: String(_sidI || "").slice(0, 8) }, "warning"); } catch (_) {}
+      return jsonResponse({ success: false, code: "image_refusee", error: "E-mail refusé : seule une image ajoutée depuis Luxyra par cet établissement est acceptée." }, 400);
+    }
+    if (htmlContent) htmlContent = _ctl.html;
   }
   // 02/11/2026 (conformité) : e-mail publicitaire (campagne, anniversaire, relance) envoyé depuis l'app -> refusé si la fiche de ce
   // destinataire a refusé les e-mails ou les OFFRES par e-mail (compte en ligne relié). Les rappels / confirmations ne sont pas concernés.
@@ -6245,7 +6339,7 @@ async function handleEmailCustom(request, env) {
   }
   // 2026-10-15 : anti-doublon multi-appareils (voir lxEmailReserver). Appels serveur : déjà réservés en base.
   let _res = { cle: null };
-  if (_acces.ok && !_acces.internal) {
+  if (_acces.ok && !_acces.internal && !_essai) { // 7.0.15 : un essai n'est ni réservé ni inscrit dans le journal des messages
     const _salonRes = await lxEmailSalonAppelant(env, _acces, _corps.salon_id);
     if (_salonRes) _res = await lxEmailReserver(env, { salonId: _salonRes, to, toName, subject, html: htmlContent || textContent || "", context: _corps.context, dedupKey: _corps.dedupKey });
     if (_res.doublon) return jsonResponse({ success: true, deduplique: true, journalise: true });
@@ -6285,11 +6379,14 @@ async function handleEmailCustom(request, env) {
       _entetes = { "List-Unsubscribe": `<${_lien}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" };
     }
   }
+  // 7.0.15 : l'essai montre le même pied que la campagne, mais son lien est inactif (l'établissement ne peut pas se désinscrire lui-même)
+  if (_essai) _html = lxAjouterPiedDesinscription(_html, "#").replace('<a href="#" style="color:#999;text-decoration:underline">Se désinscrire</a>', '<span style="color:#999;text-decoration:underline">Se désinscrire</span>');
   let result;
   try {
     result = await brevoSendEmail(env, { to, toName, senderName: salonName || "Luxyra", senderEmail: "contact@luxyra.fr", replyTo: salonEmail, subject, htmlContent: _html, textContent: _texte, attachment: null, headers: _entetes });
   } catch (e) { await lxEmailLiberer(env, _res.cle); if (_quotaId) await lxQuotaRendre(env, _quotaId, "email_custom"); throw e; }
   if (result.code || result.message) { await lxEmailLiberer(env, _res.cle); if (_quotaId) await lxQuotaRendre(env, _quotaId, "email_custom"); try { await reportWorkerError(env, "worker:email-custom", new Error("envoi refusé par Brevo"), { code: result.code || null, message: String(result.message || "").slice(0, 200) }, "warning"); } catch (_) {} return jsonResponse({ success: false, error: _acces.internal ? (result.message || result.code) : "L'e-mail n'a pas pu être envoyé (adresse refusée ou service indisponible)." }); }
+  if (_essai) return jsonResponse({ success: true, messageId: result.messageId, destinataire: to });
   return jsonResponse({ success: true, messageId: result.messageId, journalise: !!_res.journalise });
 }
 
@@ -10189,6 +10286,8 @@ async function runRgpdPurgeJ60(env) {
         if (chemins.length) await fetch(`${CONFIG.SUPABASE_URL}/storage/v1/object/client-photos`, { method: "DELETE", headers: _sbHeaders(env), body: JSON.stringify({ prefixes: chemins }) });
         r.photos = chemins.length;
       } catch (_) {}
+      // 7.0.15 : images des e-mails de campagne de cet établissement
+      try { const ci = await _lxStorageLister(env, LX_CAMP_IMG_SEAU, s.id); if (ci.length) await fetch(`${CONFIG.SUPABASE_URL}/storage/v1/object/${LX_CAMP_IMG_SEAU}`, { method: "DELETE", headers: _sbHeaders(env), body: JSON.stringify({ prefixes: ci }) }); } catch (_) {}
       out.purges++;
       try { await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rpc/notify_admins`, { method: "POST", headers: _sbHeaders(env), body: JSON.stringify({ p_event_type: "payment_failed", p_title: "🧹 RGPD J+60", p_body: `${s.nom} : ${r.clients} fiche(s) client(s) supprimée(s)${r.photos ? ", " + r.photos + " photo(s)" : ""}. Données de caisse conservées.`, p_url: "/admin.html", p_payload: {} }) }); } catch (_) {}
     } catch (e) { out.erreurs++; console.error("rgpd purge", s.id, e?.message || e); }
@@ -10214,6 +10313,15 @@ async function _lxStorageLister(env, bucket, prefixe) {
 }
 async function runRgpdFichiers(env) {
   const out = { support_salons: 0, support_fichiers: 0, identite_salons: 0, identite_fichiers: 0, fil_photos: 0, erreurs: 0 };
+  // 7.0.15 : images des e-mails de campagne déposées il y a plus de 12 mois (liste fournie par la base ; 1 000 au plus par nuit)
+  try {
+    const r = await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rpc/lx_campagne_images_a_supprimer`, { method: "POST", headers: _sbHeaders(env), body: "{}" });
+    const ch = (r.ok ? (await r.json()) || [] : []).filter((x) => lxCampImgNomOk(x, null)); // fonction absente (migration non appliquée) : rien à faire
+    if (ch.length) {
+      const d = await fetch(`${CONFIG.SUPABASE_URL}/storage/v1/object/${LX_CAMP_IMG_SEAU}`, { method: "DELETE", headers: _sbHeaders(env), body: JSON.stringify({ prefixes: ch }) });
+      if (d.ok) out.campagne_images = ch.length; else out.erreurs++;
+    }
+  } catch (_) { out.erreurs++; }
   // 15/12/2026 (7.0.8) : photos du fil des demandes sur mesure dont le message a été supprimé (purge, anonymisation)
   try {
     const r = await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rpc/lx_sm_fil_fichiers_a_supprimer`, { method: "POST", headers: _sbHeaders(env), body: "{}" });
@@ -10352,7 +10460,7 @@ async function runRetentionPurgeJob(env) {
         if (!r || !r.ok) { stats.errors++; console.error(`[retention] purge ${salon.id} refusée:`, r && r.err); continue; }
         // Fichiers : justificatifs + photos clients du salon
         // 03/11 (audit RGPD panel I3) : pièces jointes du support supprimées aussi
-        for (const [bucket, prefixe] of [["salon-documents", `documents/${salon.id}`], ["client-photos", salon.id], ["support-pieces", salon.id], ["demande-photos", salon.id]]) { // 15/12/2026 : + photos du fil sur mesure
+        for (const [bucket, prefixe] of [["salon-documents", `documents/${salon.id}`], ["client-photos", salon.id], ["support-pieces", salon.id], ["demande-photos", salon.id], [LX_CAMP_IMG_SEAU, salon.id]]) { // 15/12/2026 : + photos du fil sur mesure
           try {
             const chemins = [];
             const lst = await fetch(`${CONFIG.SUPABASE_URL}/storage/v1/object/list/${bucket}`, { method: "POST", headers: _sbHeaders(env), body: JSON.stringify({ prefix: prefixe, limit: 1000 }) });
