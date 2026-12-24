@@ -6007,6 +6007,18 @@ function lxAjouterPiedDesinscription(html, lien) {
 const LX_CAMP_IMG_SEAU = "campagnes-images";
 const LX_CAMP_BALISES = new Set(["html", "head", "meta", "body", "table", "tbody", "tr", "td", "div", "span", "p", "br", "b", "strong", "i", "em", "u", "a", "img"]);
 const LX_CAMP_LOGO_STYLE = "height:64px;border-radius:14px;margin-bottom:10px;display:inline-block";
+// Styles : liste blanche de ce que le gabarit de la caisse écrit réellement (lxEmailSalon et ses parties). Propriété inconnue, fonction
+// autre que rgba() et linear-gradient(), entité HTML, échappement, guillemet ou commentaire = refus. Un style ne peut donc rien charger.
+const LX_CAMP_STYLES = new Set(["background", "border", "border-bottom", "border-radius", "color", "display", "font-family", "font-size", "font-weight", "height", "letter-spacing", "line-height", "margin", "margin-bottom", "margin-right", "max-width", "outline", "padding", "text-align", "text-decoration", "text-transform", "vertical-align", "width"]);
+function lxCampStyleOk(v) {
+  if (!/^[A-Za-z0-9 #%.,:;()-]*$/.test(v)) return false;
+  for (const d of v.split(";")) {
+    if (!d.trim()) continue;
+    const m = /^\s*([a-z-]+)\s*:([^:]*)$/.exec(d); if (!m || !LX_CAMP_STYLES.has(m[1])) return false;
+    for (const f of m[2].matchAll(/([A-Za-z0-9-]*)\s*\(/g)) if (f[1] !== "rgba" && f[1] !== "linear-gradient") return false;
+  }
+  return true;
+}
 // salonId null : seule la forme du nom est vérifiée (effacement de nuit). Le contrôle d'un e-mail exige toujours un établissement.
 function lxCampImgNomOk(nom, salonId) { // <établissement>/<AAAAMMJJ>-<uuid>.jpg
   const m = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/\d{8}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$/.exec(String(nom));
@@ -6054,7 +6066,7 @@ async function lxCampImagesControler(html, salonId, logoEnregistre) {
       if (vus.has(a)) return non("attribut répété"); vus.add(a);
       if (/^on/.test(a) || ["srcset", "background", "poster", "data", "lowsrc", "dynsrc", "xlink:href", "ping", "http-equiv", "srcdoc"].includes(a)) return non("attribut " + a.slice(0, 20));
       if (a === "src") { if (b.nom !== "img") return non("src hors image"); src = v; }
-      if (a === "style") { style = v; if (/url|image\s*\(|image-set|expression|@|\\|\/\*|&#|binding|behavior/i.test(v)) return non("style"); }
+      if (a === "style") { style = v; if (!lxCampStyleOk(v)) return non("style"); }
     }
     if (b.nom !== "img") continue;
     if (src == null) return non("image sans adresse");
