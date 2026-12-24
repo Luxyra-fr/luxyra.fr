@@ -135,6 +135,7 @@ select option:checked,select option:hover{background:rgba(200,168,78,.12);}
 .lxe-btn:hover{border-color:#4a4354}.lxe-btn:disabled{opacity:.42;border-style:dashed;cursor:not-allowed}
 .lxe-btn.danger{color:var(--lxe-rouge)!important}.lxe-btn.danger .lxe-i{color:var(--lxe-rouge)}
 .lxe-btn.plein{width:100%}
+.lxe-btn.danger.fort{border-color:#6a3a3e;background:#1c1012;flex:1.4!important}
 /* bouton d'icône (carré 40 px) */
 .lxe-ico{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;min-width:40px;padding:0;border-radius:var(--lxe-r2);border:1px solid var(--lxe-l2);background:var(--lxe-card);color:var(--lxe-acc)!important;cursor:pointer;flex:none}
 .lxe-ico .lxe-i{width:17px;height:17px}.lxe-ico.danger{color:var(--lxe-rouge)!important}.lxe-ico:disabled{opacity:.3;cursor:not-allowed}
@@ -176,7 +177,7 @@ select option:checked,select option:hover{background:rgba(200,168,78,.12);}
 .lxe-rech-champ input{flex:1;min-width:0;min-height:42px;border:0!important;outline:0;background:transparent!important;color:var(--lxe-txt)!important;font-family:var(--lxe-fb)!important;font-size:15px;padding:0!important;box-shadow:none!important}
 .lxe-rech-champ input::placeholder{color:#8f899a}
 .lxe-rech-champ:focus-within{border-color:var(--lxe-acc)}
-.lxe .lxe-rech-champ input:focus-visible,.lxe .lxe-rech-champ input:focus{outline:0!important}
+.lxe .lxe-rech-champ input:focus-visible,.lxe .lxe-rech-champ input:focus{outline:0!important;box-shadow:none!important}
 /* ligne de liste (vignette, nom, sous-titre, prix à droite, bouton crayon) — en tableau aligné à partir de 1000 px */
 .lxe-liste{border-top:1px solid var(--lxe-l1)}
 .lxe-ligne{display:flex;align-items:center;gap:12px;padding:10px 4px;border-bottom:1px solid var(--lxe-l1);min-height:62px}
@@ -206,6 +207,8 @@ select option:checked,select option:hover{background:rgba(200,168,78,.12);}
 .lxe-carte .lxe-p{text-align:left;font-size:18px}
 .lxe-carte .lxe-s{font-size:12px}
 .lxe-carte .lxe-bas{display:flex;align-items:flex-end;justify-content:space-between;gap:6px;margin-top:2px}
+@media (max-width:480px){.lxe-cartes{gap:8px}.lxe-carte{padding:8px 8px 10px}.lxe-carte .lxe-bas{display:block}.lxe-carte .lxe-bas>.lxe-ico{position:absolute;top:6px;right:6px;background:rgba(21,20,26,.88)}.lxe-carte .lxe-n{min-height:0}}
+@media (max-width:560px){.mbox.lxe-m.lxe-fiche .lxe-barre{flex-wrap:nowrap}.mbox.lxe-m.lxe-fiche .lxe-barre>.btn{order:0!important;flex:1 1 auto!important;padding:8px 10px!important;min-width:0;white-space:nowrap}.mbox.lxe-m.lxe-fiche .lxe-barre>.btn.btn-gold{flex:1.3 1 auto!important}.mbox.lxe-m.lxe-fiche .lxe-barre>.btn:not(.btn-gold) .lxe-i{display:none}.mbox.lxe-m.lxe-fiche .lxe-barre>.lxe-btn-or{order:0!important;flex:1.4 1 auto!important}.mbox.lxe-m.lxe-fiche .lxe-barre>.lxe-btn{flex:1 1 auto!important}}
 /* pastilles d'état */
 .lxe-etat{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:800;line-height:1.2;padding:3px 8px;border-radius:10px;white-space:nowrap;border:1px solid transparent}
 .lxe-etat.ok{background:rgba(127,208,160,.13);color:#9ad8b4}.lxe-etat.bas{background:rgba(240,179,90,.14);color:#f3be70}
@@ -228,12 +231,15 @@ select option:checked,select option:hover{background:rgba(200,168,78,.12);}
 .lxe-barre .lxe-btn{flex:1;justify-content:center}
 @media (max-width:560px){.lxe-barre{flex-wrap:wrap}.lxe-barre>.lxe-btn{flex:1 1 0}.lxe-barre>.lxe-btn-or,.mbox.lxe-m .lxe-barre>.btn.btn-gold,.mbox.lxe-m .lxe-barre>.btn.bg,.mbox.lxe-m .lxe-barre>.btn.btn-success{flex:1 1 100%!important;order:-1}.mbox.lxe-m .lxe-barre>.btn{flex:1 1 0}}
 .mbox.lxe-m label.btn{display:inline-flex!important;align-items:center;gap:8px}
+.mbox.lxe-m input[type=color]{width:40px;height:40px;padding:3px;border:1px solid var(--lxe-l2);border-radius:10px;background:var(--lxe-card);cursor:pointer}
+.mbox.lxe-m input.lxe-champ-prix{font-family:var(--lxe-ft)!important;font-size:21px!important;font-weight:700;text-align:center;color:var(--lxe-acc)!important}
 /* page : en-tête de la page catalogue */
 .lxe-page{max-width:1240px}
 .lxe-plus{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.lxe-plus .lxe-btn{justify-content:flex-start;width:100%}
+.lxe-plus .lxe-btn{justify-content:flex-start;width:100%;white-space:normal;text-align:left} /* contre-vérification : à 360 px, « Inventaires passés » et « Prix d’achat moyen » passent sur deux lignes au lieu de toucher le bord */
 @media (min-width:700px){.lxe-plus{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media (min-width:1000px){.lxe-plus{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media (min-width:1000px){.lxe-plus{grid-template-columns:repeat(3,minmax(0,1fr))}} /* contre-vérification : sans :has() la page reste à 900 px : trois colonnes */
+@supports selector(:has(a)){@media (min-width:1000px){.lxe-plus{grid-template-columns:repeat(6,minmax(0,1fr))}}}
 .lxe-vide{text-align:center;padding:34px 16px;color:var(--lxe-sub);font-size:14px;line-height:1.5}
 .lxe-vide .lxe-i{width:34px;height:34px;margin:0 auto 10px;color:#6f697a;stroke-width:1.4}
 .lxe-vide b{display:block;color:var(--lxe-txt2);font-size:15px;margin-bottom:4px}
@@ -254,40 +260,35 @@ select option:checked,select option:hover{background:rgba(200,168,78,.12);}
 /* ---- fenêtres (fiches) au style Écrin : .mbox.lxe-m ; remplace, DANS CES FENÊTRES SEULEMENT, les titres en capitales espacées,
    les doubles filets dorés et les libellés en petites capitales du modèle commun .mbox ---- */
 .mbox.lxe-m{background:#0e0d12;border:1px solid #2c2834!important;border-image:none!important;border-radius:20px;padding:22px 20px 18px;box-shadow:0 24px 60px rgba(0,0,0,.6)}
-.mbox.lxe-m h2,.lxe-skin h2{display:flex;align-items:center;gap:10px;text-align:left!important;font-family:var(--lxe-ft)!important;font-size:20px!important;font-weight:700!important;letter-spacing:0!important;text-transform:none!important;color:var(--lxe-txt)!important;margin:0 0 14px!important;line-height:1.25}
-.mbox.lxe-m h2 .lxe-i,.lxe-skin h2 .lxe-i{color:var(--lxe-acc);width:20px;height:20px}
-.mbox.lxe-m h3,.lxe-skin h3{font-family:var(--lxe-ft)!important;letter-spacing:0!important;color:var(--lxe-txt)!important}
-.mbox.lxe-m label,.mbox.lxe-m .fg label,.lxe-skin label,.lxe-skin .fg label{font-family:var(--lxe-fb)!important;font-size:12.5px!important;font-weight:700;letter-spacing:0!important;text-transform:none!important;color:var(--lxe-sub)!important}
-.mbox.lxe-m label.lxe-case,.lxe-skin label.lxe-case{display:flex;align-items:center;gap:10px;min-height:40px;font-size:14px!important;color:var(--lxe-txt2)!important;cursor:pointer}
-.mbox.lxe-m input[type="text"],.mbox.lxe-m input[type="number"],.mbox.lxe-m input[type="email"],.mbox.lxe-m input[type="tel"],.mbox.lxe-m input[type="date"],.mbox.lxe-m input:not([type]),.mbox.lxe-m select,.mbox.lxe-m textarea,.lxe-skin input[type="text"],.lxe-skin input[type="number"],.lxe-skin input[type="email"],.lxe-skin input[type="tel"],.lxe-skin input[type="date"],.lxe-skin input:not([type]),.lxe-skin select,.lxe-skin textarea{background:var(--lxe-champ)!important;border:1px solid var(--lxe-l2)!important;border-radius:var(--lxe-r2)!important;color:var(--lxe-txt)!important;font-family:var(--lxe-fb)!important;min-height:44px}
-.mbox.lxe-m input:focus,.mbox.lxe-m select:focus,.mbox.lxe-m textarea:focus,.lxe-skin input:focus,.lxe-skin select:focus,.lxe-skin textarea:focus{border-color:var(--lxe-acc)!important;outline:0}
-.mbox.lxe-m input[type="checkbox"],.mbox.lxe-m input[type="radio"],.lxe-skin input[type="checkbox"],.lxe-skin input[type="radio"]{accent-color:#e8c873;width:18px;height:18px}
-.mbox.lxe-m .btn,.lxe-skin .btn{font-family:var(--lxe-fb)!important;font-size:14px;font-weight:700;letter-spacing:0;text-transform:none;border-radius:var(--lxe-r2)!important;min-height:44px;background:var(--lxe-card)!important;border:1px solid var(--lxe-l2)!important;color:var(--lxe-txt2)!important;box-shadow:none!important}
-.mbox.lxe-m .btn.bg,.mbox.lxe-m .btn.btn-gold,.mbox.lxe-m .btn.btn-success,.mbox.lxe-m .lxe-btn-or,.lxe-skin .btn.bg,.lxe-skin .btn.btn-gold,.lxe-skin .btn.btn-success,.lxe-skin .lxe-btn-or{background:var(--lxe-accbg)!important;color:var(--lxe-acctxt)!important;border:0!important;font-family:var(--lxe-ft)!important;font-size:15px}
-.mbox.lxe-m .btn.btn-danger,.mbox.lxe-m .btn.btn-outline-red,.lxe-skin .btn.btn-danger,.lxe-skin .btn.btn-outline-red{color:var(--lxe-rouge)!important;background:var(--lxe-card)!important;border:1px solid #5a3438!important}
-.mbox.lxe-m .btn .lxe-i,.lxe-skin .btn .lxe-i{width:16px;height:16px}
-.mbox.lxe-m .lxe-btn,.lxe-skin .lxe-btn{color:var(--lxe-txt2)!important;background:var(--lxe-card)!important}
-.mbox.lxe-m .lxe-btn.danger,.lxe-skin .lxe-btn.danger{color:var(--lxe-rouge)!important}
-.mbox.lxe-m .lxe-ico,.lxe-skin .lxe-ico{color:var(--lxe-acc)!important;background:var(--lxe-card)!important}.mbox.lxe-m .lxe-ico.danger{color:var(--lxe-rouge)!important}
-.mbox.lxe-m .lxe-seg>*,.lxe-skin .lxe-seg>*{color:var(--lxe-sub)!important}.mbox.lxe-m .lxe-seg>.on{color:var(--lxe-acctxt)!important}
-.mbox.lxe-m .lxe-pastille,.lxe-skin .lxe-pastille{color:var(--lxe-sub)!important}.mbox.lxe-m .lxe-pastille.on{color:var(--lxe-acc)!important}
-.mbox.lxe-m .lxe-titre,.lxe-skin .lxe-titre{color:var(--lxe-acc)!important}.mbox.lxe-m .lxe-titre em{color:var(--lxe-sub)!important}
-.mbox.lxe-m .lxe-sub,.mbox.lxe-m .lxe-s,.lxe-skin .lxe-sub,.lxe-skin .lxe-s{color:var(--lxe-sub)!important}
-.mbox.lxe-m .lxe-p,.lxe-skin .lxe-p{color:var(--lxe-acc)!important}
-.mbox.lxe-m .lxe-etat.ok,.mbox.lxe-m .lxe-etat.etape,.lxe-skin .lxe-etat.ok,.lxe-skin .lxe-etat.etape{color:#9ad8b4!important}.mbox.lxe-m .lxe-etat.bas,.mbox.lxe-m .lxe-etat.pause{color:#f3be70!important}.mbox.lxe-m .lxe-etat.rup{color:#f0a8a8!important}
-.mbox.lxe-m .lxe-bloc,.lxe-skin .lxe-bloc{padding:13px 14px;border:1px solid var(--lxe-l1);border-radius:14px;background:#121117;margin-top:12px}
-.mbox.lxe-m .lxe-bloc>.lxe-titre:first-child,.lxe-skin .lxe-bloc>.lxe-titre:first-child{margin-top:0}
-.mbox.lxe-m .lxe-intro,.lxe-skin .lxe-intro{font-size:13.5px;line-height:1.5;color:var(--lxe-sub)!important;margin:-6px 0 14px}
+.mbox.lxe-m h2{display:flex;align-items:center;gap:10px;text-align:left!important;font-family:var(--lxe-ft)!important;font-size:20px!important;font-weight:700!important;letter-spacing:0!important;text-transform:none!important;color:var(--lxe-txt)!important;margin:0 0 14px!important;line-height:1.25}
+.mbox.lxe-m h2 .lxe-i{color:var(--lxe-acc);width:20px;height:20px}
+.mbox.lxe-m h3{font-family:var(--lxe-ft)!important;letter-spacing:0!important;color:var(--lxe-txt)!important}
+.mbox.lxe-m label,.mbox.lxe-m .fg label{font-family:var(--lxe-fb)!important;font-size:12.5px!important;font-weight:700;letter-spacing:0!important;text-transform:none!important;color:var(--lxe-sub)!important}
+.mbox.lxe-m label.lxe-case{display:flex;align-items:center;gap:10px;min-height:40px;font-size:14px!important;color:var(--lxe-txt2)!important;cursor:pointer}
+.mbox.lxe-m input[type="text"],.mbox.lxe-m input[type="number"],.mbox.lxe-m input[type="email"],.mbox.lxe-m input[type="tel"],.mbox.lxe-m input[type="date"],.mbox.lxe-m input:not([type]),.mbox.lxe-m select,.mbox.lxe-m textarea{background:var(--lxe-champ)!important;border:1px solid var(--lxe-l2)!important;border-radius:var(--lxe-r2)!important;color:var(--lxe-txt)!important;font-family:var(--lxe-fb)!important;min-height:44px}
+.mbox.lxe-m input:focus,.mbox.lxe-m select:focus,.mbox.lxe-m textarea:focus{border-color:var(--lxe-acc)!important;outline:0}
+.mbox.lxe-m input[type="checkbox"],.mbox.lxe-m input[type="radio"]{accent-color:#e8c873;width:18px;height:18px}
+.mbox.lxe-m .btn{font-family:var(--lxe-fb)!important;font-size:14px;font-weight:700;letter-spacing:0;text-transform:none;border-radius:var(--lxe-r2)!important;min-height:44px;background:var(--lxe-card)!important;border:1px solid var(--lxe-l2)!important;color:var(--lxe-txt2)!important;box-shadow:none!important}
+.mbox.lxe-m .btn.bg,.mbox.lxe-m .btn.btn-gold,.mbox.lxe-m .btn.btn-success,.mbox.lxe-m .lxe-btn-or{background:var(--lxe-accbg)!important;color:var(--lxe-acctxt)!important;border:0!important;font-family:var(--lxe-ft)!important;font-size:15px}
+.mbox.lxe-m .btn.btn-danger,.mbox.lxe-m .btn.btn-outline-red{color:var(--lxe-rouge)!important;background:var(--lxe-card)!important;border:1px solid #5a3438!important}
+.mbox.lxe-m .btn .lxe-i{width:16px;height:16px}
+.mbox.lxe-m .lxe-btn{color:var(--lxe-txt2)!important;background:var(--lxe-card)!important}
+.mbox.lxe-m .lxe-btn.danger{color:var(--lxe-rouge)!important}
+.mbox.lxe-m .lxe-ico{color:var(--lxe-acc)!important;background:var(--lxe-card)!important}.mbox.lxe-m .lxe-ico.danger{color:var(--lxe-rouge)!important}
+.mbox.lxe-m .lxe-seg>*{color:var(--lxe-sub)!important}.mbox.lxe-m .lxe-seg>.on{color:var(--lxe-acctxt)!important}
+.mbox.lxe-m .lxe-pastille{color:var(--lxe-sub)!important}.mbox.lxe-m .lxe-pastille.on{color:var(--lxe-acc)!important}
+.mbox.lxe-m .lxe-titre{color:var(--lxe-acc)!important}.mbox.lxe-m .lxe-titre em{color:var(--lxe-sub)!important}
+.mbox.lxe-m .lxe-sub,.mbox.lxe-m .lxe-s{color:var(--lxe-sub)!important}
+.mbox.lxe-m .lxe-p{color:var(--lxe-acc)!important}
+.mbox.lxe-m .lxe-etat.ok,.mbox.lxe-m .lxe-etat.etape{color:#9ad8b4!important}.mbox.lxe-m .lxe-etat.bas,.mbox.lxe-m .lxe-etat.pause{color:#f3be70!important}.mbox.lxe-m .lxe-etat.rup{color:#f0a8a8!important}
+.mbox.lxe-m .lxe-bloc{padding:13px 14px;border:1px solid var(--lxe-l1);border-radius:14px;background:#121117;margin-top:12px}
+.mbox.lxe-m .lxe-bloc>.lxe-titre:first-child{margin-top:0}
+.mbox.lxe-m .lxe-intro{font-size:13.5px;line-height:1.5;color:var(--lxe-sub)!important;margin:-6px 0 14px}
 .mbox.lxe-m .lxe-barre{position:sticky;bottom:-18px;background:#0e0d12;margin:16px -20px -18px;padding:12px 20px 16px;z-index:2}
-.mbox.lxe-m .lxe-onglets,.lxe-skin .lxe-onglets{margin-bottom:14px}
-.lxe-skin .tab{font-family:var(--lxe-fb)!important;letter-spacing:0!important;text-transform:none!important;border-radius:20px!important;min-height:40px;display:inline-flex;align-items:center;font-size:13px!important;font-weight:700}
-.lxe-skin .tab.on{border-color:#e8c873!important;color:#e8c873!important;background:rgba(232,200,115,.1)!important}
-.lxe-skin h2{display:flex;align-items:center;gap:10px;font-family:var(--lxe-ft)!important;font-size:21px!important;font-weight:700!important;letter-spacing:0!important;text-transform:none!important;color:#f4f1ea!important}
-.lxe-skin h2 .lxe-i{color:#e8c873}
-.lxe-skin button:not([class*="lxe-"]){font-family:var(--lxe-fb)!important;letter-spacing:0!important;text-transform:none!important;min-height:40px}
+.mbox.lxe-m .lxe-onglets{margin-bottom:14px}
 /* fiche large (ordinateur, tablette en paysage) : deux colonnes */
 .mbox.lxe-m.lxe-fiche{max-width:600px}
-@media (min-width:1000px){.mbox.lxe-m.lxe-fiche{max-width:940px}.lxe-2col{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 22px;align-items:start}}
+@media (min-width:1000px){.mbox.lxe-m.lxe-fiche{max-width:940px!important}.mbox.lxe-m .lxe-2col>div>.lxe-bloc1:first-child{margin-top:0}.lxe-2col{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 22px;align-items:start}}
 /* fenêtres plein écran (entrée, sortie, inventaire) */
 .lxe-plein{position:fixed;inset:0;z-index:999;background:#0b0b0f;overflow-y:auto;padding:18px 16px 0}
 .lxe-plein-in{max-width:560px;margin:0 auto;padding-bottom:0}
@@ -297,9 +298,9 @@ select option:checked,select option:hover{background:rgba(200,168,78,.12);}
 .lxe-plein .lxe-intro{font-size:13.5px;color:var(--lxe-sub);margin:0 0 6px;line-height:1.5}
 .lxe-choix{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;max-height:260px;overflow-y:auto;padding:2px}
 @media (min-width:1000px){.lxe-choix{max-height:340px;grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}}
-.lxe-choix>div{display:flex;flex-direction:column;justify-content:center;gap:3px;min-height:58px;padding:9px 11px;border-radius:var(--lxe-r2);border:1px solid var(--lxe-l2);background:var(--lxe-card);cursor:pointer;text-align:left}
-.lxe-choix>div.on{border-color:var(--lxe-acc);background:#1d1912}
-.lxe-choix .n{font-size:13.5px;font-weight:800;color:var(--lxe-txt);line-height:1.25;overflow-wrap:anywhere}
+.lxe-choix>div,.lxe-choix>button{width:100%;font-family:var(--lxe-fb);color:var(--lxe-txt);display:flex;flex-direction:column;justify-content:center;gap:3px;min-height:58px;padding:9px 11px;border-radius:var(--lxe-r2);border:1px solid var(--lxe-l2);background:var(--lxe-card);cursor:pointer;text-align:left}
+.lxe-choix>div.on,.lxe-choix>button.on{border-color:var(--lxe-acc);background:#1d1912}
+.lxe-choix .n,.lxe-choix .s,.lxe-choix .q{display:block}.lxe-choix .n{font-size:13.5px;font-weight:800;color:var(--lxe-txt);line-height:1.25;overflow-wrap:anywhere}
 .lxe-choix .s{font-size:12px;color:var(--lxe-sub)}
 .lxe-choix .q{font-size:12px;font-weight:800;color:var(--lxe-acc)}
 .lxe-qte{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--lxe-l2);border-radius:var(--lxe-r2);background:var(--lxe-card);margin-bottom:6px}
@@ -308,10 +309,82 @@ select option:checked,select option:hover{background:rgba(200,168,78,.12);}
 .lxe-qte .pu{display:flex;align-items:center;gap:8px;flex-basis:100%;font-size:12.5px;color:var(--lxe-sub)}
 .lxe-qte .pu input{width:110px;min-height:40px;padding:6px 10px;border-radius:9px;border:1px solid var(--lxe-l2);background:var(--lxe-champ);color:var(--lxe-txt);font-family:var(--lxe-fb);font-size:14px}
 .lxe-plein .lxe-barre{position:sticky;bottom:0;background:#0b0b0f;margin-top:16px;padding:12px 0 16px}
-/* zones tactiles ≥ 40 px pour les petits boutons existants des fenêtres de la vague 1 (mêmes boutons, mêmes gestionnaires) */
-.mbox.lxe-m button[onclick^="_forfaitMoveStep"],.mbox.lxe-m button[onclick^="_forfaitStepDur"],.mbox.lxe-m button[onclick^="_forfaitDelStep"]{min-width:40px!important;min-height:40px!important;border-radius:9px!important}
-.mbox.lxe-m [onclick^="editProdCatIconPrompt"]{min-width:40px!important;min-height:40px!important}
-.lxe-skin button[onclick="window._bulkSvcSelected={};cM()"]{min-width:40px!important;min-height:40px!important}
+/* zones tactiles ≥ 40 px : classe .lxe-tactile posée dans le rendu (contre-vérification : plus aucun sélecteur sur un attribut onclick) */
+.lxe .lxe-tactile,.mbox.lxe-m .lxe-tactile{min-width:40px!important;min-height:40px!important}
+/* ---- contre-vérification 7.0.14 (finition) : éléments ajoutés à la charte, toujours préfixés et rattachés à .lxe / .mbox.lxe-m ---- */
+/* case à cocher dessinée (sélection dans une liste ; la ligne entière porte le gestionnaire d'origine) */
+.lxe-coche{width:22px;height:22px;border-radius:7px;border:1.5px solid #4f4859;display:flex;align-items:center;justify-content:center;flex:none;color:transparent;background:transparent}
+.lxe-coche .lxe-i{width:14px;height:14px;stroke-width:2.6}
+.lxe-coche.on{background:var(--lxe-accbg);border-color:transparent;color:var(--lxe-acctxt)}
+.lxe-coche.on.danger{background:#d98b8b;color:#1c0f10}
+button.lxe-ligne{width:100%;border-width:0 0 1px;border-style:solid;border-color:var(--lxe-l1);background:transparent;color:inherit;font:inherit;text-align:left;border-radius:0}
+.lxe-ligne.lxe-sel{cursor:pointer;padding-left:10px;padding-right:10px;min-height:58px}
+.lxe-ligne.lxe-sel.on{background:rgba(232,200,115,.055)}
+.lxe-ligne.lxe-sel.on.danger{background:rgba(236,154,154,.06)}
+.lxe-ligne .lxe-nouv{display:block;font-family:var(--lxe-fb);font-size:12.5px;font-weight:800;color:var(--lxe-txt2)}
+/* en-tête des pages plein écran avec retour */
+.lxe-plein-tete{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.lxe-plein-tete>div{min-width:0;flex:1}
+.lxe-plein-tete>.lxe-btn{flex:none;margin-top:2px}
+.lxe-plein .lxe-bloc{padding:13px 14px;border:1px solid var(--lxe-l1);border-radius:14px;background:#121117;margin-top:12px}
+.lxe-plein .lxe-bloc>.lxe-titre:first-child{margin-top:0}
+.lxe-grille2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 12px}
+.lxe-grille2>.lxe-fg{margin-bottom:10px}
+@media (max-width:480px){.lxe-grille2.empile{grid-template-columns:minmax(0,1fr)}}
+.lxe-titre em{white-space:nowrap}
+.lxe-titre em .lxe-i{display:inline-block;vertical-align:-2px;width:12px;height:12px}
+@media (min-width:1000px){.lxe-2col>div>.lxe-titre:first-child{min-height:40px;margin-top:4px}.mbox.lxe-m .lxe-2col>div>.lxe-titre.lxe-compo{margin-top:0;min-height:0}.lxe-2col.lxe-2col-compo{grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr)}}
+@media (max-width:480px){.lxe-plein-tete>.lxe-btn{width:40px;padding:0;gap:0}.lxe-plein-tete>.lxe-btn span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
+.lxe input:focus-visible,.lxe select:focus-visible,.lxe textarea:focus-visible,.mbox.lxe-m input:not([type=checkbox]):not([type=radio]):focus-visible,.mbox.lxe-m select:focus-visible,.mbox.lxe-m textarea:focus-visible{outline:0!important;box-shadow:0 0 0 1px var(--lxe-acc)!important}
+.lxe-val{font-family:var(--lxe-ft);font-weight:700;color:var(--lxe-acc);font-size:18px;line-height:1.2;white-space:nowrap}
+.lxe-note{font-size:12.5px;line-height:1.45;color:var(--lxe-sub);margin-top:6px}
+.lxe-ligne-tete{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:18px 2px 8px}
+.lxe-ligne-tete .lxe-titre{margin:0;flex:1}
+.lxe-defile{max-height:340px;overflow-y:auto}
+@media (min-width:1000px){.lxe-defile{max-height:none}.lxe-plein .lxe-2col>div>.lxe-titre:first-child,.lxe-plein .lxe-2col>div>.lxe-ligne-tete:first-child{margin-top:4px}}
+/* case (oui / non) dans une fenêtre ou une page : texte long aligné en haut */
+.lxe-case.long{align-items:flex-start!important;line-height:1.45;padding:10px 12px;border:1px solid var(--lxe-l2);border-radius:var(--lxe-r2);background:var(--lxe-card);font-size:13px!important}
+.lxe-case.long input{margin-top:1px}
+.lxe-plein label.lxe-case{display:flex;align-items:center;gap:10px;min-height:40px;font-size:14px;color:var(--lxe-txt2);cursor:pointer}
+.lxe-plein input[type="checkbox"]{accent-color:#e8c873;width:18px;height:18px;flex:none}
+.lxe-plein .lxe-fg input,.lxe-plein .lxe-fg select,.lxe-plein .lxe-fg textarea{width:100%;min-height:44px;padding:10px 12px;border-radius:var(--lxe-r2);border:1px solid var(--lxe-l2);background:var(--lxe-champ);color:var(--lxe-txt);font-family:var(--lxe-fb);font-size:15px}
+.lxe-plein .lxe-fg input:focus,.lxe-plein .lxe-fg select:focus,.lxe-plein .lxe-fg textarea:focus{border-color:var(--lxe-acc);outline:0}
+.lxe-plein .lxe-fg select option{color:#000;background:#fff}
+/* étape d'un forfait (composeur) */
+.lxe-etapes{display:flex;flex-direction:column;gap:6px}
+.lxe-etape{display:grid;grid-template-columns:40px minmax(0,1fr) auto 40px;grid-template-areas:"ord m dur x";align-items:center;gap:10px;padding:8px 8px 8px 8px;border:1px solid var(--lxe-l2);border-radius:var(--lxe-r2);background:var(--lxe-card)}
+.lxe-etape .lxe-ord{grid-area:ord;display:flex;flex-direction:column;gap:4px}
+.lxe-etape .lxe-m{grid-area:m}.lxe-etape .lxe-dur{grid-area:dur;display:flex;align-items:center;gap:6px}.lxe-etape .lxe-x{grid-area:x}
+.lxe-etape .lxe-n{display:flex;align-items:center;gap:8px;font-size:14px}
+.lxe-etape .lxe-n .pt{width:9px;height:9px;border-radius:50%;flex:none}
+.lxe-etape .lxe-dur input{width:58px!important;min-height:40px!important;text-align:center;font-weight:800;font-size:15px!important;padding:4px!important}
+.lxe-etape .lxe-dur span{font-size:12.5px;color:var(--lxe-sub)}
+.lxe-etape.pause{background:#17140e;border-color:#3d3322}
+@media (max-width:520px){.lxe-etape{grid-template-columns:40px minmax(0,1fr) 40px;grid-template-areas:"ord m x" "ord dur dur";row-gap:8px}}
+.lxe-total{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;padding:12px 14px;border:1px solid rgba(232,200,115,.28);border-radius:var(--lxe-r2);background:#16140f;font-size:14px;font-weight:700;color:var(--lxe-txt2)}
+/* choix d'une prestation (composeur) */
+.lxe-choix-l{display:flex;flex-direction:column;gap:6px}
+.lxe-choix-l>button{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:9px 12px;border:1px solid var(--lxe-l2);border-radius:var(--lxe-r2);background:var(--lxe-card);color:var(--lxe-txt)!important;font-family:var(--lxe-fb);font-size:14px;font-weight:700;text-align:left;cursor:pointer}
+.lxe-choix-l>button small{display:block;font-size:12.5px;font-weight:600;color:var(--lxe-sub)}
+.lxe-choix-l>button .lxe-p{font-size:15px}
+/* couleur planning : une seule pastille (le sélecteur) et le mot « Changer » */
+.lxe-couleur{display:flex;align-items:center;gap:10px;margin:10px 0 4px;padding:6px 6px 6px 12px;border:1px solid var(--lxe-l2);border-radius:var(--lxe-r2);background:var(--lxe-champ);font-size:13.5px;color:var(--lxe-txt2)}
+.lxe-couleur>span{flex:1;font-weight:700}
+.lxe-couleur label{display:inline-flex;align-items:center;gap:9px;min-height:40px;padding:3px 12px 3px 4px;border:1px solid var(--lxe-l2);border-radius:var(--lxe-r2);background:var(--lxe-card);color:var(--lxe-txt2);font-weight:700;cursor:pointer;position:relative}
+.lxe-couleur input[type=color]{width:30px;height:30px;padding:0;border:0;border-radius:8px;background:none;cursor:pointer;flex:none}
+.lxe-couleur input[type=color]::-webkit-color-swatch-wrapper{padding:0}.lxe-couleur input[type=color]::-webkit-color-swatch{border:1px solid rgba(255,255,255,.25);border-radius:8px}
+.lxe-couleur input[type=color]::-moz-color-swatch{border:1px solid rgba(255,255,255,.25);border-radius:8px}
+/* bandeau du haut sur téléphone (élément commun) — contre-vérification 7.0.14 (A5) : titre sur une ligne (taille adaptative, espacement
+   des lettres réduit, troncature propre en dernier recours) ; hors connexion, la pastille passe sur une seconde ligne du bandeau, sous le
+   titre, entière. Ne vise que le bloc du titre des pages autres que l'accueil (bloc sans attribut style ni id) et la pastille qui le suit
+   (l'accueil garde sa disposition de la 7.0.13 : pastille sous le nom de l'établissement). */
+@media (max-width:480px){
+#hdr.header{flex-wrap:wrap;row-gap:4px}
+#hdr>div:not([style]):not([id]){flex:1 1 0%;min-width:0}
+#hdr>div:not([style]):not([id])>h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(12.5px,3.9vw,14px)!important;letter-spacing:.6px}
+#hdr>div:not([style]):not([id])~#lxHorsLigne{flex:0 0 100%!important;max-width:none!important;margin:0!important;padding-left:106px;order:99}
+}
+@media (max-width:400px){#hdr>div:not([style]):not([id])>h1{letter-spacing:.3px}}
 .tile.lx-t .tl{overflow-wrap:break-word}
 
 .card{background:linear-gradient(180deg,rgba(15,12,18,.85),rgba(10,10,14,.92));border:1px solid rgba(212,168,67,.15);border-radius:var(--r);padding:16px;box-shadow:0 4px 16px rgba(0,0,0,.25);margin-bottom:12px;}
@@ -2917,21 +2990,20 @@ function hideOperateursSetupBanner() {
 // ===== ALL STOCK MOVEMENTS HISTORY =====
 async function showAllStockHistory(){
   if(typeof _sb==="undefined"||!_sb||typeof _salonId==="undefined"||!_salonId){toast("Connexion requise","warning");return;}
-  var h='<div class="lxe lxe-skin" style="position:fixed;inset:0;z-index:999;background:#0b0b0f;overflow-y:auto"><div style="max-width:600px;margin:0 auto;padding:20px;min-height:100vh">';
-  h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">';
-  h+='<h2 style="color:#64b5f6;margin:0">'+LXE.i("mouvements")+'Mouvements de stock</h2>';
-  h+='<button onclick="cM()" style="padding:8px 16px;border-radius:8px;border:1px solid var(--border2);background:rgba(255,255,255,.06);color:#fff;font-weight:700;cursor:pointer;font-size:14px">'+LXE.i("gauche")+'Retour</button>';
+  // contre-vérification 7.0.14 : page réécrite avec la charte Écrin (AFFICHAGE seulement) — mêmes gestionnaires (cM, filterMvtType),
+  // mêmes identifiants (mvtAll, mvtEntree, mvtSortie, mvtVente, mvtInventaire : classe « on » posée par filterMvtType ; mvtListContent),
+  // même lecture (200 derniers mouvements).
+  var h='<div class="lxe lxe-plein"><div class="lxe-plein-in etroit">';
+  h+=_lxeTeteRetour('#8a6a1c','#c8a84e','mouvements','Mouvements de stock','',"cM()");
+  h+='<div class="lxe-pastilles" style="margin:12px 0 4px">';
+  h+='<button type="button" class="lxe-pastille on" id="mvtAll" onclick="filterMvtType(\'all\')"><span>Tous</span></button>';
+  h+='<button type="button" class="lxe-pastille" id="mvtEntree" onclick="filterMvtType(\'entree\')"><span class="pt" style="background:#2fa058;border-radius:50%"></span><span>Entr\u00e9es</span></button>';
+  h+='<button type="button" class="lxe-pastille" id="mvtSortie" onclick="filterMvtType(\'sortie\')"><span class="pt" style="background:#d8644a;border-radius:50%"></span><span>Sorties</span></button>';
+  h+='<button type="button" class="lxe-pastille" id="mvtVente" onclick="filterMvtType(\'vente\')"><span class="pt" style="background:#5b8fd6;border-radius:50%"></span><span>Ventes</span></button>';
+  h+='<button type="button" class="lxe-pastille" id="mvtInventaire" onclick="filterMvtType(\'inventaire\')"><span class="pt" style="background:#c8a84e;border-radius:50%"></span><span>Inventaires</span></button>';
   h+='</div>';
-  // Filter tabs
-  h+='<div style="display:flex;gap:4px;margin-bottom:12px;flex-wrap:wrap">';
-  h+='<div class="tab on" id="mvtAll" onclick="filterMvtType(\'all\')">Tous</div>';
-  h+='<div class="tab" id="mvtEntree" onclick="filterMvtType(\'entree\')" style="color:#66bb6a">Entr\u00e9es</div>';
-  h+='<div class="tab" id="mvtSortie" onclick="filterMvtType(\'sortie\')" style="color:#ef5350">Sorties</div>';
-  h+='<div class="tab" id="mvtVente" onclick="filterMvtType(\'vente\')" style="color:#64b5f6">Ventes</div>';
-  h+='<div class="tab" id="mvtInventaire" onclick="filterMvtType(\'inventaire\')" style="color:var(--gold)">Inventaires</div>';
-  h+='</div>';
-  h+='<div id="mvtListContent" style="font-size:13px;color:var(--text3);text-align:center;padding:40px">Chargement...</div>';
-  h+='</div></div>';
+  h+='<div id="mvtListContent"><div class="lxe-vide">Chargement...</div></div>';
+  h+='<div style="height:24px"></div></div></div>';
   document.getElementById("modal").innerHTML=h;
   try{
     var r=await _sb.from("mouvements_stock").select("*").eq("salon_id",_salonId).order("created_at",{ascending:false}).limit(200);
@@ -2939,7 +3011,7 @@ async function showAllStockHistory(){
     window._allMvts=mvts;
     renderMvtList(mvts);
   }catch(e){
-    document.getElementById("mvtListContent").innerHTML='<div style="color:var(--red)">Erreur: '+e.message+'</div>';
+    document.getElementById("mvtListContent").innerHTML='<div class="lxe-alerte rouge">'+LXE.i("alerte")+'<div>Erreur: '+e.message+'</div></div>';
   }
 }
 function filterMvtType(type){
@@ -2953,37 +3025,35 @@ function filterMvtType(type){
   renderMvtList(mvts);
 }
 function renderMvtList(mvts){
+  // contre-vérification 7.0.14 : AFFICHAGE seulement (lignes de la charte ; classe mvt-row et data-type conservées)
   var el=document.getElementById("mvtListContent");if(!el)return;
-  if(!mvts.length){el.innerHTML='<div style="text-align:center;padding:40px;color:var(--text3)"><div style="display:flex;justify-content:center;margin-bottom:8px;color:#6f697a">'+LXE.i("boite","g")+'</div>Aucun mouvement</div>';return;}
-  var html='<div style="font-size:12px;color:var(--text3);margin-bottom:10px">'+mvts.length+' mouvement(s)</div>';
-  var lastDate="";
+  if(!mvts.length){el.innerHTML='<div class="lxe-vide">'+LXE.i("boite")+'<b>Aucun mouvement</b></div>';return;}
+  var html='<div class="lxe-note" style="margin:6px 2px 0">'+mvts.length+' mouvement(s)</div>';
+  var lastDate="", ouvert=false;
   for(var i=0;i<mvts.length;i++){
     var m=mvts[i];
     var d=new Date(m.created_at);
     var dateStr=d.toLocaleDateString("fr-FR",{weekday:"short",day:"numeric",month:"short"});
     var timeStr=d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
     if(dateStr!==lastDate){
-      html+='<div style="font-size:12px;font-weight:700;color:var(--gold);padding:10px 0 4px;border-bottom:1px solid var(--border2)">'+dateStr+'</div>';
-      lastDate=dateStr;
+      if(ouvert)html+='</div>';
+      html+=LXE.titre(dateStr)+'<div class="lxe-liste">';
+      lastDate=dateStr; ouvert=true;
     }
-    var icon=LXE.i(m.type==="entree"?"entree":m.type==="sortie"?"sortie":m.type==="vente"?"panier":m.type==="inventaire"?"inventaire":"boite"); // 7.0.14 : pictogramme au trait
-    var color=m.type==="entree"?"#66bb6a":m.type==="sortie"?"#ef5350":m.type==="vente"?"#64b5f6":m.type==="inventaire"?"var(--gold)":"#aaa";
+    var ico=m.type==="entree"?"entree":m.type==="sortie"?"sortie":m.type==="vente"?"panier":m.type==="inventaire"?"inventaire":"boite";
+    var color=m.type==="entree"?"#8fd0a8":m.type==="sortie"?"#f0a8a8":m.type==="vente"?"#9cc0ee":m.type==="inventaire"?"#e8c873":"#a9a3b3";
     var label=m.type==="entree"?"Entr\u00e9e":m.type==="sortie"?"Sortie":m.type==="vente"?"Vente":m.type==="inventaire"?"Inventaire":m.type;
     var qtyAbs=Math.abs(m.quantite);
     var qtySign=(m.type==="sortie"||m.type==="vente")?"-":"+";
     var qtyTxt=qtySign+qtyAbs;
-    html+='<div class="mvt-row" data-type="'+m.type+'" style="display:flex;gap:10px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.04);align-items:center">';
-    html+='<div style="font-size:18px;flex-shrink:0">'+icon+'</div>';
-    html+='<div style="flex:1;min-width:0">';
-    html+='<div style="font-size:13px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+m.produit_nom+'</div>';
-    html+='<div style="font-size:11px;color:var(--text3)">'+label+' \u2022 '+timeStr;
-    if(m.reference)html+=' \u2022 '+m.reference;
-    html+='</div></div>';
-    html+='<div style="flex-shrink:0;text-align:right">';
-    html+='<div style="font-size:16px;font-weight:800;color:'+color+'">'+qtyTxt+'</div>';
-    html+='<div style="font-size:10px;color:var(--text3)">'+m.stock_avant+' \u2192 '+m.stock_apres+'</div>';
-    html+='</div></div>';
+    html+='<div class="mvt-row lxe-ligne" data-type="'+m.type+'">';
+    html+='<div class="lxe-vig" style="color:'+color+'">'+LXE.i(ico)+'</div>';
+    html+='<div class="lxe-m"><div class="lxe-n">'+m.produit_nom+'</div>';
+    html+='<div class="lxe-s">'+label+' \u00b7 '+timeStr+(m.reference?' \u00b7 '+m.reference:'')+'</div></div>';
+    html+='<div class="lxe-p" style="color:'+color+'!important;font-family:var(--lxe-fb);font-weight:800">'+qtyTxt+'<small>'+m.stock_avant+' \u2192 '+m.stock_apres+'</small></div>';
+    html+='</div>';
   }
+  if(ouvert)html+='</div>';
   el.innerHTML=html;
 }
 
@@ -3038,47 +3108,46 @@ async function showProdHistory(prodId){
 
 // ===== FOURNISSEUR MANAGEMENT =====
 function showFournisseurManagement(){
+  // contre-vérification 7.0.14 : page réécrite avec la charte Écrin (AFFICHAGE seulement) — mêmes gestionnaires (cM, editFournisseur,
+  // doDeleteFournisseur, addFournisseur), même liste.
   var fList=window.FOURNISSEURS||[];
-  var h='<div class="lxe lxe-skin" style="position:fixed;inset:0;z-index:999;background:#0b0b0f;overflow-y:auto"><div style="max-width:500px;margin:0 auto;padding:20px;min-height:100vh">';
-  h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">';
-  h+='<h2 style="color:var(--gold);margin:0">'+LXE.i("fournisseur")+'Fournisseurs</h2>';
-  h+='<button onclick="cM()" style="padding:8px 16px;border-radius:8px;border:1px solid var(--border2);background:rgba(255,255,255,.06);color:#fff;font-weight:700;cursor:pointer">'+LXE.i("gauche")+'Retour</button>';
-  h+='</div>';
-  if(!fList.length)h+='<div style="text-align:center;padding:40px;color:var(--text3)"><div style="display:flex;justify-content:center;margin-bottom:8px;color:#6f697a">'+LXE.i("fournisseur","g")+'</div>Aucun fournisseur. Ajoutez-en un.</div>';
+  var h='<div class="lxe lxe-plein"><div class="lxe-plein-in etroit">';
+  h+=_lxeTeteRetour('#8a6a1c','#c8a84e','fournisseur','Fournisseurs','',"cM()");
+  if(!fList.length)h+='<div class="lxe-vide">'+LXE.i("fournisseur")+'<b>Aucun fournisseur.</b>Ajoutez-en un.</div>';
+  else h+='<div class="lxe-liste" style="margin-top:14px">';
   for(var i=0;i<fList.length;i++){
     var f=fList[i];
-    h+='<div style="background:rgba(255,255,255,.04);border:1px solid var(--border2);border-radius:12px;padding:14px;margin-bottom:8px">';
-    h+='<div style="display:flex;justify-content:space-between;align-items:flex-start">';
-    h+='<div><div style="font-size:15px;font-weight:700;color:#fff">'+_lxH(f.nom)+'</div>';
-    if(f.representant)h+='<div style="font-size:12px;color:var(--text3)">Contact: '+f.representant+'</div>';
-    if(f.email)h+='<div style="font-size:12px;color:var(--text3)">'+_lxH(f.email)+'</div>';
-    if(f.tel)h+='<div style="font-size:12px;color:var(--text3)">'+_lxH(f.tel)+'</div>';
-    h+='</div>';
-    h+='<div style="display:flex;gap:4px">';
-    h+='<button class="btn bs lxe-ico" title="Modifier" aria-label="Modifier" onclick="editFournisseur(\''+f.id+'\')">'+LXE.i("crayon")+'</button>';
-    h+='<button class="btn bs lxe-ico danger" title="Supprimer" aria-label="Supprimer" onclick="doDeleteFournisseur(\''+f.id+'\')">'+LXE.i("corbeille")+'</button>';
-    h+='</div></div>';
-    // Count products
     var cnt=PRODS.filter(function(p){return p.fournisseurId===f.id;}).length;
-    if(cnt)h+='<div style="font-size:11px;color:var(--gold);margin-top:6px">'+cnt+' produit(s) li\u00e9(s)</div>';
+    h+='<div class="lxe-ligne" style="align-items:flex-start">';
+    h+='<div class="lxe-vig">'+LXE.i("fournisseur")+'</div>';
+    h+='<div class="lxe-m"><div class="lxe-n">'+_lxH(f.nom)+'</div>';
+    if(f.representant)h+='<div class="lxe-s">Contact: '+f.representant+'</div>';
+    if(f.email)h+='<div class="lxe-s">'+_lxH(f.email)+'</div>';
+    if(f.tel)h+='<div class="lxe-s">'+_lxH(f.tel)+'</div>';
+    if(cnt)h+='<div class="lxe-s" style="color:var(--lxe-acc)!important;font-weight:700">'+cnt+' produit(s) li\u00e9(s)</div>';
+    h+='</div>';
+    h+='<div class="lxe-bts">'+LXE.ico("editFournisseur(\'"+f.id+"\')","crayon","Modifier")+LXE.ico("doDeleteFournisseur(\'"+f.id+"\')","corbeille","Supprimer","danger")+'</div>';
     h+='</div>';
   }
-  h+='<button class="btn btn-gold btn-lg" style="width:100%;margin-top:12px" onclick="addFournisseur()">'+LXE.i("plus")+'Ajouter un fournisseur</button>';
+  if(fList.length)h+='</div>';
+  h+='<div class="lxe-barre">'+LXE.btnOr("addFournisseur()","plus","Ajouter un fournisseur")+'</div>';
   h+='</div></div>';
   document.getElementById("modal").innerHTML=h;
 }
+// contre-vérification 7.0.14 : formulaire fournisseur (ajout / modification) au style Écrin : mêmes champs, mêmes identifiants
+function _lxeFournChamp(lib,champ){ return '<div class="lxe-fg"><label class="lxe-lib">'+lib+'</label>'+champ+'</div>'; }
 function addFournisseur(){
-  var h='<div class="lxe lxe-skin" style="position:fixed;inset:0;z-index:9999;background:#0b0b0f;overflow-y:auto;padding:20px"><div style="max-width:400px;margin:0 auto">';
-  h+='<h2 style="color:var(--gold)">'+LXE.i("fournisseur")+'Nouveau fournisseur</h2>';
-  h+='<div class="fg"><label>Nom *</label><input id="nfNom" placeholder="Ex: L\'Or\u00e9al Professionnel"></div>';
-  h+='<div class="fg"><label>E-mail</label><input id="nfEmail" type="email" placeholder="commandes@fournisseur.fr"></div>';
-  h+='<div class="fg"><label>T\u00e9l\u00e9phone</label><input id="nfTel" placeholder="01 23 45 67 89"></div>';
-  h+='<div class="fg"><label>Repr\u00e9sentant / Contact</label><input id="nfRep" placeholder="Nom du commercial"></div>';
-  h+='<div class="fg"><label>D\u00e9lai livraison (jours)</label><input type="number" id="nfDelai" value="7" min="1"></div>';
-  h+='<div class="fg"><label>Notes</label><textarea id="nfNotes" rows="2" placeholder="Infos, r\u00e9f\u00e9rences..."></textarea></div>';
-  h+='<div style="display:flex;gap:8px;margin-top:14px">';
-  h+='<button class="btn btn-ghost" style="flex:1" onclick="showFournisseurManagement()">Annuler</button>';
-  h+='<button class="btn btn-gold" style="flex:1" onclick="doAddFournisseur()">'+LXE.i("plus")+'Cr\u00e9er</button>';
+  var h='<div class="lxe lxe-plein" style="z-index:9999"><div class="lxe-plein-in etroit">';
+  h+=_lxePleinTete('#8a6a1c','#c8a84e','fournisseur','Nouveau fournisseur','');
+  h+='<div style="margin-top:14px">';
+  h+=_lxeFournChamp('Nom *','<input id="nfNom" placeholder="Ex: L\'Or\u00e9al Professionnel">');
+  h+='<div class="lxe-grille2">'+_lxeFournChamp('E-mail','<input id="nfEmail" type="email" placeholder="commandes@fournisseur.fr">')+_lxeFournChamp('T\u00e9l\u00e9phone','<input id="nfTel" placeholder="01 23 45 67 89">')+'</div>';
+  h+='<div class="lxe-grille2">'+_lxeFournChamp('Repr\u00e9sentant / Contact','<input id="nfRep" placeholder="Nom du commercial">')+_lxeFournChamp('D\u00e9lai livraison (jours)','<input type="number" id="nfDelai" value="7" min="1">')+'</div>';
+  h+=_lxeFournChamp('Notes','<textarea id="nfNotes" rows="2" placeholder="Infos, r\u00e9f\u00e9rences..."></textarea>');
+  h+='</div>';
+  h+='<div class="lxe-barre">';
+  h+=LXE.btn("showFournisseurManagement()",null,"Annuler");
+  h+=LXE.btnOr("doAddFournisseur()","plus","Cr\u00e9er");
   h+='</div></div></div>';
   document.getElementById("modal").innerHTML=h;
 }
@@ -3098,17 +3167,17 @@ function editFournisseur(fId){
   var f=null;var fList=window.FOURNISSEURS||[];
   for(var i=0;i<fList.length;i++){if(fList[i].id===fId){f=fList[i];break;}}
   if(!f)return;
-  var h='<div class="lxe lxe-skin" style="position:fixed;inset:0;z-index:9999;background:#0b0b0f;overflow-y:auto;padding:20px"><div style="max-width:400px;margin:0 auto">';
-  h+='<h2 style="color:var(--gold)">'+LXE.i("crayon")+_lxH(f.nom)+'</h2>';
-  h+='<div class="fg"><label>Nom *</label><input id="efNom" value="'+_lxH(f.nom)+'"></div>';
-  h+='<div class="fg"><label>E-mail</label><input id="efEmail" value="'+_lxH(f.email||'')+'"></div>';
-  h+='<div class="fg"><label>T\u00e9l\u00e9phone</label><input id="efTel" value="'+_lxH(f.tel||'')+'"></div>';
-  h+='<div class="fg"><label>Repr\u00e9sentant</label><input id="efRep" value="'+(f.representant||'')+'"></div>';
-  h+='<div class="fg"><label>D\u00e9lai livraison (jours)</label><input type="number" id="efDelai" value="'+(f.delai||7)+'"></div>';
-  h+='<div class="fg"><label>Notes</label><textarea id="efNotes" rows="2">'+(f.notes||'')+'</textarea></div>';
-  h+='<div style="display:flex;gap:8px;margin-top:14px">';
-  h+='<button class="btn btn-ghost" style="flex:1" onclick="showFournisseurManagement()">Annuler</button>';
-  h+='<button class="btn btn-gold" style="flex:1" onclick="doEditFournisseur(\''+fId+'\')">Enregistrer</button>';
+  var h='<div class="lxe lxe-plein" style="z-index:9999"><div class="lxe-plein-in etroit">';
+  h+=_lxePleinTete('#8a6a1c','#c8a84e','crayon',_lxH(f.nom),'');
+  h+='<div style="margin-top:14px">';
+  h+=_lxeFournChamp('Nom *','<input id="efNom" value="'+_lxH(f.nom)+'">');
+  h+='<div class="lxe-grille2">'+_lxeFournChamp('E-mail','<input id="efEmail" value="'+_lxH(f.email||'')+'">')+_lxeFournChamp('T\u00e9l\u00e9phone','<input id="efTel" value="'+_lxH(f.tel||'')+'">')+'</div>';
+  h+='<div class="lxe-grille2">'+_lxeFournChamp('Repr\u00e9sentant','<input id="efRep" value="'+(f.representant||'')+'">')+_lxeFournChamp('D\u00e9lai livraison (jours)','<input type="number" id="efDelai" value="'+(f.delai||7)+'">')+'</div>';
+  h+=_lxeFournChamp('Notes','<textarea id="efNotes" rows="2">'+(f.notes||'')+'</textarea>');
+  h+='</div>';
+  h+='<div class="lxe-barre">';
+  h+=LXE.btn("showFournisseurManagement()",null,"Annuler");
+  h+=LXE.btnOr("doEditFournisseur(\'"+fId+"\')",null,"Enregistrer");
   h+='</div></div></div>';
   document.getElementById("modal").innerHTML=h;
 }
@@ -9815,7 +9884,7 @@ function lxModalShell(opts){
   // 24/12/2026 (7.0.14, Écrin vague 1) : opts.ecrin = fenêtre au style Écrin (.mbox.lxe-m : titre à gauche, sans surtitre
   // italique espacé, sans étoile ni liserés) ; seuls les écrans de la vague 1 passent cette option, les autres sont inchangés.
   if(opts.ecrin){
-    return '<div class="mbox lxe-m" style="max-width:'+maxWidth+';margin:auto">'+(title?'<h2>'+(opts.ico?LXE.i(opts.ico):'')+title+'</h2>':'')+body+(footer?'<div class="lxe-barre">'+footer+'</div>':'')+'</div>';
+    return '<div class="mbox lxe-m'+(opts.cl?' '+opts.cl:'')+'" style="max-width:'+maxWidth+';margin:auto;max-height:90vh;overflow-y:auto">'+(title?'<h2>'+(opts.ico?LXE.i(opts.ico):'')+title+'</h2>':'')+body+(footer?'<div class="lxe-barre">'+footer+'</div>':'')+'</div>';
   }
   var color = opts.color || "#e8c873"; // permet de teinter (rouge pour suppr, vert pour succès, etc.)
   var h = '<div style="background:radial-gradient(ellipse at top,#15101a 0%,#0a0a0e 70%);border-radius:14px;border:1px solid rgba(212,168,67,.3);position:relative;overflow:hidden;max-height:90vh;max-width:'+maxWidth+';width:100%;box-shadow:0 8px 40px rgba(0,0,0,.5)">';
@@ -21813,7 +21882,7 @@ function _lxeLigneSvc(s,o){
   h+='<div class="lxe-n" style="display:flex;align-items:center;gap:8px"><span style="width:9px;height:9px;border-radius:50%;flex:none;background:'+(cc.border||"#777")+'"></span><span>'+s.n+'</span></div>';
   h+='<div class="lxe-s">'+td+' minutes'+(pD>0?' \u00b7 '+pD+' min de pause':'')+(o.forfait&&s.cat?' \u00b7 '+s.cat:'')+'</div>';
   h+='</div>';
-  if(s.phases && s.phases.length>0 && (o.forfait || s.phases.length>0)){
+  if(s.phases && s.phases.length>1){ // contre-vérification 7.0.14 : étapes affichées seulement s'il y en a plusieurs (une prestation simple ne répète plus son nom)
     h+='<div class="lxe-etats">';
     for(var pi=0;pi<s.phases.length;pi++){
       var ph=s.phases[pi];
@@ -21873,7 +21942,7 @@ function rForfaits(){
   // Familles de FORFAITS uniquement (CATS_FORF). Indépendant de CATS_SVC.
   var catsF = (window.CATS_FORF && window.CATS_FORF.length) ? window.CATS_FORF : [];
   if(window._forfCat !== 'all' && catsF.indexOf(window._forfCat) < 0) window._forfCat = 'all';
-  h+=LXE.titre("Famille","\u25c0 \u25b6 pour r\u00e9ordonner");
+  h+=LXE.titre("Famille",LXE.i("gauche","p")+LXE.i("droite","p")+" pour r\u00e9ordonner"); // contre-vérification 7.0.14 : flèches en pictogrammes
   h+=_lxeFamilles(catsF, window._forfCat, "forf", true);
   // Filter multi-phase services (= forfaits) ; tri : par catégorie (en mode « Toutes »), puis ordre personnalisé, puis nom
   var list=SVC.filter(function(s){return s.phases&&s.phases.length>1;});
@@ -22000,104 +22069,92 @@ function _renderForfaitComposer(){
     }
   });
 
-  var h = '<div class="mbox lxe-m" style="max-height:90vh;overflow-y:auto;max-width:560px">';
-  h += '<h2 style="margin-bottom:6px">'+LXE.i(d.editId?'crayon':'boite')+(d.editId?'Modifier le forfait':'Nouveau forfait')+'</h2>';
-  h += '<div style="font-size:12px;color:var(--text3);margin-bottom:14px">Composez à partir de vos prestations existantes</div>';
-
+  // contre-vérification 7.0.14 : composeur réécrit avec la charte Écrin (AFFICHAGE seulement). Mêmes champs et gestionnaires
+  // (fcName, fcPrice, fcCat, Site, Réservation, fcDevis, fcAPartir, _forfaitMoveStep, _forfaitStepDur, _forfaitSetDur, _forfaitDelStep,
+  // _forfaitOpenSvcPicker, _forfaitAddPause, _forfaitSave, Annuler), mêmes boutons désactivés (flèches en bout de liste, Enregistrer),
+  // même ordre des étapes, mêmes durées, même total. Plus de flèches en caractères ni de cadres verts / orange.
+  var h = '<div class="mbox lxe-m lxe-fiche" style="max-height:90vh;overflow-y:auto">';
+  h += '<h2>'+LXE.i(d.editId?'crayon':'boite')+(d.editId?'Modifier le forfait':'Nouveau forfait')+'</h2>';
+  h += '<div class="lxe-intro">Composez \u00e0 partir de vos prestations existantes</div>';
+  h += '<div class="lxe-2col lxe-2col-compo"><div>';
   // Nom + Prix + Catégorie
-  h += '<div class="fg"><label>Nom *</label><input id="fcName" value="'+(d.name||'').replace(/"/g,'&quot;')+'" placeholder="Ex: Pack Mariée" oninput="window._forfaitDraft.name=this.value"></div>';
-
-  h += '<div style="display:flex;gap:10px">';
-  h += '<div class="fg" style="flex:1"><label>'+(d.apartir?'Prix minimum (€) *':(d.devis?'Prix indicatif (€)':'Prix forfait (€) *'))+'</label><input type="number" id="fcPrice" min="0" step="1" value="'+(d.price||0)+'" style="font-size:16px;font-weight:700;text-align:center" oninput="window._forfaitDraft.price=parseFloat(this.value)||0"></div>'; // 2026-10-17 audit réglages (#32) : la saisie met seulement le brouillon à jour (avant : fenêtre redessinée à chaque chiffre, curseur perdu)
-  h += '<div class="fg" style="flex:1"><label>Catégorie</label><select id="fcCat" onchange="window._forfaitDraft.cat=this.value">';
+  h += '<div class="lxe-fg"><label class="lxe-lib" for="fcName">Nom *</label><input id="fcName" value="'+(d.name||'').replace(/"/g,'&quot;')+'" placeholder="Ex: Pack Mari\u00e9e" oninput="window._forfaitDraft.name=this.value"></div>';
+  h += '<div class="lxe-grille2">';
+  h += '<div class="lxe-fg"><label class="lxe-lib" for="fcPrice">'+(d.apartir?'Prix minimum (\u20ac) *':(d.devis?'Prix indicatif (\u20ac)':'Prix forfait (\u20ac) *'))+'</label><input type="number" id="fcPrice" min="0" step="1" value="'+(d.price||0)+'" class="lxe-champ-prix" oninput="window._forfaitDraft.price=parseFloat(this.value)||0"></div>'; // 2026-10-17 audit réglages (#32) : la saisie met seulement le brouillon à jour
+  h += '<div class="lxe-fg"><label class="lxe-lib" for="fcCat">Cat\u00e9gorie</label><select id="fcCat" onchange="window._forfaitDraft.cat=this.value">';
   for(var ci=0;ci<CATS.length;ci++) h += '<option value="'+CATS[ci]+'"'+(d.cat===CATS[ci]?' selected':'')+'>'+CATS[ci]+'</option>';
   h += '</select></div>';
   h += '</div>';
-
   if(sumServicesPrice > 0 && Math.abs(sumServicesPrice - (d.price||0)) > 0.5){
-    h += '<div style="margin:-6px 0 12px;font-size:11px;color:var(--text3);text-align:right;cursor:pointer" onclick="window._forfaitDraft.price='+sumServicesPrice+';_renderForfaitComposer()">Prix services individuels: <strong style="color:var(--gold)">'+lxEurEcran(sumServicesPrice)+'</strong> · cliquer pour appliquer</div>';
+    h += '<div class="lxe-note lxe-tactile" style="margin:-4px 0 12px;display:flex;align-items:center;justify-content:flex-end;text-align:right;cursor:pointer" onclick="window._forfaitDraft.price='+sumServicesPrice+';_renderForfaitComposer()">Prix services individuels : <b style="color:var(--lxe-acc)">'+lxEurEcran(sumServicesPrice)+'</b> \u00b7 cliquer pour appliquer</div>';
   }
-
   // Visibilité
-  h += '<div style="display:flex;gap:8px;margin-bottom:14px">';
-  h += '<label style="flex:1;display:flex;align-items:center;gap:8px;padding:8px;border:1px solid var(--border2);border-radius:8px;cursor:pointer;font-size:12px"><input type="checkbox" '+(d.showSite?'checked':'')+' onchange="window._forfaitDraft.showSite=this.checked"> Site</label>';
-  h += '<label style="flex:1;display:flex;align-items:center;gap:8px;padding:8px;border:1px solid var(--border2);border-radius:8px;cursor:pointer;font-size:12px"><input type="checkbox" '+(d.bookOnline?'checked':'')+' onchange="window._forfaitDraft.bookOnline=this.checked"> Réservation</label>';
-  h += '</div>';
+  h += '<div class="lxe-bloc">'+LXE.titre("En ligne");
+  h += '<div class="lxe-grille2">';
+  h += '<label class="lxe-case"><input type="checkbox" '+(d.showSite?'checked':'')+' onchange="window._forfaitDraft.showSite=this.checked">Site</label>';
+  h += '<label class="lxe-case"><input type="checkbox" '+(d.bookOnline?'checked':'')+' onchange="window._forfaitDraft.bookOnline=this.checked">R\u00e9servation</label>';
+  h += '</div></div>';
   // 2026-10-15 : prix sur devis / prix « à partir de » (exclusifs) — mêmes règles que les prestations
-  h += '<label style="display:flex;align-items:flex-start;gap:10px;padding:10px;margin-bottom:8px;border:1px solid '+(d.devis?'rgba(200,168,78,.45)':'var(--border2)')+';border-radius:8px;cursor:pointer;line-height:1.45;font-size:12px!important;text-transform:none!important;letter-spacing:normal!important;font-family:inherit!important;color:rgba(255,255,255,.85)!important"><input type="checkbox" id="fcDevis" '+(d.devis?'checked':'')+' onchange="window._forfaitDraft.devis=this.checked;if(this.checked)window._forfaitDraft.apartir=false;_renderForfaitComposer()" style="margin-top:2px;width:16px;height:16px;flex:0 0 16px"><span>Prix sur devis \u2014 prix convenu avec le client et saisi \u00e0 l\u2019encaissement (\u00ab Sur devis \u00bb sur le site, r\u00e9servation par demande)</span></label>';
-  h += '<label style="display:flex;align-items:flex-start;gap:10px;padding:10px;margin-bottom:14px;border:1px solid '+(d.apartir?'rgba(200,168,78,.45)':'var(--border2)')+';border-radius:8px;cursor:pointer;line-height:1.45;font-size:12px!important;text-transform:none!important;letter-spacing:normal!important;font-family:inherit!important;color:rgba(255,255,255,.85)!important"><input type="checkbox" id="fcAPartir" '+(d.apartir?'checked':'')+' onchange="window._forfaitDraft.apartir=this.checked;if(this.checked)window._forfaitDraft.devis=false;_renderForfaitComposer()" style="margin-top:2px;width:16px;height:16px;flex:0 0 16px"><span>Prix \u00ab \u00e0 partir de \u00bb \u2014 le prix indiqu\u00e9 est un minimum ; r\u00e9servable en ligne, prix final ajust\u00e9 \u00e0 l\u2019encaissement</span></label>';
-
+  h += '<div class="lxe-bloc">'+LXE.titre("Prix");
+  h += '<label class="lxe-case long"><input type="checkbox" id="fcDevis" '+(d.devis?'checked':'')+' onchange="window._forfaitDraft.devis=this.checked;if(this.checked)window._forfaitDraft.apartir=false;_renderForfaitComposer()"><span>Prix sur devis \u2014 prix convenu avec le client et saisi \u00e0 l\u2019encaissement (\u00ab Sur devis \u00bb sur le site, r\u00e9servation par demande)</span></label>';
+  h += '<label class="lxe-case long" style="margin-top:8px"><input type="checkbox" id="fcAPartir" '+(d.apartir?'checked':'')+' onchange="window._forfaitDraft.apartir=this.checked;if(this.checked)window._forfaitDraft.devis=false;_renderForfaitComposer()"><span>Prix \u00ab \u00e0 partir de \u00bb \u2014 le prix indiqu\u00e9 est un minimum ; r\u00e9servable en ligne, prix final ajust\u00e9 \u00e0 l\u2019encaissement</span></label>';
+  h += '</div>';
+  h += '</div><div>'; // seconde colonne sur grand écran : composition
   // === COMPOSITION ===
-  h += '<div style="margin-bottom:14px">';
-  h += '<div style="font-size:11px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Composition (étapes du forfait)</div>';
-
+  h += LXE.titre("Composition", "\u00e9tapes du forfait", "lxe-compo");
   if(!d.steps.length){
-    h += '<div style="padding:18px;background:rgba(255,255,255,.03);border:1px dashed rgba(255,255,255,.1);border-radius:10px;text-align:center;color:var(--text3);font-size:13px">Ajoutez au moins une prestation ci-dessous</div>';
+    h += '<div class="lxe-vide" style="padding:18px 14px;border:1px dashed var(--lxe-l2);border-radius:var(--lxe-r2)">Ajoutez au moins une prestation ci-dessous</div>';
   } else {
+    h += '<div class="lxe-etapes">';
     for(var k=0; k<d.steps.length; k++){
       var st = d.steps[k];
       var isPause = st.type === "pause";
-      var bg = isPause ? 'rgba(255,152,0,.08)' : 'rgba(74,222,128,.06)';
-      var borderC = isPause ? 'rgba(255,152,0,.3)' : 'rgba(74,222,128,.25)';
-      var labelC = isPause ? '#ff9800' : '#4ade80';
-
-      h += '<div style="display:flex;align-items:center;gap:8px;padding:10px;background:'+bg+';border:1px solid '+borderC+';border-radius:10px;margin-bottom:6px">';
-      // Up/Down arrows
-      h += '<div style="display:flex;flex-direction:column;gap:2px">';
-      h += '<button onclick="_forfaitMoveStep('+k+',-1)" '+(k===0?'disabled':'')+' style="width:22px;height:18px;border:none;background:rgba(255,255,255,.06);color:#fff;cursor:'+(k===0?'not-allowed':'pointer')+';border-radius:4px;font-size:10px;'+(k===0?'opacity:.3':'')+'">▲</button>';
-      h += '<button onclick="_forfaitMoveStep('+k+',1)" '+(k===d.steps.length-1?'disabled':'')+' style="width:22px;height:18px;border:none;background:rgba(255,255,255,.06);color:#fff;cursor:'+(k===d.steps.length-1?'not-allowed':'pointer')+';border-radius:4px;font-size:10px;'+(k===d.steps.length-1?'opacity:.3':'')+'">▼</button>';
+      h += '<div class="lxe-etape'+(isPause?' pause':'')+'">';
+      h += '<div class="lxe-ord">';
+      h += '<button type="button" class="lxe-ico lxe-tactile" onclick="_forfaitMoveStep('+k+',-1)" '+(k===0?'disabled':'')+' title="Monter" aria-label="Monter">'+LXE.i("haut")+'</button>';
+      h += '<button type="button" class="lxe-ico lxe-tactile" onclick="_forfaitMoveStep('+k+',1)" '+(k===d.steps.length-1?'disabled':'')+' title="Descendre" aria-label="Descendre">'+LXE.i("bas")+'</button>';
       h += '</div>';
-
-      h += '<div style="flex:1;min-width:0">';
+      h += '<div class="lxe-m">';
       if(isPause){
-        h += '<div style="font-weight:700;font-size:13px;color:'+labelC+'">Pause</div>';
-        h += '<div style="font-size:11px;color:var(--text3)">Le collaborateur peut s\'occuper d\'un autre client</div>';
+        h += '<div class="lxe-n"><span class="pt" style="background:#f0b35a"></span>Pause</div>';
+        h += '<div class="lxe-s">Le collaborateur peut s\'occuper d\'un autre client</div>';
       } else {
         // Resolve current name from SVC (in case service was renamed)
         var currentSvc = st.sId ? gS(st.sId) : null;
-        var displayName = currentSvc ? currentSvc.n : (st.name || 'Prestation supprimée');
-        h += '<div style="font-weight:700;font-size:13px;color:'+labelC+'">'+displayName+'</div>'; // 7.0.14 : pictogramme du métier (émoji) retiré à l'affichage
+        var displayName = currentSvc ? currentSvc.n : (st.name || 'Prestation supprim\u00e9e');
+        h += '<div class="lxe-n"><span class="pt" style="background:#7fd0a0"></span><span>'+displayName+'</span></div>';
         if(currentSvc){
-          h += '<div style="font-size:11px;color:var(--text3)">'+lxEurEcran((Number(currentSvc.p)||0))+' (prix individuel)</div>';
+          h += '<div class="lxe-s">'+lxEurEcran((Number(currentSvc.p)||0))+' (prix individuel)</div>';
         } else if(st.sId){
-          h += '<div style="font-size:11px;color:#f87171">Service supprimé du catalogue</div>';
+          h += '<div class="lxe-s" style="color:var(--lxe-rouge)!important">Service supprim\u00e9 du catalogue</div>';
         }
       }
       h += '</div>';
-
-      // Duration controls
-      h += '<div style="display:flex;align-items:center;gap:4px">';
-      // Durée éditable : -/+ par 5min OU saisie manuelle (12, 23, 37 min...)
-      h += '<button onclick="_forfaitStepDur('+k+',-5)" style="width:24px;height:24px;border-radius:5px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.04);color:#fff;cursor:pointer;font-weight:700">-</button>';
-      h += '<input type="number" min="1" step="1" value="'+(st.duration||0)+'" oninput="_forfaitSetDur('+k+',this.value)" style="width:48px;height:26px;text-align:center;font-weight:700;font-size:12px;border:1px solid rgba(255,255,255,.1);border-radius:5px;background:rgba(255,255,255,.06);color:#fff;padding:0 4px">';
-      h += '<span style="font-size:10px;color:var(--text3);margin-left:2px">min</span>';
-      h += '<button onclick="_forfaitStepDur('+k+',5)" style="width:24px;height:24px;border-radius:5px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.04);color:#fff;cursor:pointer;font-weight:700;margin-left:2px">+</button>';
+      // Durée éditable : -/+ par 5 min OU saisie manuelle
+      h += '<div class="lxe-dur">';
+      h += '<button type="button" class="lxe-ico lxe-tactile" onclick="_forfaitStepDur('+k+',-5)" title="5 minutes de moins" aria-label="5 minutes de moins">'+LXE.i("moins")+'</button>';
+      h += '<input type="number" min="1" step="1" value="'+(st.duration||0)+'" oninput="_forfaitSetDur('+k+',this.value)" aria-label="Dur\u00e9e en minutes">';
+      h += '<span>min</span>';
+      h += '<button type="button" class="lxe-ico lxe-tactile" onclick="_forfaitStepDur('+k+',5)" title="5 minutes de plus" aria-label="5 minutes de plus">'+LXE.i("plus")+'</button>';
       h += '</div>';
-
-      // Remove
-      h += '<button onclick="_forfaitDelStep('+k+')" style="border:none;background:none;color:#f87171;cursor:pointer;padding:4px;font-size:18px" title="Retirer">×</button>';
+      h += '<button type="button" class="lxe-ico danger lxe-tactile lxe-x" onclick="_forfaitDelStep('+k+')" title="Retirer" aria-label="Retirer">'+LXE.i("fermer")+'</button>';
       h += '</div>';
     }
+    h += '</div>';
   }
-
   // Boutons d'ajout
-  h += '<div style="display:flex;gap:8px;margin-top:8px">';
-  h += '<button onclick="_forfaitOpenSvcPicker()" style="flex:2;padding:10px;border:1px dashed rgba(74,222,128,.4);border-radius:10px;background:rgba(74,222,128,.05);color:#4ade80;font-weight:700;font-size:13px;cursor:pointer">+ Ajouter une prestation</button>';
-  h += '<button onclick="_forfaitAddPause()" style="flex:1;padding:10px;border:1px dashed rgba(255,152,0,.4);border-radius:10px;background:rgba(255,152,0,.06);color:#ff9800;font-weight:700;font-size:13px;cursor:pointer">+ Pause</button>';
+  h += '<div style="display:flex;gap:8px;margin-top:10px">';
+  h += '<button type="button" class="lxe-btn" style="flex:2;justify-content:center" onclick="_forfaitOpenSvcPicker()">'+LXE.i("plus")+'<span>Ajouter une prestation</span></button>';
+  h += '<button type="button" class="lxe-btn" style="flex:1;justify-content:center" onclick="_forfaitAddPause()">'+LXE.i("plus")+'<span>Pause</span></button>';
   h += '</div>';
-  h += '</div>';
-
   // Total
-  h += '<div style="display:flex;justify-content:space-between;align-items:center;padding:12px;background:rgba(212,168,67,.08);border-radius:10px;margin-bottom:14px">';
-  h += '<span style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text3)">Durée totale</span>';
-  h += '<strong style="font-size:18px;color:var(--gold)">'+totalDur+' min</strong>';
-  h += '</div>';
-
+  h += '<div class="lxe-total"><span>Dur\u00e9e totale</span><span class="lxe-val">'+totalDur+' min</span></div>';
+  h += '</div></div>';
   // Actions
   h += '<div class="lxe-barre">';
   h += '<button onclick="window._forfaitDraft=null;cM()" type="button" class="lxe-btn">Annuler</button>';
   var saveDisabled = !d.name || (!d.price && !d.devis) || !d.steps.length; // 2026-10-15 : sur devis = prix facultatif
-  h += '<button onclick="_forfaitSave()" '+(saveDisabled?'disabled':'')+' type="button" class="lxe-btn-or">'+(d.editId?'Enregistrer':'Créer le forfait')+'</button>';
+  h += '<button onclick="_forfaitSave()" '+(saveDisabled?'disabled':'')+' type="button" class="lxe-btn-or">'+(d.editId?'Enregistrer':'Cr\u00e9er le forfait')+'</button>';
   h += '</div>';
   h += '</div>';
 
@@ -22147,28 +22204,26 @@ function _forfaitOpenSvcPicker(){
     return !s.phases || s.phases.length <= 1;
   });
 
-  var h = '<div class="mbox" style="max-width:460px;max-height:80vh;overflow-y:auto"><h2>Ajouter une prestation</h2>';
-  h += '<div style="font-size:12px;color:var(--text3);margin-bottom:14px">Sélectionnez dans votre catalogue</div>';
-
+  // contre-vérification 7.0.14 : choix d'une prestation au style Écrin (AFFICHAGE seulement ; mêmes gestionnaires _forfaitAddSvc et
+  // _renderForfaitComposer, même liste, même tri par famille)
+  var h = '<div class="mbox lxe-m" style="max-width:480px;max-height:80vh;overflow-y:auto"><h2>'+LXE.i("plus")+'Ajouter une prestation</h2>';
+  h += '<div class="lxe-intro">S\u00e9lectionnez dans votre catalogue</div>';
   if(!simpleSvc.length){
-    h += '<div style="padding:20px;text-align:center;color:var(--text3);font-size:13px">Aucune prestation simple. Créez-en d\'abord depuis l\'onglet Prestations.</div>';
-    h += '<button onclick="_renderForfaitComposer()" style="width:100%;margin-top:12px;padding:12px;border:1px solid rgba(255,255,255,.1);border-radius:10px;background:rgba(255,255,255,.04);color:#fff;font-weight:600;cursor:pointer">Retour</button>';
+    h += '<div class="lxe-vide">Aucune prestation simple. Cr\u00e9ez-en d\'abord depuis l\'onglet Prestations.</div>';
+    h += '<div class="lxe-barre"><button type="button" class="lxe-btn" onclick="_renderForfaitComposer()">Retour</button></div>';
   } else {
-    h += '<div style="display:flex;flex-direction:column;gap:6px;max-height:55vh;overflow-y:auto;margin-bottom:14px">';
     var byCat = {};
     simpleSvc.forEach(function(s){ var c=s.cat||"Autre"; (byCat[c]=byCat[c]||[]).push(s); });
     Object.keys(byCat).sort().forEach(function(cat){
-      h += '<div style="font-size:11px;font-weight:700;color:var(--gold);text-transform:uppercase;letter-spacing:.5px;margin:8px 0 4px">'+cat+'</div>';
+      h += LXE.titre(cat);
+      h += '<div class="lxe-choix-l">';
       byCat[cat].forEach(function(s){
         var dur = (s.phases && s.phases[0]) ? s.phases[0].d : 15;
-        h += '<button onclick="_forfaitAddSvc('+s.id+')" style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border:1px solid rgba(255,255,255,.06);border-radius:10px;background:rgba(255,255,255,.03);color:#fff;cursor:pointer;text-align:left;gap:10px">';
-        h += '<span style="flex:1;font-size:13px">'+(s.n||'-')+' <span style="color:var(--text3);font-size:11px">· '+dur+' min</span></span>';
-        h += '<strong style="color:var(--gold);font-size:13px">'+lxEurEcran((Number(s.p)||0))+'</strong>';
-        h += '</button>';
+        h += '<button type="button" onclick="_forfaitAddSvc('+s.id+')"><span>'+(s.n||'-')+'<small>'+dur+' min</small></span><span class="lxe-p">'+lxEurEcran((Number(s.p)||0))+'</span></button>';
       });
+      h += '</div>';
     });
-    h += '</div>';
-    h += '<button onclick="_renderForfaitComposer()" style="width:100%;padding:12px;border:1px solid rgba(255,255,255,.1);border-radius:10px;background:rgba(255,255,255,.04);color:#fff;font-weight:600;cursor:pointer">Annuler</button>';
+    h += '<div class="lxe-barre"><button type="button" class="lxe-btn" onclick="_renderForfaitComposer()">Annuler</button></div>';
   }
   h += '</div>';
   document.getElementById("modal").innerHTML = '<div class="mbg" onclick="_renderForfaitComposer()"><div onclick="event.stopPropagation()">'+h+'</div></div>';
@@ -22320,14 +22375,13 @@ function rServices(){
   // Familles (catégories) : CATS_SVC directement (une famille sans prestation simple reste affichée)
   var catsS = (window.CATS_SVC && window.CATS_SVC.length) ? window.CATS_SVC : [];
   if(aCat && catsS.indexOf(aCat) < 0) aCat = catsS[0] || "";
-  h+=LXE.titre("Famille","\u25c0 \u25b6 pour r\u00e9ordonner");
+  h+=LXE.titre("Famille",LXE.i("gauche","p")+LXE.i("droite","p")+" pour r\u00e9ordonner"); // contre-vérification 7.0.14 : flèches en pictogrammes
   h+=_lxeFamilles(catsS, aCat, "svc", false);
   // Color picker for current category
   var _cc=SVCCOLORS[aCat]||{bg:"#f0f0f0",border:"#999"};
-  h+='<div style="display:flex;align-items:center;gap:10px;margin:10px 0 4px;padding:6px 6px 6px 12px;border:1px solid var(--lxe-l2);border-radius:var(--lxe-r2);background:var(--lxe-champ);font-size:13px;color:var(--lxe-txt2)">';
-  h+='<span style="width:20px;height:20px;border-radius:6px;background:'+_cc.bg+';border:2px solid '+_cc.border+';flex:none"></span>';
-  h+='<span style="flex:1">Couleur planning</span>';
-  h+='<input type="color" value="'+_cc.border+'" aria-label="Couleur planning" title="Changer la couleur planning" style="width:40px;height:40px;border:1px solid var(--lxe-l2);padding:3px;cursor:pointer;border-radius:9px;background:var(--lxe-card)" onchange="setCatColor(\''+aCat.replace(/'/g,"\\\'")+'\',this.value);go(\'services\')">';
+  // contre-vérification 7.0.14 : une seule pastille de couleur (le sélecteur lui-même) et « Changer » ; même champ, même onchange
+  h+='<div class="lxe-couleur"><span>Couleur planning</span>';
+  h+='<label title="Changer la couleur planning"><input type="color" value="'+_cc.border+'" aria-label="Couleur planning" onchange="setCatColor(\''+aCat.replace(/'/g,"\\\'")+'\',this.value);go(\'services\')">Changer</label>';
   h+='</div>';
   // Services in selected category (only single-phase = services simples) ; tri : ordre personnalisé (NULL en dernier) puis nom
   var svcs=SVC.filter(function(s){return s.cat===aCat && (!s.phases || s.phases.length<=1)})
@@ -22557,6 +22611,14 @@ function addForfaitService(){
 // addService \u2014 modal pour cr\u00e9er une PRESTATION SIMPLE (pas de pauses).
 // Les pauses appartiennent uniquement aux forfaits (composer d\u00e9di\u00e9).
 // Une prestation = 1 nom + 1 prix + 1 dur\u00e9e + 1 famille.
+// contre-vérification 7.0.14 : cases « Prix sur devis » / « à partir de » des fiches au style Écrin. Mêmes textes, mêmes identifiants et
+// même gestionnaire (_lxPrixOptExcl) que _lxPrixAPartirCase et la case « devis » d'origine ; seule la présentation change.
+function _lxeCasePrixDevis(id, autreId, coche){
+  return '<label class="lxe-case long"><input type="checkbox" id="'+id+'" '+(coche?'checked':'')+' onchange="_lxPrixOptExcl(this,\''+autreId+'\')"><span>Prix sur devis \u2014 pas de prix fixe : le prix est convenu avec le client et saisi \u00e0 l\u2019encaissement (affich\u00e9 \u00ab Sur devis \u00bb sur le site, r\u00e9servation par demande)</span></label>';
+}
+function _lxeCasePrixAPartir(id, autreId, coche){
+  return '<label class="lxe-case long" style="margin-top:8px"><input type="checkbox" id="'+id+'" '+(coche?'checked':'')+' onchange="_lxPrixOptExcl(this,\''+autreId+'\')"><span>Prix \u00ab \u00e0 partir de \u00bb \u2014 le prix indiqu\u00e9 est un minimum (affich\u00e9 \u00ab \u00e0 partir de \u2026 \u00bb sur le site, r\u00e9servable en ligne, acompte calcul\u00e9 sur ce minimum) ; le prix final est ajust\u00e9 \u00e0 l\u2019encaissement</span></label>';
+}
 function addService(){
   var labLab = (typeof getCollabLabel==="function") ? getCollabLabel().toLowerCase() : "professionnel";
   var defDur = window._newSvcDur || 30;
@@ -22564,37 +22626,38 @@ function addService(){
   var defPrice = window._newSvcPrice || 30;
   var defCat = aCat || (CATS && CATS[0]) || "";
 
-  // Refonte 2026-05-07 v5 : modal au style page premium (helper lxModalShell)
-  var body = '<div style="font-family:var(--f1,Georgia,serif);font-size:11px;color:rgba(255,255,255,.5);text-align:center;margin-bottom:18px;font-style:italic;letter-spacing:.5px;line-height:1.5">Une prestation simple \u2014 pour un forfait multi-\u00e9tapes,<br>utilisez l\'onglet Forfaits</div>';
-  body += lxInputField({label:"Nom",id:"nsName",value:defName,placeholder:"Ex: "+getMetierTxt().svc});
-  body += '<div style="display:flex;gap:10px;margin-bottom:14px">';
-  body += '<div style="flex:1.2"><label style="display:block;font-family:var(--f1,Georgia,serif);font-size:10px;color:rgba(212,168,67,.6);letter-spacing:2px;text-transform:uppercase;margin-bottom:6px">Prix (\u20ac)</label><input id="nsPrice" type="number" min="0" step="1" value="'+defPrice+'" style="width:100%;background:rgba(0,0,0,.35);border:1px solid rgba(212,168,67,.2);border-radius:6px;color:#e8c873;font-family:var(--f1,Georgia,serif);font-size:22px;font-weight:500;text-align:center;padding:14px;box-sizing:border-box"></div>';
-  body += '<div style="flex:1"><label style="display:block;font-family:var(--f1,Georgia,serif);font-size:10px;color:rgba(212,168,67,.6);letter-spacing:2px;text-transform:uppercase;margin-bottom:6px">Dur\u00e9e (min)</label><input id="nsDur" type="number" min="0" step="5" value="'+defDur+'" style="width:100%;background:rgba(0,0,0,.35);border:1px solid rgba(212,168,67,.2);border-radius:6px;color:#fff;font-family:var(--f1,Georgia,serif);font-size:22px;font-weight:500;text-align:center;padding:14px;box-sizing:border-box" title="0 = suppl\u00e9ment sans impact planning"></div>';
+  // contre-vérification 7.0.14 : fiche réécrite avec la charte Écrin (AFFICHAGE seulement) — mêmes champs et identifiants (nsName,
+  // nsPrice, nsDur, nsCat, nsCatGenre, nsShowSite, nsBookOnline, nsDevis, nsAPartir), mêmes gestionnaires, même enregistrement (doAddService).
+  var body = '<div class="lxe-intro">Une prestation simple \u2014 pour un forfait multi-\u00e9tapes, utilisez l\'onglet Forfaits</div>';
+  body += '<div class="lxe-2col"><div>';
+  body += '<div class="lxe-fg"><label class="lxe-lib" for="nsName">Nom</label><input id="nsName" type="text" value="'+String(defName).replace(/"/g,'&quot;')+'" placeholder="'+("Ex: "+getMetierTxt().svc).replace(/"/g,'&quot;')+'"></div>';
+  body += '<div class="lxe-grille2">';
+  body += '<div class="lxe-fg"><label class="lxe-lib" for="nsPrice">Prix (\u20ac)</label><input id="nsPrice" type="number" min="0" step="1" value="'+defPrice+'" class="lxe-champ-prix"></div>';
+  body += '<div class="lxe-fg"><label class="lxe-lib" for="nsDur">Dur\u00e9e (min)</label><input id="nsDur" type="number" min="0" step="5" value="'+defDur+'" class="lxe-champ-prix" style="color:var(--lxe-txt)!important" title="0 = suppl\u00e9ment sans impact planning"></div>';
   body += '</div>';
-  body += '<div style="margin-bottom:14px"><label style="display:block;font-family:var(--f1,Georgia,serif);font-size:10px;color:rgba(212,168,67,.6);letter-spacing:2px;text-transform:uppercase;margin-bottom:6px">Famille</label><select id="nsCat" style="width:100%;background:rgba(0,0,0,.35);border:1px solid rgba(212,168,67,.2);border-radius:6px;color:#fff;font-family:var(--f1,Georgia,serif);font-size:14px;padding:12px 14px">';
+  body += '<div class="lxe-fg"><label class="lxe-lib" for="nsCat">Famille</label><select id="nsCat">';
   for(var i=0;i<CATS.length;i++) body += '<option value="'+CATS[i]+'"'+(CATS[i]===defCat?' selected':'')+'>'+CATS[i]+'</option>';
   body += '</select></div>';
-  // FIX 2026-05-13 : Genre pour les stats (H/F/E ou auto = depuis le client)
-  body += '<div style="margin-bottom:14px"><label style="display:block;font-family:var(--f1,Georgia,serif);font-size:10px;color:rgba(212,168,67,.6);letter-spacing:2px;text-transform:uppercase;margin-bottom:6px">Genre pour les stats</label><select id="nsCatGenre" style="width:100%;background:rgba(0,0,0,.35);border:1px solid rgba(212,168,67,.2);border-radius:6px;color:#fff;font-family:var(--f1,Georgia,serif);font-size:14px;padding:12px 14px">';
+  body += '<div class="lxe-fg"><label class="lxe-lib" for="nsCatGenre">Genre pour les stats</label><select id="nsCatGenre">';
   body += '<option value="">Auto (selon le client du ticket)</option>';
   body += '<option value="H">Homme</option>';
   body += '<option value="F">Femme</option>';
   body += '<option value="E">Enfant / Ado</option>';
-  body += '</select><div style="font-size:10px;color:rgba(255,255,255,.4);margin-top:4px;font-style:italic">Tag cette prestation comme Homme/Femme/Enfant pour les stats CA, même si payée sur le compte d\'un autre client.</div></div>';
-  // Toggles couleurs s\u00e9mantiques pr\u00e9serv\u00e9es
-  body += '<div style="display:flex;gap:10px;margin:8px 0 6px">';
-  body += '<label style="flex:1;display:flex;align-items:center;gap:10px;padding:12px;border:1px solid rgba(96,165,250,.3);border-radius:6px;cursor:pointer;font-size:12px;background:rgba(96,165,250,.06);color:#93c5fd;font-family:var(--f1,Georgia,serif);letter-spacing:.5px"><input type="checkbox" id="nsShowSite" checked style="width:16px;height:16px;cursor:pointer;accent-color:#60a5fa"> \u25cf Visible sur le site</label>';
-  body += '<label style="flex:1;display:flex;align-items:center;gap:10px;padding:12px;border:1px solid rgba(74,222,128,.3);border-radius:6px;cursor:pointer;font-size:12px;background:rgba(74,222,128,.06);color:#7fc97f;font-family:var(--f1,Georgia,serif);letter-spacing:.5px"><input type="checkbox" id="nsBookOnline" checked style="width:16px;height:16px;cursor:pointer;accent-color:#4ade80"> \u25cf R\u00e9servable en ligne</label>';
+  body += '</select><div class="lxe-note">Tag cette prestation comme Homme/Femme/Enfant pour les stats CA, m\u00eame si pay\u00e9e sur le compte d\'un autre client.</div></div>';
+  body += '</div><div>';
+  body += '<div class="lxe-bloc lxe-bloc1">'+LXE.titre("En ligne");
+  body += '<label class="lxe-case"><input type="checkbox" id="nsShowSite" checked>Visible sur le site</label>';
+  body += '<label class="lxe-case"><input type="checkbox" id="nsBookOnline" checked>R\u00e9servable en ligne</label>';
   body += '</div>';
-  body += '<label style="display:flex;align-items:flex-start;gap:10px;padding:12px;margin-top:10px;border:1px solid rgba(255,255,255,.08);border-radius:6px;cursor:pointer;font-size:12px;line-height:1.45"><input type="checkbox" id="nsDevis" onchange="_lxPrixOptExcl(this,\'nsAPartir\')" style="margin-top:2px;width:16px;height:16px;flex:0 0 16px"><span>Prix sur devis \u2014 pas de prix fixe : le prix est convenu avec le client et saisi \u00e0 l\u2019encaissement (affich\u00e9 \u00ab Sur devis \u00bb sur le site, r\u00e9servation par demande)</span></label>';
-  body += _lxPrixAPartirCase("nsAPartir","nsDevis",false); // 2026-10-15 : prix « à partir de » (prix = minimum)
-  // Boutons custom (Annuler reset les vars + Cr\u00e9er)
-  var footer = '<div style="display:flex;gap:10px;flex:1">';
-  footer += '<button onclick="window._newSvcName=null;window._newSvcPrice=null;window._newSvcDur=null;cM()" type="button" class="lxe-btn" style="flex:1">Annuler</button>';
-  footer += '<button onclick="doAddService()" type="button" class="lxe-btn-or" style="flex:1.6">Cr\u00e9er</button>';
-  footer += '</div>';
+  body += '<div class="lxe-bloc">'+LXE.titre("Prix");
+  body += _lxeCasePrixDevis("nsDevis","nsAPartir",false);
+  body += _lxeCasePrixAPartir("nsAPartir","nsDevis",false);
+  body += '</div>';
+  body += '</div></div>';
+  var footer = '<button onclick="window._newSvcName=null;window._newSvcPrice=null;window._newSvcDur=null;cM()" type="button" class="lxe-btn">Annuler</button>';
+  footer += '<button onclick="doAddService()" type="button" class="lxe-btn-or">Cr\u00e9er</button>';
 
-  lxShowModal(lxModalShell({surtitle:"Cr\u00e9ation", title:"Nouvelle prestation", body:body, footer:footer, ecrin:true, ico:"plus", maxWidth:"520px"}));
+  lxShowModal(lxModalShell({surtitle:"Cr\u00e9ation", title:"Nouvelle prestation", body:body, footer:footer, ecrin:true, ico:"plus", maxWidth:"600px", cl:"lxe-fiche"}));
   setTimeout(function(){var n=document.getElementById("nsName");if(n&&!n.value)n.focus();},100);
 }
 
@@ -22644,43 +22707,39 @@ function editService(id){
   // Service simple : dur\u00e9e = phases[0].d ou 30 par d\u00e9faut
   var dur = (sv.phases && sv.phases[0] && sv.phases[0].d) || 30;
 
-  // Refonte 2026-05-07 v4 : modal au style page (noir+or premium, s\u00e9rifs, liser\u00e9s, sans emoji)
-  // 24/12/2026 (7.0.14, Écrin vague 1) : fenêtre au style Écrin (mêmes champs, mêmes identifiants, mêmes gestionnaires)
-  var htm='<div class="mbox lxe-m" style="max-width:520px;margin:auto">';
-  htm+='<div>';
+  // contre-vérification 7.0.14 : fiche réécrite avec la charte Écrin (AFFICHAGE seulement) — mêmes champs et identifiants (esName,
+  // esPrice, esDur, esCat, esCatGenre, esShowSite, esBookOnline, esDevis, esAPartir), mêmes gestionnaires, même enregistrement (doEditService).
+  var _svGenre = sv.catGenre || '';
+  var htm='<div class="mbox lxe-m lxe-fiche" style="margin:auto;max-height:90vh;overflow-y:auto">';
   htm+='<h2>'+LXE.i("crayon")+'Modifier la prestation</h2>';
-  // S\u00e9parateur orn\u00e9 centr\u00e9
-  // Champ Nom
-  htm+='<div style="margin-bottom:14px"><label style="display:block;font-family:var(--f1,Georgia,serif);font-size:10px;color:rgba(212,168,67,.6);letter-spacing:2px;text-transform:uppercase;margin-bottom:6px">Nom</label><input id="esName" value="'+(sv.n||"").replace(/"/g,'&quot;')+'" style="width:100%;background:rgba(0,0,0,.35);border:1px solid rgba(212,168,67,.2);border-radius:6px;color:#fff;font-family:var(--f1,Georgia,serif);font-size:14px;padding:12px 14px;letter-spacing:.3px"></div>';
-  // Prix + Dur\u00e9e
-  htm+='<div style="display:flex;gap:10px;margin-bottom:14px">';
-  htm+='<div style="flex:1.2"><label style="display:block;font-family:var(--f1,Georgia,serif);font-size:10px;color:rgba(212,168,67,.6);letter-spacing:2px;text-transform:uppercase;margin-bottom:6px">Prix (\u20ac)</label><input type="number" id="esPrice" value="'+sv.p+'" min="0" step="1" style="width:100%;background:rgba(0,0,0,.35);border:1px solid rgba(212,168,67,.2);border-radius:6px;color:#e8c873;font-family:var(--f1,Georgia,serif);font-size:22px;font-weight:500;text-align:center;padding:14px"></div>';
-  htm+='<div style="flex:1"><label style="display:block;font-family:var(--f1,Georgia,serif);font-size:10px;color:rgba(212,168,67,.6);letter-spacing:2px;text-transform:uppercase;margin-bottom:6px">Dur\u00e9e (min)</label><input type="number" id="esDur" value="'+dur+'" min="0" step="5" style="width:100%;background:rgba(0,0,0,.35);border:1px solid rgba(212,168,67,.2);border-radius:6px;color:#fff;font-family:var(--f1,Georgia,serif);font-size:22px;font-weight:500;text-align:center;padding:14px" title="0 = suppl\u00e9ment sans impact planning"></div>';
+  htm+='<div class="lxe-2col"><div>';
+  htm+='<div class="lxe-fg"><label class="lxe-lib" for="esName">Nom</label><input id="esName" value="'+(sv.n||"").replace(/"/g,'&quot;')+'"></div>';
+  htm+='<div class="lxe-grille2">';
+  htm+='<div class="lxe-fg"><label class="lxe-lib" for="esPrice">Prix (\u20ac)</label><input type="number" id="esPrice" value="'+sv.p+'" min="0" step="1" class="lxe-champ-prix"></div>';
+  htm+='<div class="lxe-fg"><label class="lxe-lib" for="esDur">Dur\u00e9e (min)</label><input type="number" id="esDur" value="'+dur+'" min="0" step="5" class="lxe-champ-prix" style="color:var(--lxe-txt)!important" title="0 = suppl\u00e9ment sans impact planning"></div>';
   htm+='</div>';
-  // Famille
-  htm+='<div style="margin-bottom:14px"><label style="display:block;font-family:var(--f1,Georgia,serif);font-size:10px;color:rgba(212,168,67,.6);letter-spacing:2px;text-transform:uppercase;margin-bottom:6px">Famille</label><select id="esCat" style="width:100%;background:rgba(0,0,0,.35);border:1px solid rgba(212,168,67,.2);border-radius:6px;color:#fff;font-family:var(--f1,Georgia,serif);font-size:14px;padding:12px 14px">';
+  htm+='<div class="lxe-fg"><label class="lxe-lib" for="esCat">Famille</label><select id="esCat">';
   for(var i=0;i<CATS.length;i++) htm+='<option value="'+CATS[i]+'"'+(CATS[i]===sv.cat?' selected':'')+'>'+CATS[i]+'</option>';
   htm+='</select></div>';
-  // FIX 2026-05-13 : Genre pour les stats
-  var _svGenre = sv.catGenre || '';
-  htm+='<div style="margin-bottom:14px"><label style="display:block;font-family:var(--f1,Georgia,serif);font-size:10px;color:rgba(212,168,67,.6);letter-spacing:2px;text-transform:uppercase;margin-bottom:6px">Genre pour les stats</label><select id="esCatGenre" style="width:100%;background:rgba(0,0,0,.35);border:1px solid rgba(212,168,67,.2);border-radius:6px;color:#fff;font-family:var(--f1,Georgia,serif);font-size:14px;padding:12px 14px">';
+  htm+='<div class="lxe-fg"><label class="lxe-lib" for="esCatGenre">Genre pour les stats</label><select id="esCatGenre">';
   htm+='<option value=""'+(_svGenre===''?' selected':'')+'>Auto (selon le client du ticket)</option>';
   htm+='<option value="H"'+(_svGenre==='H'?' selected':'')+'>Homme</option>';
   htm+='<option value="F"'+(_svGenre==='F'?' selected':'')+'>Femme</option>';
   htm+='<option value="E"'+(_svGenre==='E'?' selected':'')+'>Enfant / Ado</option>';
-  htm+='</select><div style="font-size:10px;color:rgba(255,255,255,.4);margin-top:4px;font-style:italic">Permet de comptabiliser cette prestation dans la bonne section même si payée par un autre client.</div></div>';
-  // Toggles Site / R\u00e9servation \u2014 couleurs s\u00e9mantiques pr\u00e9serv\u00e9es (bleu pour site, vert pour r\u00e9sa)
-  htm+='<div style="display:flex;gap:10px;margin:8px 0 22px">';
-  htm+='<label style="flex:1;display:flex;align-items:center;gap:10px;padding:12px;border:1px solid '+(sv.showSite!==false?"rgba(96,165,250,.3)":"rgba(255,255,255,.08)")+';border-radius:6px;cursor:pointer;font-size:12px;background:'+(sv.showSite!==false?"rgba(96,165,250,.06)":"rgba(255,255,255,.02)")+';color:'+(sv.showSite!==false?"#93c5fd":"rgba(255,255,255,.5)")+';font-family:var(--f1,Georgia,serif);letter-spacing:.5px;transition:all .15s"><input type="checkbox" id="esShowSite" '+(sv.showSite!==false?"checked":"")+' style="width:16px;height:16px;cursor:pointer;accent-color:#60a5fa"> \u25cf Visible sur le site</label>';
-  htm+='<label style="flex:1;display:flex;align-items:center;gap:10px;padding:12px;border:1px solid '+(sv.bookOnline!==false?"rgba(74,222,128,.3)":"rgba(255,255,255,.08)")+';border-radius:6px;cursor:pointer;font-size:12px;background:'+(sv.bookOnline!==false?"rgba(74,222,128,.06)":"rgba(255,255,255,.02)")+';color:'+(sv.bookOnline!==false?"#7fc97f":"rgba(255,255,255,.5)")+';font-family:var(--f1,Georgia,serif);letter-spacing:.5px;transition:all .15s"><input type="checkbox" id="esBookOnline" '+(sv.bookOnline!==false?"checked":"")+' style="width:16px;height:16px;cursor:pointer;accent-color:#4ade80"> \u25cf R\u00e9servable en ligne</label>';
+  htm+='</select><div class="lxe-note">Permet de comptabiliser cette prestation dans la bonne section m\u00eame si pay\u00e9e par un autre client.</div></div>';
+  htm+='</div><div>';
+  htm+='<div class="lxe-bloc lxe-bloc1">'+LXE.titre("En ligne");
+  htm+='<label class="lxe-case"><input type="checkbox" id="esShowSite" '+(sv.showSite!==false?"checked":"")+'>Visible sur le site</label>';
+  htm+='<label class="lxe-case"><input type="checkbox" id="esBookOnline" '+(sv.bookOnline!==false?"checked":"")+'>R\u00e9servable en ligne</label>';
   htm+='</div>';
-  htm+='<label style="display:flex;align-items:flex-start;gap:10px;padding:12px;margin:-12px 0 20px;border:1px solid '+(sv.devis?"rgba(200,168,78,.45)":"rgba(255,255,255,.08)")+';border-radius:6px;cursor:pointer;font-size:12px;line-height:1.45"><input type="checkbox" id="esDevis" '+(sv.devis?'checked':'')+' onchange="_lxPrixOptExcl(this,\'esAPartir\')" style="margin-top:2px;width:16px;height:16px;flex:0 0 16px"><span>Prix sur devis \u2014 pas de prix fixe : le prix est convenu avec le client et saisi \u00e0 l\u2019encaissement (affich\u00e9 \u00ab Sur devis \u00bb sur le site, r\u00e9servation par demande)</span></label>';
-  htm+=_lxPrixAPartirCase("esAPartir","esDevis",!!sv.apartir,"margin:-8px 0 20px"); // 2026-10-15
-  // Boutons : Annuler (sobre) + Enregistrer (gradient or signature)
+  htm+='<div class="lxe-bloc">'+LXE.titre("Prix");
+  htm+=_lxeCasePrixDevis("esDevis","esAPartir",!!sv.devis);
+  htm+=_lxeCasePrixAPartir("esAPartir","esDevis",!!sv.apartir);
+  htm+='</div>';
+  htm+='</div></div>';
   htm+='<div class="lxe-barre">';
-  htm+='<button onclick="cM()" type="button" class="lxe-btn" onmouseover="this.style.background=\'rgba(255,255,255,.06)\'" onmouseout="this.style.background=\'rgba(255,255,255,.02)\'">Annuler</button>';
-  htm+='<button onclick="doEditService('+id+')" type="button" class="lxe-btn-or" onmouseover="this.style.transform=\'translateY(-1px)\';this.style.boxShadow=\'0 6px 20px rgba(212,168,67,.4)\'" onmouseout="this.style.transform=\'\';this.style.boxShadow=\'0 4px 14px rgba(212,168,67,.28)\'">Enregistrer</button>';
-  htm+='</div>';
+  htm+='<button onclick="cM()" type="button" class="lxe-btn">Annuler</button>';
+  htm+='<button onclick="doEditService('+id+')" type="button" class="lxe-btn-or">Enregistrer</button>';
   htm+='</div>';
   htm+='</div>';
 
@@ -22860,8 +22919,9 @@ function doDeleteService(id){
 
 function addCategory(){
   // Refonte 2026-05-07 v5 : modal premium (helper lxModalShell)
-  var body = lxInputField({label:"Nom de la famille",id:"ncName",value:"",placeholder:"Ex: Lissage"});
-  var footer = lxModalButtons("Cr\u00e9er", "doAddCategory()");
+  // contre-vérification 7.0.14 : champ et boutons au style Écrin (même identifiant ncName, mêmes gestionnaires cM() / doAddCategory())
+  var body = '<div class="lxe-fg"><label class="lxe-lib" for="ncName">Nom de la famille</label><input id="ncName" type="text" value="" placeholder="Ex: Lissage"></div>';
+  var footer = '<button onclick="cM()" type="button" class="lxe-btn">Annuler</button><button onclick="doAddCategory()" type="button" class="lxe-btn-or">Cr\u00e9er</button>';
   lxShowModal(lxModalShell({surtitle:"Cr\u00e9ation", title:"Nouvelle famille", body:body, footer:footer, maxWidth:"420px", ecrin:true, ico:"famille"}));
   setTimeout(function(){var n=document.getElementById("ncName");if(n)n.focus();},100);
 }
@@ -22995,31 +23055,30 @@ function deleteCategory(){
 
 
 // === PRODUCTS ===
-var prodView="list"; // grid or list — 24/12/2026 (7.0.14) : liste par d\u00e9faut (commande du dirigeant) ; la bascule vers les cartes reste m\u00e9moris\u00e9e pendant la session, comme avant (variable non enregistr\u00e9e)
+var prodView=(function(){ try{ return localStorage.getItem("lx_boutique_vue")==="grid"?"grid":"list"; }catch(_e){ return "list"; } })(); // contre-vérification 7.0.14 (décision du 24/12/2026) : choix liste / cartes mémorisé PAR APPAREIL (clé lx_boutique_vue ; absente = liste) ; grid or list — 24/12/2026 (7.0.14) : liste par d\u00e9faut (commande du dirigeant) ; la bascule vers les cartes reste m\u00e9moris\u00e9e pendant la session, comme avant (variable non enregistr\u00e9e)
 var prodTypeFilter="all";
 function showOrderList(){
   var toOrder=PRODS.filter(function(p){return p.stk<=p.stkMin;});
   if(!toOrder.length){showAlert("Aucun produit à commander","info");return;}
   toOrder.sort(function(a,b){return a.stk-b.stk;});
-  var h='<div class="mbox lxe-m" style="max-height:90vh;overflow-y:auto"><h2>'+LXE.i("commande")+'Liste de commande</h2>';
-  h+='<div style="font-size:13px;color:var(--text3);margin-bottom:12px">'+toOrder.length+' produit(s) à commander</div>';
-  h+='<table style="width:100%;border-collapse:collapse;font-size:13px">';
-  h+='<tr style="border-bottom:2px solid var(--border)"><th style="text-align:left;padding:8px 4px">Produit</th><th style="padding:8px 4px">Catégorie</th><th style="padding:8px 4px">Stock</th><th style="padding:8px 4px">Minimum</th><th style="padding:8px 4px;color:var(--gold)">À commander</th></tr>';
+  // contre-vérification 7.0.14 : liste en lignes de la charte (le tableau à cinq colonnes débordait sur téléphone) ; mêmes valeurs
+  // (stock, minimum, quantité à commander = même calcul), mêmes gestionnaires (cM, copyOrderList).
+  var h='<div class="mbox lxe-m" style="max-height:90vh;overflow-y:auto;max-width:560px"><h2>'+LXE.i("commande")+'Liste de commande</h2>';
+  h+='<div class="lxe-intro">'+toOrder.length+' produit(s) \u00e0 commander</div>';
+  h+='<div class="lxe-liste">';
   for(var i=0;i<toOrder.length;i++){
     var p=toOrder[i];var qty=Math.max(p.stkMin*2-p.stk,p.stkMin);
     var isOut=p.stk<=0;
-    h+='<tr style="border-bottom:1px solid var(--border2)">';
-    h+='<td style="padding:8px 4px;font-weight:600">'+'<span class="lxe-etat '+(isOut?"rup":"bas")+'" style="margin-right:6px">'+(isOut?"Rupture":"Stock bas")+'</span>'+p.n+'</td>';
-    h+='<td style="padding:8px 4px;text-align:center;font-size:11px">'+p.cat+'</td>';
-    h+='<td style="padding:8px 4px;text-align:center;color:'+(isOut?"var(--red)":"var(--orange)")+';font-weight:700">'+p.stk+'</td>';
-    h+='<td style="padding:8px 4px;text-align:center">'+p.stkMin+'</td>';
-    h+='<td style="padding:8px 4px;text-align:center;color:var(--gold);font-weight:800;font-size:16px">'+qty+'</td>';
-    h+='</tr>';
+    h+='<div class="lxe-ligne">';
+    h+='<div class="lxe-m"><div class="lxe-n">'+p.n+'</div>';
+    h+='<div class="lxe-s" style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px">'+LXE.etat(isOut?"Rupture":"Stock bas",isOut?"rup":"bas")+'<span>'+p.cat+' \u00b7 Stock : <b style="color:'+(isOut?"#f0a8a8":"#f3be70")+'">'+p.stk+'</b> \u00b7 Minimum : '+p.stkMin+'</span></div></div>';
+    h+='<div class="lxe-p"><small>\u00c0 commander</small>'+qty+'</div>';
+    h+='</div>';
   }
-  h+='</table>';
-  h+='<div style="display:flex;gap:8px;margin-top:16px">';
-  h+='<button class="btn" style="flex:1;background:var(--bg)" onclick="cM()">Fermer</button>';
-  h+='<button class="btn bg" style="flex:1" onclick="copyOrderList()">'+LXE.i("commande")+'Copier la liste</button>';
+  h+='</div>';
+  h+='<div class="lxe-barre">';
+  h+='<button type="button" class="lxe-btn" onclick="cM()">Fermer</button>';
+  h+='<button type="button" class="lxe-btn-or" onclick="copyOrderList()">'+LXE.i("commande")+'<span>Copier la liste</span></button>';
   h+='</div></div>';
   document.getElementById("modal").innerHTML='<div class="mbg" onclick="cM()"><div onclick="event.stopPropagation()">'+h+'</div></div>';
 }
@@ -23041,6 +23100,7 @@ function rProducts(){
   // Libellés changés (commande du dirigeant) : « PAMP » -> « Prix d'achat moyen », « Historique inv. » -> « Inventaires passés »,
   // « Ajouter » -> « Ajouter un produit », « Entrée stock » / « Sortie stock » -> « Entrée de stock » / « Sortie de stock ».
   var h='<div class="lxe lxe-page">';
+  try{ localStorage.setItem("lx_boutique_vue", prodView==="grid"?"grid":"list"); }catch(_eV){} // contre-vérification 7.0.14 : vue mémorisée sur l'appareil (affichage seulement)
   var nbSale=PRODS.filter(function(p){return p.forSale!==false;}).length;
   var nbUse=PRODS.filter(function(p){return p.forUse;}).length;
   // bouton principal (le seul doré de l'écran)
@@ -23059,7 +23119,7 @@ function rProducts(){
   h+=LXE.btn("showAllStockHistory()","mouvements","Mouvements");
   h+=LXE.btn("showInventoryHistory()","historique","Inventaires pass\u00e9s");
   h+=LXE.btn("showFournisseurManagement()","fournisseur","Fournisseurs");
-  h+=LXE.btn("lxOpenPampModal()","moyenne","Prix d\u2019achat moyen",""," title=\"Gestion du Prix d\'Achat Moyen Pond\u00e9r\u00e9 (valorisation stock comptable)\"");
+  h+=LXE.btn("lxOpenPampModal()","moyenne","Prix d\u2019achat moyen",""," title=\"Prix d\u2019achat moyen pond\u00e9r\u00e9 (valorisation du stock comptable)\"");
   h+=LXE.btn("showBulkDelete()","corbeille","Supprimer","danger"," title=\"Supprimer des produits\"");
   h+='</div>';
   // PAO/Peremption alerts
@@ -23092,7 +23152,7 @@ function rProducts(){
   if(prodTypeFilter==="sale")prods=prods.filter(function(p){return p.forSale!==false;});
   else if(prodTypeFilter==="use")prods=prods.filter(function(p){return p.forUse;});
   if(aPCat!=="all")prods=prods.filter(function(p){return p.cat===aPCat;});
-  h+=LXE.titre("Produits",prods.length+" affich\u00e9"+(prods.length>1?"s":""));
+  h+=LXE.titre("Produits",prods.length+" affich\u00e9"+(prods.length>1?"s":"")+" \u00b7 prix TTC"); // contre-vérification 7.0.14 : « TTC » une seule fois
   h+='<div class="lxe-rech">';
   h+='<label class="lxe-rech-champ">'+LXE.i("recherche")+'<input id="prodScan" placeholder="Recherche ou scan..." aria-label="Rechercher ou scanner un produit" oninput="filterProds(this.value)" onkeydown="if(event.key===\'Enter\')scanProd(this.value)"></label>';
   h+=LXE.ico("openBarcodeScanner(function(c){scanProd(c)})","scan","Scanner un code-barres");
@@ -23104,7 +23164,7 @@ function rProducts(){
     {oc:"prodTypeFilter=\'use\';go(\'products\')",lib:"Consommable",n:nbUse,on:prodTypeFilter==="use"}
   ])+'</div>';
   h+='<div class="lxe-pastilles" style="margin:10px 0 12px">';
-  h+=LXE.pastille("aPCat=\'all\';go(\'products\')","Tous",aPCat==="all");
+  h+=LXE.pastille("aPCat=\'all\';go(\'products\')","Toutes",aPCat==="all"); // contre-vérification 7.0.14 : « Toutes » (les catégories)
   for(var i=0;i<PCATS.length;i++){
     var _pc=getProdColor(PCATS[i]);
     h+=LXE.pastille("aPCat=\'"+PCATS[i].replace(/'/g,"\\'")+"\';go(\'products\')",PCATS[i],aPCat===PCATS[i],'<span class="pt" style="background:'+_pc.border+'"></span>');
@@ -23165,7 +23225,7 @@ function rProducts(){
       if(isPromoActive(p)){
         h+='<s>'+lxEurEcran(p.p)+'</s>'+lxEurEcran(p.promoPrix)+'<small>PROMO</small>';
       } else {
-        h+=lxEurEcran(p.p)+'<small>TTC</small>';
+        h+=lxEurEcran(p.p);
       }
       h+='</div>';
       h+=LXE.ico("editProd("+p.id+")","crayon","Modifier \u00ab "+_lxAttr(p.n)+" \u00bb");
@@ -23205,7 +23265,7 @@ function renderConsumption(){
   h+=LXE.ico("openBarcodeScanner(function(c){addConsoByCode(c)})","scan","Scanner un code-barres");
   h+='</div>';
   h+='<div class="lxe-pastilles" style="margin:10px 0">';
-  h+='<button type="button" class="lxe-pastille on" onclick="filterConsoList(\'\');document.getElementById(\'consoSearch\').value=\'\'"><span>Tous</span></button>';
+  h+='<button type="button" class="lxe-pastille on" onclick="filterConsoList(\'\');document.getElementById(\'consoSearch\').value=\'\'"><span>Toutes</span></button>';
   for(var i=0;i<PCATS.length;i++){
     h+='<button type="button" class="lxe-pastille" onclick="filterConsoList(\''+PCATS[i].replace(/'/g,"\\'")+'\')"><span>'+PCATS[i]+'</span></button>';
   }
@@ -23214,11 +23274,11 @@ function renderConsumption(){
   for(var i=0;i<PRODS.length;i++){
     var p=PRODS[i];
     var inList=_consumptionList.find(function(c){return c.id===p.id;});
-    h+='<div class="conso-item'+(inList?' on':'')+'" data-cat="'+p.cat+'" data-name="'+(p.n+" "+p.cat+" "+(p.cb||"")+" "+(p.cbSupp||"")).toLowerCase()+'" onclick="toggleConsoItem('+p.id+')">';
-    h+='<div class="n">'+p.n+'</div>';
-    h+='<div class="s">Stock : '+p.stk+'</div>';
-    if(inList)h+='<div class="q">'+inList.qty+' utilis\u00e9(s)</div>';
-    h+='</div>';
+    h+='<button type="button" class="conso-item'+(inList?' on':'')+'" data-cat="'+p.cat+'" data-name="'+(p.n+" "+p.cat+" "+(p.cb||"")+" "+(p.cbSupp||"")).toLowerCase()+'" onclick="toggleConsoItem('+p.id+')">'; // contre-vérification 7.0.14 : bouton (accessible au clavier), même gestionnaire
+    h+='<span class="n">'+p.n+'</span>';
+    h+='<span class="s">Stock : '+p.stk+'</span>';
+    if(inList)h+='<span class="q">'+inList.qty+' utilis\u00e9(s)</span>';
+    h+='</button>';
   }
   h+='</div>';
   if(_consumptionList.length>0){
@@ -23314,6 +23374,10 @@ var STOCK_OUT_MOTIFS=[
 function _lxePleinTete(a,b,ico,titre,intro){
   return '<h2><span class="lxe-rond" style="--a:'+a+';--b:'+b+'">'+LXE.i(ico)+'</span>'+titre+'</h2>'+(intro?'<div class="lxe-intro">'+intro+'</div>':'');
 }
+// contre-vérification 7.0.14 : même en-tête avec, à droite, le bouton de retour de l'écran (gestionnaire d'origine passé tel quel)
+function _lxeTeteRetour(a,b,ico,titre,intro,ocRetour,libRetour,icoRetour){
+  return '<div class="lxe-plein-tete"><div>'+_lxePleinTete(a,b,ico,titre,intro)+'</div>'+LXE.btn(ocRetour,icoRetour||"gauche",libRetour||"Retour")+'</div>';
+}
 // motifs : pastilles ; le libellé enregistré (m.l, repris dans les mouvements) n'est PAS modifié, seul l'émoji de tête n'est pas affiché
 function _lxeMotifs(liste, courant, ocPrefixe, ocSuffixe){
   var h='<div class="lxe-pastilles">';
@@ -23337,7 +23401,7 @@ function renderStockEntry(){
   h+='</div>';
   // Quick category filter
   h+='<div class="lxe-pastilles" style="margin:10px 0">';
-  h+='<button type="button" class="lxe-pastille on" onclick="filterEntryList(\'\');document.getElementById(\'entrySearch\').value=\'\'"><span>Tous</span></button>';
+  h+='<button type="button" class="lxe-pastille on" onclick="filterEntryList(\'\');document.getElementById(\'entrySearch\').value=\'\'"><span>Toutes</span></button>';
   for(var i=0;i<PCATS.length;i++){
     h+='<button type="button" class="lxe-pastille" onclick="filterEntryList(\''+PCATS[i]+'\')"><span>'+PCATS[i]+'</span></button>';
   }
@@ -23347,11 +23411,11 @@ function renderStockEntry(){
   for(var i=0;i<PRODS.length;i++){
     var p=PRODS[i];
     var inList=_stockEntryList.find(function(c){return c.id===p.id;});
-    h+='<div class="entry-item'+(inList?' on':'')+'" data-cat="'+p.cat+'" data-name="'+(p.n+" "+p.cat+" "+(p.cb||"")+" "+(p.cbSupp||"")).toLowerCase()+'" onclick="toggleEntryItem('+p.id+')">';
-    h+='<div class="n">'+p.n+'</div>';
-    h+='<div class="s">Stock : '+p.stk+'</div>';
-    if(inList)h+='<div class="q">+'+inList.qty+' re\u00e7u(s)</div>';
-    h+='</div>';
+    h+='<button type="button" class="entry-item'+(inList?' on':'')+'" data-cat="'+p.cat+'" data-name="'+(p.n+" "+p.cat+" "+(p.cb||"")+" "+(p.cbSupp||"")).toLowerCase()+'" onclick="toggleEntryItem('+p.id+')">'; // contre-vérification 7.0.14 : bouton (accessible au clavier), même gestionnaire
+    h+='<span class="n">'+p.n+'</span>';
+    h+='<span class="s">Stock : '+p.stk+'</span>';
+    if(inList)h+='<span class="q">+'+inList.qty+' re\u00e7u(s)</span>';
+    h+='</button>';
   }
   h+='</div>';
   // Current entry list
@@ -23373,7 +23437,7 @@ function renderStockEntry(){
       // Prix d'achat unitaire pour calcul PAMP
       h+='<label class="pu"><span>Prix achat HT/u :</span>';
       h+='<input type="number" step="0.01" min="0" value="'+c.prixUnit.toFixed(2)+'" onchange="_stockEntryList['+j+'].prixUnit=parseFloat(this.value)||0">';
-      h+='<span>\u20ac</span><span>\u2192 PAMP</span></label>';
+      h+='<span>\u20ac</span><span>\u2192 prix d\u2019achat moyen</span></label>';
       h+='</div>';
     }
   }
@@ -23416,27 +23480,21 @@ function lxOpenPampModal(){
     var stk=Number(p.stk)||0;
     return s+pamp*stk;
   },0);
-  var h='<div class="mbox lxe-m" style="max-height:90vh;overflow-y:auto"><h2>'+LXE.i("moyenne")+'Gestion du PAMP</h2>';
-  h+='<div style="font-size:12px;color:var(--text2);margin-bottom:14px;line-height:1.6">Le <strong>PAMP</strong> (Prix d\'Achat Moyen Pondéré) est calculé automatiquement à chaque entrée stock. Il sert à valoriser votre stock comptable.</div>';
-  // KPIs
-  h+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px">';
-  h+='<div style="background:rgba(76,175,80,.08);border:1px solid rgba(76,175,80,.25);border-radius:10px;padding:12px;text-align:center">';
-  h+='<div style="font-size:22px;font-weight:900;color:#66bb6a">'+nbWithPamp+' / '+PRODS.length+'</div>';
-  h+='<div style="font-size:11px;color:rgba(255,255,255,.5);text-transform:uppercase;letter-spacing:1px;margin-top:2px">Produits avec PAMP</div></div>';
-  h+='<div style="background:rgba(200,168,78,.08);border:1px solid rgba(200,168,78,.25);border-radius:10px;padding:12px;text-align:center">';
-  h+='<div style="font-size:22px;font-weight:900;color:var(--gold);font-family:var(--f1,Georgia,serif)">'+lxEurEcran(totalValue)+'</div>';
-  h+='<div style="font-size:11px;color:rgba(255,255,255,.5);text-transform:uppercase;letter-spacing:1px;margin-top:2px">Valeur stock (PAMP × qty)</div></div>';
+  // contre-vérification 7.0.14 (décision du dirigeant du 24/12/2026) : à l'écran, « PAMP » devient « prix d'achat moyen » ; fenêtre au
+  // style Écrin (plus de boutons orange / bleu). Mêmes gestionnaires (lxResetPamp('zero'), lxResetPamp('achat'), cM()), mêmes calculs.
+  var h='<div class="mbox lxe-m" style="max-height:90vh;overflow-y:auto;max-width:520px"><h2>'+LXE.i("moyenne")+'Prix d\u2019achat moyen</h2>';
+  h+='<div class="lxe-intro">Le <b style="color:var(--lxe-txt2)">prix d\u2019achat moyen</b> (pond\u00e9r\u00e9) est calcul\u00e9 automatiquement \u00e0 chaque entr\u00e9e de stock. Il sert \u00e0 valoriser votre stock comptable.</div>';
+  h+='<div class="lxe-grille2" style="gap:10px">';
+  h+='<div class="lxe-bloc" style="margin-top:0;text-align:center"><div class="lxe-val" style="font-size:22px;color:var(--lxe-txt)!important">'+nbWithPamp+' / '+PRODS.length+'</div><div class="lxe-s" style="margin-top:4px">Produits avec un prix d\u2019achat moyen</div></div>';
+  h+='<div class="lxe-bloc" style="margin-top:0;text-align:center"><div class="lxe-val" style="font-size:22px">'+lxEurEcran(totalValue)+'</div><div class="lxe-s" style="margin-top:4px">Valeur du stock (prix d\u2019achat moyen \u00d7 quantit\u00e9)</div></div>';
   h+='</div>';
-  // Section reset
-  h+='<div style="border-top:1px solid var(--border2);padding-top:14px;margin-bottom:14px">';
-  h+='<div style="font-size:13px;font-weight:800;color:var(--gold);margin-bottom:6px">Réinitialisation du PAMP</div>';
-  h+='<div style="font-size:11px;color:rgba(255,255,255,.5);margin-bottom:10px;line-height:1.5">Réinitialiser le PAMP de TOUS les produits. Choisissez la valeur de remise à zéro :</div>';
-  h+='<div style="display:flex;flex-direction:column;gap:8px">';
-  h+='<button class="btn" style="padding:14px;background:rgba(255,152,0,.1);border:1px solid rgba(255,152,0,.3);color:#ff9800;font-weight:700;font-size:13px;text-align:left" onclick="lxResetPamp(\'zero\')">Remise à zéro<div style="font-size:10px;color:rgba(255,255,255,.5);font-weight:500;margin-top:2px">Tous les PAMP repassent à 0 € (utile en début d\'année comptable)</div></button>';
-  h+='<button class="btn" style="padding:14px;background:rgba(33,150,243,.1);border:1px solid rgba(33,150,243,.3);color:#64b5f6;font-weight:700;font-size:13px;text-align:left" onclick="lxResetPamp(\'achat\')">Remise au prix d\'achat<div style="font-size:10px;color:rgba(255,255,255,.5);font-weight:500;margin-top:2px">Le PAMP devient égal au prix d\'achat HT défini dans chaque fiche produit</div></button>';
+  h+=LXE.titre("R\u00e9initialisation");
+  h+='<div class="lxe-note" style="margin:-2px 2px 10px">R\u00e9initialiser le prix d\u2019achat moyen de tous les produits. Choisissez la valeur de remise \u00e0 z\u00e9ro :</div>';
+  h+='<div class="lxe-choix-l">';
+  h+='<button type="button" onclick="lxResetPamp(\'zero\')"><span>Remise \u00e0 z\u00e9ro<small>Tous les prix d\u2019achat moyens repassent \u00e0 0 \u20ac (utile en d\u00e9but d\u2019ann\u00e9e comptable)</small></span>'+LXE.i("droite")+'</button>';
+  h+='<button type="button" onclick="lxResetPamp(\'achat\')"><span>Remise au prix d\u2019achat<small>Le prix d\u2019achat moyen devient \u00e9gal au prix d\u2019achat HT d\u00e9fini dans chaque fiche produit</small></span>'+LXE.i("droite")+'</button>';
   h+='</div>';
-  h+='</div>';
-  h+='<button class="btn bk" style="width:100%" onclick="cM()">Fermer</button>';
+  h+='<div class="lxe-barre"><button type="button" class="lxe-btn" onclick="cM()">Fermer</button></div>';
   h+='</div>';
   document.getElementById("modal").innerHTML='<div class="mbg" onclick="cM()"><div onclick="event.stopPropagation()">'+h+'</div></div>';
 }
@@ -23524,7 +23582,7 @@ function renderInventory(){
   h+='<div style="height:4px;background:#24212a;border-radius:2px;margin-top:4px;overflow:hidden"><div style="height:100%;width:'+pct+'%;background:#e8c873;border-radius:2px;transition:width .3s"></div></div>';
   // Category filter
   h+='<div class="lxe-pastilles" style="margin:14px 0 10px">';
-  h+='<button type="button" class="lxe-pastille'+(_inventoryCat==="all"?" on":"")+'" onclick="_inventoryCat=this.dataset.c;renderInventory()" data-c="all"><span>Tous</span></button>';
+  h+='<button type="button" class="lxe-pastille'+(_inventoryCat==="all"?" on":"")+'" onclick="_inventoryCat=this.dataset.c;renderInventory()" data-c="all"><span>Toutes</span></button>';
   for(var i=0;i<PCATS.length;i++){
     var cnt=_inventoryData.filter(function(d){return d.cat===PCATS[i];}).length;
     h+='<button type="button" class="lxe-pastille'+(_inventoryCat===PCATS[i]?" on":"")+'" onclick="_inventoryCat=this.dataset.c;renderInventory()" data-c="'+PCATS[i]+'"><span>'+PCATS[i]+' ('+cnt+')</span></button>';
@@ -23640,21 +23698,22 @@ function validateInventory(){
 // ===== INVENTORY HISTORY =====
 async function showInventoryHistory(){
   if(typeof _sb==="undefined"||!_sb||typeof _salonId==="undefined"||!_salonId){toast("Connexion requise","warning");return;}
-  var h='<div class="lxe lxe-skin" style="position:fixed;inset:0;z-index:999;background:#0b0b0f;overflow-y:auto"><div style="max-width:600px;width:100%;margin:0 auto;padding:0;min-height:100vh">';
-  h+='<div style="padding:20px 20px 12px;border-bottom:1px solid var(--border2);display:flex;align-items:center;justify-content:space-between">';
-  h+='<div><h2 style="color:#ce93d8;margin:0">'+LXE.i("historique")+'Historique des inventaires</h2>';
-  h+='<div style="font-size:13px;color:var(--text3);margin-top:4px">Chargement...</div></div>';
-  h+='<button onclick="cM()" style="padding:10px 16px;border-radius:10px;border:1px solid var(--border2);background:rgba(255,255,255,.06);color:#fff;font-weight:700;cursor:pointer;font-size:14px">'+LXE.i("gauche")+'Retour</button>';
-  h+='</div><div id="invHistList" style="padding:20px"></div></div></div>';
+  // contre-vérification 7.0.14 : page réécrite avec la charte Écrin (AFFICHAGE seulement) — même lecture (50 derniers inventaires),
+  // mêmes gestionnaires (cM, exportInventoryPDF(i)), même identifiant invHistList, même window._invHistoryData.
+  var h='<div class="lxe lxe-plein"><div class="lxe-plein-in etroit">';
+  h+=_lxeTeteRetour('#8a6a1c','#c8a84e','historique','Historique des inventaires','<span id="invHistNb">Chargement...</span>',"cM()");
+  h+='<div id="invHistList" style="margin-top:6px"></div><div style="height:24px"></div></div></div>';
   document.getElementById("modal").innerHTML=h;
+  var _nb=function(t){ var e=document.getElementById("invHistNb"); if(e) e.textContent=t; };
   // Load from Supabase
   try{
     var r=await _sb.from("inventaires").select("*").eq("salon_id",_salonId).order("date",{ascending:false}).limit(50);
-    if(r.error){document.getElementById("invHistList").innerHTML='<div style="text-align:center;padding:40px;color:var(--red)">Erreur: '+r.error.message+'</div>';return;}
+    if(r.error){_nb("");document.getElementById("invHistList").innerHTML='<div class="lxe-alerte rouge">'+LXE.i("alerte")+'<div>Erreur: '+r.error.message+'</div></div>';return;}
     var data=r.data||[];
     var listEl=document.getElementById("invHistList");
-    if(!data.length){listEl.innerHTML='<div style="text-align:center;padding:60px 20px;color:var(--text3)"><div style="display:flex;justify-content:center;margin-bottom:12px;color:#6f697a">'+LXE.i("inventaire","g")+'</div><div style="font-size:16px;font-weight:700;margin-bottom:8px">Aucun inventaire</div><div style="font-size:13px">Faites votre premier inventaire depuis la page Produits.</div></div>';return;}
-    var html='<div style="font-size:13px;color:var(--text3);margin-bottom:16px">'+data.length+' inventaire(s) enregistr\u00e9(s)</div>';
+    if(!data.length){_nb("");listEl.innerHTML='<div class="lxe-vide">'+LXE.i("inventaire")+'<b>Aucun inventaire</b>Faites votre premier inventaire depuis la page Produits.</div>';return;}
+    _nb(data.length+' inventaire(s) enregistr\u00e9(s)');
+    var html='';
     for(var i=0;i<data.length;i++){
       var inv=data[i];
       var d=new Date(inv.date);
@@ -23663,48 +23722,38 @@ async function showInventoryHistory(){
       var ecarts=0;var details=[];
       try{details=typeof inv.details==="string"?JSON.parse(inv.details||"[]"):(inv.details||[]);}catch(e){}
       ecarts=(inv.nb_ecarts!==null&&inv.nb_ecarts!==undefined)?inv.nb_ecarts:details.filter(function(d){return d.diff!==0;}).length;
-      var ecartColor=ecarts===0?"var(--green)":"var(--orange)";
-      var ecartIcon=""; // 7.0.14 : pictogramme couleur retiré (la couleur du texte indique déjà l'état)
-      html+='<div style="background:rgba(255,255,255,.03);border:1px solid var(--border2);border-radius:12px;padding:16px;margin-bottom:10px">';
-      html+='<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:10px">';
-      html+='<div>';
-      html+='<div style="font-size:15px;font-weight:700;color:#fff">'+dateStr+'</div>';
-      html+='<div style="font-size:12px;color:var(--text3)">\u00e0 '+timeStr+'</div>';
+      html+='<div class="lxe-bloc">';
+      html+='<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">';
+      html+='<div style="min-width:0"><div class="lxe-n" style="font-size:15px">'+dateStr.charAt(0).toUpperCase()+dateStr.slice(1)+'</div><div class="lxe-s">\u00e0 '+timeStr+'</div></div>';
+      html+='<div style="text-align:right;flex:none"><div class="lxe-n" style="font-size:13.5px">'+inv.nb_produits+' produits</div><div style="margin-top:4px">'+LXE.etat(ecarts+' \u00e9cart(s)',ecarts===0?'ok':'bas')+'</div></div>';
       html+='</div>';
-      html+='<div style="text-align:right">';
-      html+='<div style="font-size:13px;font-weight:700;color:#fff">'+inv.nb_produits+' produits</div>';
-      html+='<div style="font-size:12px;font-weight:700;color:'+ecartColor+'">'+ecartIcon+' '+ecarts+' \u00e9cart(s)</div>';
-      html+='</div></div>';
       if(inv.ecart_total!==0&&inv.ecart_total!==null){
-        html+='<div style="font-size:12px;color:var(--text3);margin-bottom:8px">\u00c9cart total: <strong style="color:'+(inv.ecart_total>=0?"#64b5f6":"var(--red)")+'">'+(inv.ecart_total>=0?"+":"")+inv.ecart_total+' unit\u00e9(s)</strong></div>';
+        html+='<div class="lxe-note">\u00c9cart total : <b style="color:'+(inv.ecart_total>=0?"#9cc0ee":"#f0a8a8")+'">'+(inv.ecart_total>=0?"+":"")+inv.ecart_total+' unit\u00e9(s)</b></div>';
       }
       // Detail of ALL products
       if(details.length>0){
-        html+='<div style="background:rgba(255,255,255,.02);border-radius:8px;padding:8px 10px;margin-bottom:10px;max-height:300px;overflow-y:auto">';
-        html+='<div style="display:flex;justify-content:space-between;padding:6px 0;font-size:11px;font-weight:700;color:var(--gold);border-bottom:1px solid var(--border2)">';
-        html+='<span>Produit</span><span>Th\u00e9o. \u2192 R\u00e9el \u2022 \u00c9cart</span></div>';
+        html+='<div style="margin-top:10px;border:1px solid var(--lxe-l1);border-radius:var(--lxe-r2);max-height:300px;overflow-y:auto">';
+        html+='<div style="display:flex;justify-content:space-between;gap:10px;padding:8px 12px;font-size:12px;font-weight:800;color:var(--lxe-sub);border-bottom:1px solid var(--lxe-l1)">';
+        html+='<span>Produit</span><span>Th\u00e9orique \u2192 r\u00e9el \u00b7 \u00e9cart</span></div>';
         for(var j=0;j<details.length;j++){
           var e=details[j];
-          var diffColor=e.diff===0?"var(--green)":e.diff>0?"#64b5f6":"var(--red)";
+          var diffColor=e.diff===0?"#9ad8b4":e.diff>0?"#9cc0ee":"#f0a8a8";
           var diffTxt=e.diff===0?"OK":(e.diff>0?"+":"")+e.diff;
-          var rowBg=e.diff!==0?"rgba(255,255,255,.02)":"transparent";
-          html+='<div style="display:flex;justify-content:space-between;padding:5px 0;font-size:12px;border-bottom:1px solid rgba(255,255,255,.03);background:'+rowBg+'">';
-          html+='<span style="color:rgba(255,255,255,.8);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+e.name+'</span>';
-          html+='<span style="flex-shrink:0;margin-left:8px"><span style="color:var(--text3)">'+e.old+' \u2192 '+e.new_val+'</span> <strong style="color:'+diffColor+';min-width:30px;display:inline-block;text-align:right">'+diffTxt+'</strong></span>';
+          html+='<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 12px;font-size:13px;border-bottom:1px solid #1c1a21">';
+          html+='<span style="color:var(--lxe-txt2);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+e.name+'</span>';
+          html+='<span style="flex-shrink:0"><span style="color:var(--lxe-sub)">'+e.old+' \u2192 '+e.new_val+'</span> <b style="color:'+diffColor+';min-width:34px;display:inline-block;text-align:right">'+diffTxt+'</b></span>';
           html+='</div>';
         }
         html+='</div>';
       }
-      // Buttons
-      html+='<div style="display:flex;gap:6px">';
-      html+='<button onclick="exportInventoryPDF('+i+')" class="btn btn-outline-gold btn-sm" style="flex:1">'+LXE.i("telecharger")+'Export PDF</button>';
-      html+='</div>';
+      html+='<div style="margin-top:12px">'+LXE.btn("exportInventoryPDF("+i+")","telecharger","Export PDF","plein")+'</div>';
       html+='</div>';
     }
     listEl.innerHTML=html;
     window._invHistoryData=data;
   }catch(e){
-    document.getElementById("invHistList").innerHTML='<div style="text-align:center;padding:40px;color:var(--red)">Erreur: '+e.message+'</div>';
+    _nb("");
+    document.getElementById("invHistList").innerHTML='<div class="lxe-alerte rouge">'+LXE.i("alerte")+'<div>Erreur: '+e.message+'</div></div>';
   }
 }
 
@@ -24003,6 +24052,9 @@ function showBulkPriceUpdate(){
   renderBulkPriceUpdate();
 }
 function renderBulkPriceUpdate(){
+  // contre-vérification 7.0.14 : page réécrite avec la charte Écrin (AFFICHAGE seulement) — mêmes filtres, mêmes gestionnaires
+  // (onchange des listes, window._bulkOp, oninput de bulkValueInput -> updateBulkPreview, bulkToggleAll, bulkToggleProduct,
+  // applyBulkPriceUpdate, Annuler), même identifiant bulkValueInput / bulkPreview, même calcul d'aperçu (calcBulkNewPrice).
   var filter=window._bulkFilter;
   var filtered=PRODS.filter(function(p){
     if(filter.cat!=="all"&&p.cat!==filter.cat)return false;
@@ -24011,81 +24063,63 @@ function renderBulkPriceUpdate(){
   });
   var allSelected=filtered.length>0&&filtered.every(function(p){return window._bulkSelected[p.id];});
   var selectedCount=filtered.filter(function(p){return window._bulkSelected[p.id];}).length;
-  
-  var h='<div class="lxe lxe-skin" style="position:fixed;inset:0;z-index:999;background:#0b0b0f;overflow-y:auto;padding:16px"><div style="max-width:700px;margin:0 auto">';
-  h+='<h2 style="color:#66bb6a">'+LXE.i("euro")+'Augmentations / Diminutions multiples</h2>';
-  h+='<div style="font-size:13px;color:var(--text3);margin-bottom:14px">S\u00e9lectionnez les produits puis appliquez une modification de prix en masse.</div>';
-  
+  var colNouv=window._bulkOp==="augmenter"?"#8fd0a8":"#f0a8a8";
+  var h='<div class="lxe lxe-plein"><div class="lxe-plein-in">';
+  h+=_lxePleinTete('#8a6a1c','#c8a84e','euro','Augmentations / Diminutions multiples','S\u00e9lectionnez les produits puis appliquez une modification de prix en masse.');
+  h+='<div class="lxe-2col"><div>';
   // Filters
-  h+='<div style="background:rgba(255,255,255,.04);border:1px solid var(--border2);border-radius:12px;padding:12px;margin-bottom:14px">';
-  h+='<div style="font-size:11px;color:var(--text3);font-weight:700;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">Filtres</div>';
-  h+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">';
-  h+='<div><label style="font-size:11px;color:var(--text3)">Cat\u00e9gorie</label>';
-  h+='<select onchange="window._bulkFilter.cat=this.value;renderBulkPriceUpdate()" style="width:100%;padding:8px">';
+  h+=LXE.titre('Filtres');
+  h+='<div class="lxe-grille2 empile">';
+  h+='<div class="lxe-fg"><label class="lxe-lib">Cat\u00e9gorie</label><select onchange="window._bulkFilter.cat=this.value;renderBulkPriceUpdate()">';
   h+='<option value="all"'+(filter.cat==="all"?" selected":"")+'>Toutes les cat\u00e9gories</option>';
   for(var i=0;i<PCATS.length;i++)h+='<option value="'+PCATS[i]+'"'+(filter.cat===PCATS[i]?" selected":"")+'>'+PCATS[i]+'</option>';
   h+='</select></div>';
-  h+='<div><label style="font-size:11px;color:var(--text3)">Fournisseur</label>';
-  h+='<select onchange="window._bulkFilter.fournisseur=this.value;renderBulkPriceUpdate()" style="width:100%;padding:8px">';
+  h+='<div class="lxe-fg"><label class="lxe-lib">Fournisseur</label><select onchange="window._bulkFilter.fournisseur=this.value;renderBulkPriceUpdate()">';
   h+='<option value="all"'+(filter.fournisseur==="all"?" selected":"")+'>Tous</option>';
   var _fL=window.FOURNISSEURS||[];
   for(var fi=0;fi<_fL.length;fi++)h+='<option value="'+_fL[fi].id+'"'+(filter.fournisseur===String(_fL[fi].id)?" selected":"")+'>'+_fL[fi].nom+'</option>';
   h+='</select></div>';
-  h+='</div></div>';
-  
-  // Modification controls
-  h+='<div style="background:rgba(76,175,80,.06);border:1px solid rgba(76,175,80,.2);border-radius:12px;padding:14px;margin-bottom:14px">';
-  h+='<div style="font-size:11px;color:#66bb6a;font-weight:700;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px">Modification \u00e0 appliquer</div>';
-  // Op selector
-  h+='<div style="display:flex;gap:6px;margin-bottom:12px">';
-  h+='<button onclick="window._bulkOp=\'augmenter\';renderBulkPriceUpdate()" style="flex:1;padding:10px;border-radius:8px;border:2px solid '+(window._bulkOp==="augmenter"?"#66bb6a":"rgba(255,255,255,.1)")+';background:'+(window._bulkOp==="augmenter"?"rgba(76,175,80,.2)":"rgba(255,255,255,.04)")+';color:'+(window._bulkOp==="augmenter"?"#66bb6a":"rgba(255,255,255,.5)")+';font-weight:'+(window._bulkOp==="augmenter"?"800":"600")+';cursor:pointer;font-size:13px">Augmenter</button>';
-  h+='<button onclick="window._bulkOp=\'diminuer\';renderBulkPriceUpdate()" style="flex:1;padding:10px;border-radius:8px;border:2px solid '+(window._bulkOp==="diminuer"?"#ef5350":"rgba(255,255,255,.1)")+';background:'+(window._bulkOp==="diminuer"?"rgba(244,67,54,.2)":"rgba(255,255,255,.04)")+';color:'+(window._bulkOp==="diminuer"?"#ef5350":"rgba(255,255,255,.5)")+';font-weight:'+(window._bulkOp==="diminuer"?"800":"600")+';cursor:pointer;font-size:13px">Diminuer</button>';
   h+='</div>';
-  // Type + value
-  h+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end">';
-  h+='<div><label style="font-size:11px;color:var(--text3)">Type</label>';
-  h+='<select onchange="window._bulkType=this.value;renderBulkPriceUpdate()" style="width:100%;padding:10px">';
+  // Modification controls
+  h+=LXE.titre('Modification \u00e0 appliquer');
+  h+=LXE.seg([
+    {oc:"window._bulkOp='augmenter';renderBulkPriceUpdate()",lib:"Augmenter",on:window._bulkOp==="augmenter"},
+    {oc:"window._bulkOp='diminuer';renderBulkPriceUpdate()",lib:"Diminuer",on:window._bulkOp==="diminuer"}
+  ]);
+  h+='<div class="lxe-grille2" style="margin-top:12px">';
+  h+='<div class="lxe-fg"><label class="lxe-lib">Type</label><select onchange="window._bulkType=this.value;renderBulkPriceUpdate()">';
   h+='<option value="percent"'+(window._bulkType==="percent"?" selected":"")+'>Pourcentage (%)</option>';
   h+='<option value="amount"'+(window._bulkType==="amount"?" selected":"")+'>Montant fixe (\u20ac)</option>';
   h+='</select></div>';
-  h+='<div><label style="font-size:11px;color:var(--text3)">Valeur</label>';
-  h+='<input type="number" id="bulkValueInput" value="'+window._bulkValue+'" min="0" step="0.5" oninput="window._bulkValue=parseFloat(this.value)||0;updateBulkPreview()" style="width:100%;padding:10px;font-size:18px;font-weight:800;text-align:center"></div>';
+  h+='<div class="lxe-fg"><label class="lxe-lib">Valeur</label><input type="number" id="bulkValueInput" value="'+window._bulkValue+'" min="0" step="0.5" oninput="window._bulkValue=parseFloat(this.value)||0;updateBulkPreview()" style="font-size:18px;font-weight:800;text-align:center"></div>';
   h+='</div>';
   // Preview
   var previewProd=filtered.find(function(p){return window._bulkSelected[p.id];});
   if(previewProd){
     var newPrice=calcBulkNewPrice(previewProd.p,window._bulkOp,window._bulkType,window._bulkValue);
-    h+='<div id="bulkPreview" style="margin-top:10px;padding:10px;background:rgba(255,255,255,.04);border-radius:8px;font-size:12px"><div style="color:var(--text3)">Aper\u00e7u sur "'+previewProd.n+'":</div><div style="font-weight:800;color:#fff">'+lxEurEcran(previewProd.p)+' \u2192 <span style="color:'+(window._bulkOp==="augmenter"?"#66bb6a":"#ef5350")+'">'+lxEurEcran(newPrice)+'</span></div></div>';
+    h+='<div id="bulkPreview" class="lxe-bloc" style="margin-top:2px"><div class="lxe-s">Aper\u00e7u sur \u00ab '+previewProd.n+' \u00bb</div><div style="display:flex;align-items:baseline;gap:10px;margin-top:4px"><span style="color:var(--lxe-sub);font-weight:700;text-decoration:line-through">'+lxEurEcran(previewProd.p)+'</span><span class="lxe-val" style="color:'+colNouv+'">'+lxEurEcran(newPrice)+'</span></div></div>';
   }
-  h+='</div>';
-  
+  h+='</div><div>';
   // Product selection
-  h+='<div style="background:rgba(255,255,255,.04);border:1px solid var(--border2);border-radius:12px;padding:12px;margin-bottom:14px">';
-  h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">';
-  h+='<div style="font-size:11px;color:var(--text3);font-weight:700;text-transform:uppercase;letter-spacing:1px">Produits ('+selectedCount+'/'+filtered.length+' s\u00e9lectionn\u00e9s)</div>';
-  h+='<button onclick="bulkToggleAll('+!allSelected+')" style="padding:6px 12px;background:rgba(33,150,243,.15);border:1px solid rgba(33,150,243,.3);border-radius:6px;color:#64b5f6;font-size:11px;font-weight:700;cursor:pointer">'+(allSelected?"Tout d\u00e9sel.":"Tout s\u00e9l.")+'</button>';
-  h+='</div>';
-  h+='<div style="max-height:280px;overflow-y:auto">';
-  if(!filtered.length)h+='<div style="text-align:center;color:var(--text3);padding:20px">Aucun produit avec ces filtres</div>';
+  h+='<div class="lxe-ligne-tete">'+LXE.titre('Produits',selectedCount+'/'+filtered.length+' s\u00e9lectionn\u00e9s')+LXE.btn("bulkToggleAll("+!allSelected+")",null,allSelected?"Tout d\u00e9s\u00e9lectionner":"Tout s\u00e9lectionner")+'</div>';
+  h+='<div class="lxe-liste lxe-defile">';
+  if(!filtered.length)h+='<div class="lxe-vide">Aucun produit avec ces filtres</div>';
   for(var i=0;i<filtered.length;i++){
     var p=filtered[i];
     var isSel=!!window._bulkSelected[p.id];
     var newP=calcBulkNewPrice(p.p,window._bulkOp,window._bulkType,window._bulkValue);
-    h+='<div onclick="bulkToggleProduct('+p.id+')" style="display:flex;align-items:center;gap:8px;padding:8px;border-bottom:1px solid var(--border2);cursor:pointer;background:'+(isSel?"rgba(76,175,80,.08)":"transparent")+'">';
-    h+='<div style="width:20px;height:20px;border-radius:4px;border:2px solid '+(isSel?"#66bb6a":"rgba(255,255,255,.2)")+';background:'+(isSel?"#66bb6a":"transparent")+';display:flex;align-items:center;justify-content:center;flex-shrink:0">'+(isSel?'<span style="color:#fff;font-size:14px;font-weight:900">\u2713</span>':'')+'</div>';
-    h+='<div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+p.n+'</div>';
-    h+='<div style="font-size:10px;color:var(--text3)">'+p.cat+'</div></div>';
-    h+='<div style="text-align:right;flex-shrink:0"><div style="font-size:13px;font-weight:700;color:#fff">'+lxEurEcran(p.p)+'</div>';
-    if(isSel)h+='<div style="font-size:11px;font-weight:700;color:'+(window._bulkOp==="augmenter"?"#66bb6a":"#ef5350")+'">\u2192 '+lxEurEcran(newP)+'</div>';
-    h+='</div>';
-    h+='</div>';
+    h+='<button type="button" class="lxe-ligne lxe-sel'+(isSel?' on':'')+'" aria-pressed="'+isSel+'" onclick="bulkToggleProduct('+p.id+')">';
+    h+='<span class="lxe-coche'+(isSel?' on':'')+'">'+LXE.i("valider")+'</span>';
+    h+='<div class="lxe-m"><div class="lxe-n">'+p.n+'</div><div class="lxe-s">'+p.cat+'</div></div>';
+    h+='<div class="lxe-p">'+lxEurEcran(p.p);
+    if(isSel)h+='<span class="lxe-nouv" style="color:'+colNouv+'">\u2192 '+lxEurEcran(newP)+'</span>';
+    h+='</div></button>';
   }
-  h+='</div></div>';
-  
+  h+='</div></div></div>';
   // Action buttons
-  h+='<div style="display:flex;gap:8px;position:sticky;bottom:0;padding:10px 0;background:#0a0a0e">';
-  h+='<button class="btn btn-ghost" style="flex:1" onclick="window._bulkSelected={};cM()">Annuler</button>';
-  if(selectedCount>0)h+='<button class="btn" style="flex:2;background:'+(window._bulkOp==="augmenter"?"#66bb6a":"#ef5350")+';color:#fff;font-weight:800" onclick="applyBulkPriceUpdate()">'+LXE.i("valider")+'Appliquer sur '+selectedCount+' produit'+(selectedCount>1?"s":"")+'</button>';
+  h+='<div class="lxe-barre">';
+  h+=LXE.btn("window._bulkSelected={};cM()",null,"Annuler");
+  if(selectedCount>0)h+=LXE.btnOr("applyBulkPriceUpdate()","valider",'Appliquer sur '+selectedCount+' produit'+(selectedCount>1?"s":""));
   h+='</div>';
   h+='</div></div>';
   document.getElementById("modal").innerHTML=h;
@@ -24164,9 +24198,12 @@ function showBulkSvcPriceUpdate(kind){
   renderBulkSvcPriceUpdate();
 }
 function renderBulkSvcPriceUpdate(){
+  // contre-vérification 7.0.14 : page réécrite avec la charte Écrin (AFFICHAGE seulement ; plus de surtitre « Catalogue », d'étoile ni
+  // de coins dorés) — mêmes filtres, mêmes gestionnaires (fermeture et Annuler : window._bulkSvcSelected={};cM(), famille, cible
+  // Prix / Durée, Augmenter / Diminuer, type, oninput de bulkSvcValueInput, bulkSvcToggleAll, bulkSvcToggle, applyBulkSvcPriceUpdate),
+  // même champ désactivé « Minutes » pour la durée, mêmes calculs d'aperçu.
   var filter=window._bulkSvcFilter;
   var kind=window._bulkSvcKind||"service";
-  // Filtre selon le tab actif : services simples (1 phase max) ou forfaits (>=2 phases)
   var allSvcs=SVC.filter(function(s){
     var multi=!!(s.phases&&s.phases.length>1);
     return kind==="forfait" ? multi : !multi;
@@ -24178,137 +24215,75 @@ function renderBulkSvcPriceUpdate(){
   var allSelected=filtered.length>0&&filtered.every(function(s){return window._bulkSvcSelected[s.id];});
   var selectedCount=filtered.filter(function(s){return window._bulkSvcSelected[s.id];}).length;
   var target=window._bulkSvcTarget;
-
-  var labelEntity=kind==="forfait"?"forfaits":"prestations";
   var labelEntitySingular=kind==="forfait"?"forfait":"prestation";
   var subtitle=kind==="forfait"
     ? "Prix appliqu\u00e9 sur plusieurs forfaits"
     : "Prix ou dur\u00e9e appliqu\u00e9s sur plusieurs prestations";
-
-  var h='<div class="lxe lxe-skin" style="position:fixed;inset:0;z-index:999;background:#0b0b0f;overflow-y:auto;padding:24px 16px"><div style="max-width:680px;margin:0 auto">';
-  // Header premium \u00c9CRIN \u2014 coins dor\u00e9s, liser\u00e9s haut/bas, \u00e9toile \u00e0 8 branches (coh\u00e9rent panel actions)
-  h+='<div style="background:radial-gradient(ellipse at top,#15101a 0%,#0a0a0e 70%);border-radius:14px;border:1px solid rgba(212,168,67,.3);position:relative;overflow:hidden;margin-bottom:18px;box-shadow:0 8px 32px rgba(0,0,0,.4)">';
-  h+='<div style="position:absolute;top:8px;left:8px;width:18px;height:18px;border-top:2px solid #e8c873;border-left:2px solid #e8c873;pointer-events:none"></div>';
-  h+='<div style="position:absolute;top:8px;right:8px;width:18px;height:18px;border-top:2px solid #e8c873;border-right:2px solid #e8c873;pointer-events:none"></div>';
-  h+='<div style="height:3px;background:linear-gradient(90deg,transparent,#a8862e 18%,#e8c873 50%,#a8862e 82%,transparent)"></div>';
-  h+='<div style="padding:24px 28px 18px;display:flex;align-items:center;justify-content:space-between;gap:14px">';
-  h+='<div style="display:flex;align-items:center;gap:18px;flex:1">';
-  h+='<svg width="32" height="32" viewBox="0 0 22 22" style="flex-shrink:0"><path d="M 11 2 L 12.5 8 L 19 9 L 12.5 10 L 11 16 L 9.5 10 L 3 9 L 9.5 8 Z M 11 16 L 11.5 19 M 11 16 L 10.5 19" fill="none" stroke="#e8c873" stroke-width="1.2" stroke-linecap="round"/><circle cx="11" cy="9" r="2" fill="#e8c873"/></svg>';
-  h+='<div><div style="font-family:var(--f1,Georgia,serif);font-size:10px;color:rgba(212,168,67,.55);letter-spacing:5px;font-style:italic;margin-bottom:4px">Catalogue</div>';
-  h+='<h2 style="color:#e8c873;font-family:var(--f1,Georgia,serif);font-weight:500;font-size:22px;letter-spacing:3px;margin:0;text-transform:uppercase">Modification multiple</h2>';
-  h+='<div style="font-size:11px;color:rgba(255,255,255,.45);margin-top:6px;letter-spacing:1.5px;font-family:var(--f1,Georgia,serif);font-style:italic">'+subtitle+'</div></div>';
-  h+='</div>';
-  h+='<button onclick="window._bulkSvcSelected={};cM()" style="width:36px;height:36px;border-radius:50%;border:1px solid rgba(212,168,67,.3);background:rgba(212,168,67,.04);color:#e8c873;font-size:18px;cursor:pointer;transition:background .15s;flex-shrink:0;font-family:var(--f1,Georgia,serif)" onmouseover="this.style.background=\'rgba(212,168,67,.16)\'" onmouseout="this.style.background=\'rgba(212,168,67,.04)\'">\u00d7</button>';
-  h+='</div>';
-  h+='<div style="height:3px;background:linear-gradient(90deg,transparent,#a8862e 18%,#e8c873 50%,#a8862e 82%,transparent)"></div>';
-  h+='</div>';
-
-  // Filter par cat\u00e9gorie \u2014 selon kind : CATS_SVC pour services, CATS_FORF pour forfaits
+  var colNouv=window._bulkSvcOp==="augmenter"?"#8fd0a8":"#f0a8a8";
+  var h='<div class="lxe lxe-plein"><div class="lxe-plein-in">';
+  h+='<div class="lxe-plein-tete"><div>'+_lxePleinTete('#8a6a1c','#c8a84e','masse','Modification multiple',subtitle)+'</div>'+LXE.ico("window._bulkSvcSelected={};cM()","fermer","Fermer")+'</div>';
+  h+='<div class="lxe-2col"><div>';
   var catsList=(kind==="forfait" ? (window.CATS_FORF||window.CATS_SVC||[]) : (window.CATS_SVC||[])).slice();
-  h+='<div style="background:rgba(255,255,255,.02);border:1px solid rgba(255,255,255,.06);border-radius:12px;padding:14px;margin-bottom:14px">';
-  h+='<div style="font-size:10px;color:rgba(212,168,67,.6);font-weight:700;text-transform:uppercase;letter-spacing:1.2px;margin-bottom:10px">Filtre</div>';
-  h+='<div><label style="font-size:11px;color:var(--text3)">Famille</label>';
-  h+='<select onchange="window._bulkSvcFilter.cat=this.value;window._bulkSvcSelected={};renderBulkSvcPriceUpdate()" style="width:100%;padding:8px">';
+  h+=LXE.titre('Filtre');
+  h+='<div class="lxe-fg"><label class="lxe-lib">Famille</label><select onchange="window._bulkSvcFilter.cat=this.value;window._bulkSvcSelected={};renderBulkSvcPriceUpdate()">';
   h+='<option value="all"'+(filter.cat==="all"?" selected":"")+'>Toutes les familles</option>';
   for(var i=0;i<catsList.length;i++)h+='<option value="'+catsList[i]+'"'+(filter.cat===catsList[i]?" selected":"")+'>'+catsList[i]+'</option>';
-  h+='</select></div></div>';
-
-  // Cible : prix ou dur\u00e9e \u2014 segmented control premium or sur noir
-  // Pour forfaits : Dur\u00e9e masqu\u00e9e (somme des phases, non \u00e9ditable en bulk)
-  h+='<div style="background:rgba(255,255,255,.02);border:1px solid rgba(212,168,67,.18);border-radius:12px;padding:14px;margin-bottom:14px">';
-  h+='<div style="font-size:10px;color:rgba(212,168,67,.6);font-weight:700;text-transform:uppercase;letter-spacing:1.2px;margin-bottom:10px">Que modifier ?</div>';
+  h+='</select></div>';
+  h+=LXE.titre('Que modifier ?');
   if(kind!=="forfait"){
-    h+='<div style="display:flex;gap:6px;margin-bottom:14px;background:rgba(0,0,0,.3);padding:4px;border-radius:10px">';
-    h+='<button onclick="window._bulkSvcTarget=\'prix\';renderBulkSvcPriceUpdate()" style="flex:1;padding:10px;border-radius:8px;border:1px solid '+(target==="prix"?"rgba(212,168,67,.4)":"transparent")+';background:'+(target==="prix"?"linear-gradient(135deg,rgba(212,168,67,.18),rgba(168,134,46,.08))":"transparent")+';color:'+(target==="prix"?"var(--gold)":"rgba(255,255,255,.5)")+';font-weight:'+(target==="prix"?"700":"500")+';cursor:pointer;font-size:13px;letter-spacing:.3px;transition:all .15s">Prix</button>';
-    h+='<button onclick="window._bulkSvcTarget=\'duree\';window._bulkSvcType=\'amount\';renderBulkSvcPriceUpdate()" style="flex:1;padding:10px;border-radius:8px;border:1px solid '+(target==="duree"?"rgba(212,168,67,.4)":"transparent")+';background:'+(target==="duree"?"linear-gradient(135deg,rgba(212,168,67,.18),rgba(168,134,46,.08))":"transparent")+';color:'+(target==="duree"?"var(--gold)":"rgba(255,255,255,.5)")+';font-weight:'+(target==="duree"?"700":"500")+';cursor:pointer;font-size:13px;letter-spacing:.3px;transition:all .15s">Dur\u00e9e</button>';
-    h+='</div>';
+    h+=LXE.seg([
+      {oc:"window._bulkSvcTarget='prix';renderBulkSvcPriceUpdate()",lib:"Prix",on:target==="prix"},
+      {oc:"window._bulkSvcTarget='duree';window._bulkSvcType='amount';renderBulkSvcPriceUpdate()",lib:"Dur\u00e9e",on:target==="duree"}
+    ]);
   } else {
-    // Forfait : info que seul le prix est modifiable
-    h+='<div style="margin-bottom:12px;padding:10px 12px;background:rgba(96,165,250,.06);border:1px solid rgba(96,165,250,.18);border-radius:8px;font-size:12px;color:rgba(255,255,255,.6);line-height:1.5">Pour les forfaits, seul le prix est modifiable en masse. La dur\u00e9e totale est calcul\u00e9e automatiquement \u00e0 partir des phases (travail / pause).</div>';
+    h+='<div class="lxe-alerte" style="border-color:#3a4a66;background:#0f131b">'+LXE.i("info")+'<div style="flex:1;min-width:0">Pour les forfaits, seul le prix est modifiable en masse. La dur\u00e9e totale est calcul\u00e9e automatiquement \u00e0 partir des phases (travail / pause).</div></div>';
   }
-
-  // Op (augmenter / diminuer) \u2014 m\u00eame segmented control
-  h+='<div style="display:flex;gap:6px;margin-bottom:12px;background:rgba(0,0,0,.3);padding:4px;border-radius:10px">';
-  h+='<button onclick="window._bulkSvcOp=\'augmenter\';renderBulkSvcPriceUpdate()" style="flex:1;padding:10px;border-radius:8px;border:1px solid '+(window._bulkSvcOp==="augmenter"?"rgba(76,175,80,.35)":"transparent")+';background:'+(window._bulkSvcOp==="augmenter"?"rgba(76,175,80,.12)":"transparent")+';color:'+(window._bulkSvcOp==="augmenter"?"#7fc97f":"rgba(255,255,255,.5)")+';font-weight:'+(window._bulkSvcOp==="augmenter"?"700":"500")+';cursor:pointer;font-size:13px;letter-spacing:.3px;transition:all .15s">Augmenter</button>';
-  h+='<button onclick="window._bulkSvcOp=\'diminuer\';renderBulkSvcPriceUpdate()" style="flex:1;padding:10px;border-radius:8px;border:1px solid '+(window._bulkSvcOp==="diminuer"?"rgba(239,83,80,.35)":"transparent")+';background:'+(window._bulkSvcOp==="diminuer"?"rgba(239,83,80,.12)":"transparent")+';color:'+(window._bulkSvcOp==="diminuer"?"#ef9a9a":"rgba(255,255,255,.5)")+';font-weight:'+(window._bulkSvcOp==="diminuer"?"700":"500")+';cursor:pointer;font-size:13px;letter-spacing:.3px;transition:all .15s">Diminuer</button>';
-  h+='</div>';
-
-  // Type + valeur
-  h+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end">';
-  h+='<div><label style="font-size:11px;color:var(--text3)">Type</label>';
+  h+='<div style="margin-top:10px">'+LXE.seg([
+    {oc:"window._bulkSvcOp='augmenter';renderBulkSvcPriceUpdate()",lib:"Augmenter",on:window._bulkSvcOp==="augmenter"},
+    {oc:"window._bulkSvcOp='diminuer';renderBulkSvcPriceUpdate()",lib:"Diminuer",on:window._bulkSvcOp==="diminuer"}
+  ])+'</div>';
+  h+='<div class="lxe-grille2" style="margin-top:12px">';
+  h+='<div class="lxe-fg"><label class="lxe-lib">Type</label>';
   if(target==="prix"){
-    h+='<select onchange="window._bulkSvcType=this.value;renderBulkSvcPriceUpdate()" style="width:100%;padding:10px">';
+    h+='<select onchange="window._bulkSvcType=this.value;renderBulkSvcPriceUpdate()">';
     h+='<option value="percent"'+(window._bulkSvcType==="percent"?" selected":"")+'>Pourcentage (%)</option>';
     h+='<option value="amount"'+(window._bulkSvcType==="amount"?" selected":"")+'>Montant fixe (\u20ac)</option>';
     h+='</select>';
   } else {
-    // Dur\u00e9e : uniquement minutes (montant fixe)
-    h+='<input type="text" disabled value="Minutes" style="width:100%;padding:10px;opacity:.7;cursor:not-allowed">';
+    h+='<input type="text" disabled value="Minutes" style="opacity:.7;cursor:not-allowed">';
   }
   h+='</div>';
-  h+='<div><label style="font-size:11px;color:var(--text3)">Valeur</label>';
-  h+='<input type="number" id="bulkSvcValueInput" value="'+window._bulkSvcValue+'" min="0" step="'+(target==="duree"?"5":"0.5")+'" oninput="window._bulkSvcValue=parseFloat(this.value)||0;renderBulkSvcPriceUpdate()" style="width:100%;padding:10px;font-size:18px;font-weight:800;text-align:center"></div>';
+  h+='<div class="lxe-fg"><label class="lxe-lib">Valeur</label><input type="number" id="bulkSvcValueInput" value="'+window._bulkSvcValue+'" min="0" step="'+(target==="duree"?"5":"0.5")+'" oninput="window._bulkSvcValue=parseFloat(this.value)||0;renderBulkSvcPriceUpdate()" style="font-size:18px;font-weight:800;text-align:center"></div>';
   h+='</div>';
-
-  // Aper\u00e7u sur 1er service s\u00e9lectionn\u00e9 \u2014 bandeau premium or
   var previewSvc=filtered.find(function(s){return window._bulkSvcSelected[s.id];});
   if(previewSvc){
-    var arrowColor=window._bulkSvcOp==="augmenter"?"#7fc97f":"#ef9a9a";
-    if(target==="prix"){
-      var newPrice=calcBulkNewPrice(previewSvc.p,window._bulkSvcOp,window._bulkSvcType,window._bulkSvcValue);
-      h+='<div style="margin-top:12px;padding:12px 14px;background:linear-gradient(135deg,rgba(212,168,67,.06),rgba(168,134,46,.02));border:1px solid rgba(212,168,67,.18);border-radius:10px;font-size:13px">';
-      h+='<div style="font-size:10px;color:rgba(212,168,67,.6);font-weight:700;text-transform:uppercase;letter-spacing:1.2px;margin-bottom:6px">Aper\u00e7u</div>';
-      h+='<div style="font-size:12px;color:rgba(255,255,255,.55);margin-bottom:4px">'+previewSvc.n+'</div>';
-      h+='<div style="display:flex;align-items:center;gap:10px;font-family:var(--f1,Georgia,serif)"><span style="font-size:18px;font-weight:600;color:rgba(255,255,255,.45);text-decoration:line-through">'+lxEurEcran(previewSvc.p)+'</span><span style="color:'+arrowColor+';font-size:14px">\u2192</span><span style="font-size:22px;font-weight:700;color:'+arrowColor+'">'+lxEurEcran(newPrice)+'</span></div></div>';
-    } else {
-      var oldDur=svcTotalDur(previewSvc);
-      var newDur=Math.max(5,window._bulkSvcOp==="augmenter"?oldDur+window._bulkSvcValue:oldDur-window._bulkSvcValue);
-      h+='<div style="margin-top:12px;padding:12px 14px;background:linear-gradient(135deg,rgba(212,168,67,.06),rgba(168,134,46,.02));border:1px solid rgba(212,168,67,.18);border-radius:10px;font-size:13px">';
-      h+='<div style="font-size:10px;color:rgba(212,168,67,.6);font-weight:700;text-transform:uppercase;letter-spacing:1.2px;margin-bottom:6px">Aper\u00e7u</div>';
-      h+='<div style="font-size:12px;color:rgba(255,255,255,.55);margin-bottom:4px">'+previewSvc.n+'</div>';
-      h+='<div style="display:flex;align-items:center;gap:10px;font-family:var(--f1,Georgia,serif)"><span style="font-size:18px;font-weight:600;color:rgba(255,255,255,.45);text-decoration:line-through">'+oldDur+' min</span><span style="color:'+arrowColor+';font-size:14px">\u2192</span><span style="font-size:22px;font-weight:700;color:'+arrowColor+'">'+newDur+' min</span></div></div>';
-    }
+    var avant, apres;
+    if(target==="prix"){ avant=lxEurEcran(previewSvc.p); apres=lxEurEcran(calcBulkNewPrice(previewSvc.p,window._bulkSvcOp,window._bulkSvcType,window._bulkSvcValue)); }
+    else { var oldDur=svcTotalDur(previewSvc); avant=oldDur+' min'; apres=Math.max(5,window._bulkSvcOp==="augmenter"?oldDur+window._bulkSvcValue:oldDur-window._bulkSvcValue)+' min'; }
+    h+='<div class="lxe-bloc" style="margin-top:2px"><div class="lxe-s">Aper\u00e7u \u00b7 '+previewSvc.n+'</div><div style="display:flex;align-items:baseline;gap:10px;margin-top:4px"><span style="color:var(--lxe-sub);font-weight:700;text-decoration:line-through">'+avant+'</span><span class="lxe-val" style="color:'+colNouv+'">'+apres+'</span></div></div>';
   }
-  h+='</div>';
-
-  // Liste des services \u2014 premium dark + or accent
-  h+='<div style="background:rgba(255,255,255,.02);border:1px solid rgba(255,255,255,.06);border-radius:12px;padding:14px;margin-bottom:14px">';
-  h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">';
-  h+='<div style="font-size:10px;color:rgba(212,168,67,.6);font-weight:700;text-transform:uppercase;letter-spacing:1.2px">'+(kind==="forfait"?"Forfaits":"Prestations")+' <span style="color:rgba(255,255,255,.4);font-weight:500">\u00b7</span> <span style="color:var(--gold);font-weight:800">'+selectedCount+'</span><span style="color:rgba(255,255,255,.3)">/'+filtered.length+'</span></div>';
-  h+='<button onclick="bulkSvcToggleAll('+!allSelected+')" style="padding:6px 12px;background:rgba(255,255,255,.04);border:1px solid rgba(212,168,67,.25);border-radius:8px;color:var(--gold);font-size:11px;font-weight:600;cursor:pointer;letter-spacing:.3px;transition:background .15s" onmouseover="this.style.background=\'rgba(212,168,67,.12)\'" onmouseout="this.style.background=\'rgba(255,255,255,.04)\'">'+(allSelected?"Tout d\u00e9s\u00e9lectionner":"Tout s\u00e9lectionner")+'</button>';
-  h+='</div>';
-  h+='<div style="max-height:300px;overflow-y:auto;margin:0 -6px;padding:0 6px">';
-  if(!filtered.length)h+='<div style="text-align:center;color:rgba(255,255,255,.35);padding:24px;font-style:italic">Aucun '+labelEntitySingular+' pour cette famille</div>';
+  h+='</div><div>';
+  h+='<div class="lxe-ligne-tete">'+LXE.titre(kind==="forfait"?"Forfaits":"Prestations",selectedCount+'/'+filtered.length+' s\u00e9lectionn\u00e9s')+LXE.btn("bulkSvcToggleAll("+!allSelected+")",null,allSelected?"Tout d\u00e9s\u00e9lectionner":"Tout s\u00e9lectionner")+'</div>';
+  h+='<div class="lxe-liste lxe-defile">';
+  if(!filtered.length)h+='<div class="lxe-vide">Aucun '+labelEntitySingular+' pour cette famille</div>';
   for(var i=0;i<filtered.length;i++){
     var s=filtered[i];
     var isSel=!!window._bulkSvcSelected[s.id];
     var dur=svcTotalDur(s);
-    var arrowCol=window._bulkSvcOp==="augmenter"?"#7fc97f":"#ef9a9a";
-    h+='<div onclick="bulkSvcToggle('+s.id+')" style="display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid '+(isSel?"rgba(212,168,67,.25)":"rgba(255,255,255,.04)")+';border-radius:10px;cursor:pointer;background:'+(isSel?"linear-gradient(135deg,rgba(212,168,67,.06),rgba(168,134,46,.02))":"rgba(255,255,255,.01)")+';margin-bottom:6px;transition:all .15s">';
-    h+='<div style="width:22px;height:22px;border-radius:6px;border:1.5px solid '+(isSel?"var(--gold)":"rgba(255,255,255,.18)")+';background:'+(isSel?"linear-gradient(135deg,#e6c265,#c8a84e)":"transparent")+';display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .15s">'+(isSel?'<span style="color:#0a0a0e;font-size:13px;font-weight:900">\u2713</span>':'')+'</div>';
-    h+='<div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+s.n+'</div>';
-    h+='<div style="font-size:11px;color:rgba(255,255,255,.4);margin-top:2px">'+s.cat+' \u00b7 '+dur+' min</div></div>';
-    h+='<div style="text-align:right;flex-shrink:0"><div style="font-size:14px;font-weight:700;color:'+(isSel?"rgba(255,255,255,.5)":"var(--gold)")+';font-family:var(--f1,Georgia,serif);'+(isSel?"text-decoration:line-through":"")+'">'+lxEurEcran(s.p)+'</div>';
+    h+='<button type="button" class="lxe-ligne lxe-sel'+(isSel?' on':'')+'" aria-pressed="'+isSel+'" onclick="bulkSvcToggle('+s.id+')">';
+    h+='<span class="lxe-coche'+(isSel?' on':'')+'">'+LXE.i("valider")+'</span>';
+    h+='<div class="lxe-m"><div class="lxe-n">'+s.n+'</div><div class="lxe-s">'+s.cat+' \u00b7 '+dur+' min</div></div>';
+    h+='<div class="lxe-p">'+(isSel?'<s style="display:block">'+lxEurEcran(s.p)+'</s>':lxEurEcran(s.p));
     if(isSel){
-      if(target==="prix"){
-        var nP=calcBulkNewPrice(s.p,window._bulkSvcOp,window._bulkSvcType,window._bulkSvcValue);
-        h+='<div style="font-size:14px;font-weight:800;color:'+arrowCol+';font-family:var(--f1,Georgia,serif)">'+lxEurEcran(nP)+'</div>';
-      } else {
-        var nD=Math.max(5,window._bulkSvcOp==="augmenter"?dur+window._bulkSvcValue:dur-window._bulkSvcValue);
-        h+='<div style="font-size:14px;font-weight:800;color:'+arrowCol+';font-family:var(--f1,Georgia,serif)">'+nD+' min</div>';
-      }
+      if(target==="prix") h+='<span class="lxe-nouv" style="color:'+colNouv+'">'+lxEurEcran(calcBulkNewPrice(s.p,window._bulkSvcOp,window._bulkSvcType,window._bulkSvcValue))+'</span>';
+      else h+='<span class="lxe-nouv" style="color:'+colNouv+'">'+Math.max(5,window._bulkSvcOp==="augmenter"?dur+window._bulkSvcValue:dur-window._bulkSvcValue)+' min</span>';
     }
-    h+='</div>';
-    h+='</div>';
+    h+='</div></button>';
   }
-  h+='</div></div>';
-
-  // Boutons action \u2014 sticky bottom premium
-  h+='<div style="display:flex;gap:10px;position:sticky;bottom:0;padding:14px 0 6px;background:linear-gradient(180deg,transparent,#0a0a0e 25%)">';
-  h+='<button onclick="window._bulkSvcSelected={};cM()" style="flex:1;padding:14px;border-radius:12px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.02);color:rgba(255,255,255,.7);font-weight:600;font-size:14px;cursor:pointer;letter-spacing:.3px;transition:background .15s" onmouseover="this.style.background=\'rgba(255,255,255,.06)\'" onmouseout="this.style.background=\'rgba(255,255,255,.02)\'">Annuler</button>';
-  if(selectedCount>0){
-    h+='<button onclick="applyBulkSvcPriceUpdate()" style="flex:2;padding:14px;border:1px solid rgba(212,168,67,.5);border-radius:12px;background:linear-gradient(135deg,#e6c265,#c8a84e 50%,#a8862e);color:#0a0a0a;font-weight:800;font-size:14px;letter-spacing:.4px;cursor:pointer;box-shadow:0 4px 16px rgba(212,168,67,.32),inset 0 1px 0 rgba(255,255,255,.28);transition:transform .15s,box-shadow .15s" onmouseover="this.style.transform=\'translateY(-1px)\';this.style.boxShadow=\'0 6px 22px rgba(212,168,67,.42),inset 0 1px 0 rgba(255,255,255,.32)\'" onmouseout="this.style.transform=\'\';this.style.boxShadow=\'0 4px 16px rgba(212,168,67,.32),inset 0 1px 0 rgba(255,255,255,.28)\'">Appliquer sur '+selectedCount+' '+labelEntitySingular+(selectedCount>1?"s":"")+'</button>';
-  }
+  h+='</div></div></div>';
+  h+='<div class="lxe-barre">';
+  h+=LXE.btn("window._bulkSvcSelected={};cM()",null,"Annuler");
+  if(selectedCount>0) h+=LXE.btnOr("applyBulkSvcPriceUpdate()","valider",'Appliquer sur '+selectedCount+' '+labelEntitySingular+(selectedCount>1?"s":""));
   h+='</div>';
   h+='</div></div>';
   document.getElementById("modal").innerHTML=h;
@@ -24383,6 +24358,9 @@ function showBulkDelete(){
   renderBulkDelete();
 }
 function renderBulkDelete(){
+  // contre-vérification 7.0.14 : page réécrite avec la charte Écrin (AFFICHAGE seulement) — mêmes filtres, mêmes gestionnaires
+  // (onchange des listes, bulkDelToggleAll, bulkDelToggleProduct, applyBulkDelete, Annuler) ; l'action de suppression reste un
+  // bouton sobre « danger » (jamais doré : elle détruit).
   var filter=window._bulkDelFilter;
   var filtered=PRODS.filter(function(p){
     if(filter.cat!=="all"&&p.cat!==filter.cat)return false;
@@ -24391,55 +24369,39 @@ function renderBulkDelete(){
   });
   var allSelected=filtered.length>0&&filtered.every(function(p){return window._bulkDelSelected[p.id];});
   var selectedCount=filtered.filter(function(p){return window._bulkDelSelected[p.id];}).length;
-  
-  var h='<div class="lxe lxe-skin" style="position:fixed;inset:0;z-index:999;background:#0b0b0f;overflow-y:auto;padding:16px"><div style="max-width:700px;margin:0 auto">';
-  h+='<h2 style="color:#ef5350">'+LXE.i("corbeille")+'Suppressions multiples</h2>';
-  h+='<div style="font-size:13px;color:var(--text3);margin-bottom:14px">S\u00e9lectionnez les produits \u00e0 supprimer d\u00e9finitivement.</div>';
-  
-  // Warning
-  h+='<div style="background:rgba(244,67,54,.08);border:1px solid rgba(244,67,54,.25);border-radius:10px;padding:10px;margin-bottom:14px;font-size:12px;color:#ef5350"><strong>Attention</strong> \u2014 Cette action est irr\u00e9versible. Les produits supprim\u00e9s ne pourront plus \u00eatre r\u00e9cup\u00e9r\u00e9s.</div>';
-  
-  // Filters
-  h+='<div style="background:rgba(255,255,255,.04);border:1px solid var(--border2);border-radius:12px;padding:12px;margin-bottom:14px">';
-  h+='<div style="font-size:11px;color:var(--text3);font-weight:700;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">Filtres</div>';
-  h+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">';
-  h+='<div><label style="font-size:11px;color:var(--text3)">Cat\u00e9gorie</label>';
-  h+='<select onchange="window._bulkDelFilter.cat=this.value;renderBulkDelete()" style="width:100%;padding:8px">';
+  var h='<div class="lxe lxe-plein"><div class="lxe-plein-in">';
+  h+=_lxePleinTete('#9a3a2a','#d8644a','corbeille','Suppressions multiples','S\u00e9lectionnez les produits \u00e0 supprimer d\u00e9finitivement.');
+  h+='<div class="lxe-2col"><div>';
+  h+='<div class="lxe-alerte rouge" style="margin-top:6px">'+LXE.i("alerte")+'<div style="flex:1;min-width:0"><b>Attention</b> \u2014 Cette action est irr\u00e9versible. Les produits supprim\u00e9s ne pourront plus \u00eatre r\u00e9cup\u00e9r\u00e9s.</div></div>';
+  h+=LXE.titre('Filtres');
+  h+='<div class="lxe-grille2 empile">';
+  h+='<div class="lxe-fg"><label class="lxe-lib">Cat\u00e9gorie</label><select onchange="window._bulkDelFilter.cat=this.value;renderBulkDelete()">';
   h+='<option value="all"'+(filter.cat==="all"?" selected":"")+'>Toutes</option>';
   for(var i=0;i<PCATS.length;i++)h+='<option value="'+PCATS[i]+'"'+(filter.cat===PCATS[i]?" selected":"")+'>'+PCATS[i]+'</option>';
   h+='</select></div>';
-  h+='<div><label style="font-size:11px;color:var(--text3)">Fournisseur</label>';
-  h+='<select onchange="window._bulkDelFilter.fournisseur=this.value;renderBulkDelete()" style="width:100%;padding:8px">';
+  h+='<div class="lxe-fg"><label class="lxe-lib">Fournisseur</label><select onchange="window._bulkDelFilter.fournisseur=this.value;renderBulkDelete()">';
   h+='<option value="all"'+(filter.fournisseur==="all"?" selected":"")+'>Tous</option>';
   var _fL=window.FOURNISSEURS||[];
   for(var fi=0;fi<_fL.length;fi++)h+='<option value="'+_fL[fi].id+'"'+(filter.fournisseur===String(_fL[fi].id)?" selected":"")+'>'+_fL[fi].nom+'</option>';
   h+='</select></div>';
-  h+='</div></div>';
-  
-  // Product selection
-  h+='<div style="background:rgba(255,255,255,.04);border:1px solid var(--border2);border-radius:12px;padding:12px;margin-bottom:14px">';
-  h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">';
-  h+='<div style="font-size:11px;color:var(--text3);font-weight:700;text-transform:uppercase;letter-spacing:1px">Produits ('+selectedCount+'/'+filtered.length+' s\u00e9lectionn\u00e9s)</div>';
-  h+='<button onclick="bulkDelToggleAll('+!allSelected+')" style="padding:6px 12px;background:rgba(33,150,243,.15);border:1px solid rgba(33,150,243,.3);border-radius:6px;color:#64b5f6;font-size:11px;font-weight:700;cursor:pointer">'+(allSelected?"Tout d\u00e9sel.":"Tout s\u00e9l.")+'</button>';
   h+='</div>';
-  h+='<div style="max-height:320px;overflow-y:auto">';
-  if(!filtered.length)h+='<div style="text-align:center;color:var(--text3);padding:20px">Aucun produit avec ces filtres</div>';
+  h+='</div><div>';
+  h+='<div class="lxe-ligne-tete">'+LXE.titre('Produits',selectedCount+'/'+filtered.length+' s\u00e9lectionn\u00e9s')+LXE.btn("bulkDelToggleAll("+!allSelected+")",null,allSelected?"Tout d\u00e9s\u00e9lectionner":"Tout s\u00e9lectionner")+'</div>';
+  h+='<div class="lxe-liste lxe-defile">';
+  if(!filtered.length)h+='<div class="lxe-vide">Aucun produit avec ces filtres</div>';
   for(var i=0;i<filtered.length;i++){
     var p=filtered[i];
     var isSel=!!window._bulkDelSelected[p.id];
-    h+='<div onclick="bulkDelToggleProduct('+p.id+')" style="display:flex;align-items:center;gap:8px;padding:8px;border-bottom:1px solid var(--border2);cursor:pointer;background:'+(isSel?"rgba(244,67,54,.1)":"transparent")+'">';
-    h+='<div style="width:20px;height:20px;border-radius:4px;border:2px solid '+(isSel?"#ef5350":"rgba(255,255,255,.2)")+';background:'+(isSel?"#ef5350":"transparent")+';display:flex;align-items:center;justify-content:center;flex-shrink:0">'+(isSel?'<span style="color:#fff;font-size:14px;font-weight:900">\u2713</span>':'')+'</div>';
-    h+='<div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+p.n+'</div>';
-    h+='<div style="font-size:10px;color:var(--text3)">'+p.cat+' \u2022 Stock : '+p.stk+'</div></div>';
-    h+='<div style="text-align:right;flex-shrink:0;font-size:13px;font-weight:700;color:var(--gold)">'+lxEurEcran(p.p)+'</div>';
-    h+='</div>';
+    h+='<button type="button" class="lxe-ligne lxe-sel danger'+(isSel?' on':'')+'" aria-pressed="'+isSel+'" onclick="bulkDelToggleProduct('+p.id+')">';
+    h+='<span class="lxe-coche danger'+(isSel?' on':'')+'">'+LXE.i("valider")+'</span>';
+    h+='<div class="lxe-m"><div class="lxe-n">'+p.n+'</div><div class="lxe-s">'+p.cat+' \u00b7 Stock : '+p.stk+'</div></div>';
+    h+='<div class="lxe-p">'+lxEurEcran(p.p)+'</div>';
+    h+='</button>';
   }
-  h+='</div></div>';
-  
-  // Action buttons
-  h+='<div style="display:flex;gap:8px;position:sticky;bottom:0;padding:10px 0;background:#0a0a0e">';
-  h+='<button class="btn btn-ghost" style="flex:1" onclick="window._bulkDelSelected={};cM()">Annuler</button>';
-  if(selectedCount>0)h+='<button class="btn" style="flex:2;background:#ef5350;color:#fff;font-weight:800" onclick="applyBulkDelete()">'+LXE.i("corbeille")+'Supprimer '+selectedCount+' produit'+(selectedCount>1?"s":"")+'</button>';
+  h+='</div></div></div>';
+  h+='<div class="lxe-barre">';
+  h+=LXE.btn("window._bulkDelSelected={};cM()",null,"Annuler");
+  if(selectedCount>0)h+=LXE.btn("applyBulkDelete()","corbeille",'Supprimer '+selectedCount+' produit'+(selectedCount>1?"s":""),"danger fort");
   h+='</div>';
   h+='</div></div>';
   document.getElementById("modal").innerHTML=h;
@@ -25142,9 +25104,9 @@ function editProdColors(){
     var catEsc=PCATS[i].replace(/'/g,"\\'");
     var icon=getProdCatIcon(PCATS[i]);
     htm+='<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.08)">';
-    htm+='<div onclick="editProdCatIconPrompt(\''+catEsc+'\')" style="width:36px;height:36px;border-radius:10px;background:'+pc.border+';display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:'+(icon?'18px':'16px')+';font-weight:800;color:#fff" title="Modifier l\u2019ic\u00f4ne">'+(icon||PCATS[i].charAt(0).toUpperCase())+'</div>';
+    htm+='<div class="lxe-tactile" onclick="editProdCatIconPrompt(\''+catEsc+'\')" style="width:36px;height:36px;border-radius:10px;background:'+pc.border+';display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:'+(icon?'18px':'16px')+';font-weight:800;color:#fff" title="Modifier l\u2019ic\u00f4ne">'+(icon||PCATS[i].charAt(0).toUpperCase())+'</div>';
     htm+='<div style="flex:1;font-weight:700;font-size:14px">'+PCATS[i]+'</div>';
-    htm+='<input type="color" value="'+pc.border+'" style="width:36px;height:30px;border:none;padding:0;cursor:pointer;border-radius:6px" onchange="setProdCatColor(\''+catEsc+'\',this.value)">';
+    htm+='<input type="color" class="lxe-tactile" value="'+pc.border+'" style="width:36px;height:30px;border:none;padding:0;cursor:pointer;border-radius:6px" onchange="setProdCatColor(\''+catEsc+'\',this.value)">'; // contre-vérification 7.0.14 : classe lxe-tactile (zone ≥ 40 px) au lieu d'un sélecteur sur onclick
     htm+='</div>';
   }
   htm+='<button class="btn bg bk" style="margin-top:14px;width:100%" onclick="cM()">Fermer</button>';
