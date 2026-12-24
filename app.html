@@ -10991,6 +10991,48 @@ var LXE={
   // libellé d'affichage d'une valeur qui commence par un émoji (motifs de stock : la valeur enregistrée n'est PAS modifiée)
   sansEmoji:function(s){ return String(s==null?'':s).replace(/^(?:[\u2100-\u2BFF\uFE0F\u200D]|[\uD83C-\uD83E][\uDC00-\uDFFF])+\s*/,''); }
 };
+// finition 7.0.14 (point 5) : FOCUS RETENU dans les pages plein écran Écrin (.lxe-plein posée dans #modal : Entrée / Sortie de stock,
+// Inventaire, Mouvements, Inventaires passés, Fournisseurs, pages « en masse », suppression). Clavier seulement, aucune donnée, aucun
+// gestionnaire d'écran modifié : (1) Tab / Maj+Tab bouclent sur les éléments atteignables de la page (une confirmation posée au-dessus
+// garde la main) ; (2) à la fermeture (#modal vide), le focus revient à l'élément qui avait ouvert la page — s'il a été redessiné entre-temps,
+// au bouton de la page qui porte le même gestionnaire — sans faire défiler l'écran, et seulement si le focus était perdu. Échap : inchangé
+// (ces pages ne se fermaient pas à Échap). Les autres fenêtres de la caisse ne sont pas concernées.
+(function(){
+  var SEL='a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+  var origine=null, origineOc=null, suivi=false;
+  function plein(){ var m=document.getElementById("modal"); return m?m.querySelector(".lxe-plein"):null; }
+  function atteignables(p){ return Array.prototype.filter.call(p.querySelectorAll(SEL),function(el){ return el.getClientRects().length>0 && getComputedStyle(el).visibility!=="hidden"; }); }
+  function auDessus(p){ var e=document.elementFromPoint(Math.floor(innerWidth/2),Math.floor(innerHeight/2)); return !e || p.contains(e); }
+  document.addEventListener("keydown",function(e){
+    if(e.key!=="Tab"||e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey)return;
+    var p=plein(); if(!p||!auDessus(p))return;
+    var l=atteignables(p); if(!l.length)return;
+    var a=document.activeElement, i=l.indexOf(a);
+    if(!a||!p.contains(a)){ e.preventDefault(); (e.shiftKey?l[l.length-1]:l[0]).focus(); return; }
+    if(i<0)return;
+    if(e.shiftKey&&i===0){ e.preventDefault(); l[l.length-1].focus(); }
+    else if(!e.shiftKey&&i===l.length-1){ e.preventDefault(); l[0].focus(); }
+  });
+  function rendre(){
+    var cible=origine, oc=origineOc; origine=null; origineOc=null; suivi=false;
+    var a=document.activeElement; if(a&&a!==document.body&&a!==document.documentElement)return; // le focus est déjà ailleurs : on n'y touche pas
+    if(!cible||!cible.isConnected){
+      cible=null;
+      if(oc){ var app=document.getElementById("app"), l=app?app.querySelectorAll("[onclick]"):[]; for(var i=0;i<l.length;i++){ if(l[i].getAttribute("onclick")===oc&&l[i].getClientRects().length){ cible=l[i]; break; } } }
+    }
+    if(cible&&typeof cible.focus==="function"){ try{ cible.focus({preventScroll:true}); }catch(_e){} }
+  }
+  function suivre(){
+    var m=document.getElementById("modal"); if(!m)return;
+    if(!suivi&&plein()){
+      suivi=true; var a=document.activeElement;
+      origine=(a&&a!==document.body&&!m.contains(a))?a:null;
+      origineOc=origine&&origine.getAttribute?origine.getAttribute("onclick"):null;
+    } else if(suivi&&!m.innerHTML.trim()){ rendre(); }
+  }
+  function brancher(){ var m=document.getElementById("modal"); if(!m||typeof MutationObserver!=="function")return; new MutationObserver(suivre).observe(m,{childList:true}); }
+  if(document.getElementById("modal"))brancher(); else document.addEventListener("DOMContentLoaded",brancher);
+})();
 
 async function updateNotifBadge(){
   try{
