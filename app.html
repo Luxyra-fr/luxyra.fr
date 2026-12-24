@@ -487,6 +487,7 @@ details[open] > .lx-collab-summary .lx-collab-chev{transform:rotate(180deg);}
 .lxci-gal>button.on{border-color:#e8c873;box-shadow:inset 0 0 0 1px #e8c873}
 .lxci-gal canvas{display:block;width:100%;height:auto;aspect-ratio:12/5;border-radius:7px}
 .lxci-gal span{display:block;padding:6px 2px 4px;font-size:12px;font-weight:700;line-height:1.2;color:var(--lxe-sub)!important}.lxci-gal .on span{color:#e8c873!important}
+.lxci-gal>button{position:relative}.lxci-gal .lxci-voile{display:none;position:absolute;left:4px;right:4px;top:4px;aspect-ratio:12/5;align-items:center;justify-content:center;text-align:center;padding:4px 8px;border-radius:7px;background:#0b0a0e;font-size:11.5px}.lxci-gal .on.prep .lxci-voile{display:flex}
 .lxci-perso{display:flex;gap:12px;align-items:center;margin-top:10px}.lxci-perso>img{width:104px;height:78px;object-fit:contain;border-radius:9px;background:#0b0a0e;border:1px solid var(--lxe-l2);flex:none}.lxci-perso>div{min-width:0;flex:1}
 .lxci-nom{font-size:13px;font-weight:700;color:var(--lxe-txt)!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lxci-note{font-size:12px;line-height:1.4;color:#a9a3b3!important;margin-top:6px}
@@ -42790,6 +42791,7 @@ async function buySMSPack(qty){
 // l'établissement) ; le serveur refuse toute autre adresse. Elle ne concerne jamais les SMS.
 var LX_CAMP_IMG_SEAU="campagnes-images", LX_CAMP_IMG_MAX=5*1024*1024, LX_CAMP_IMG_CIBLE=300*1024;
 var LX_CAMP_IMG_L=1200, LX_CAMP_IMG_H=500, LX_CAMP_IMG_ZONE={x:250,y:92,l:700,h:308}; // zone réservée au texte : aucun motif n'y entre
+var LX_CAMP_IMG_DELAI_MODELE=20000, LX_CAMP_IMG_DELAI_FICHIER=45000; // au-delà, la préparation est abandonnée et l'utilisateur choisit
 var LX_CAMP_IMG_TITRE_MAX=40, LX_CAMP_IMG_SOUS_MAX=60;
 var LX_CAMP_IMG_MODELES=[{k:"an",l:"Nouvelle année"},{k:"fetes",l:"Fêtes de fin d’année"},{k:"anniv",l:"Anniversaire"},{k:"offre",l:"Offre"}];
 function _lxCampImgAnnee(d){ d=d||new Date(); return d.getFullYear()+(d.getMonth()===11?1:0); } // en décembre : l'année à venir
@@ -42805,7 +42807,7 @@ function _lxCampImgModelePropose(type,d){
   if(type==="custom"){ d=d||new Date(); var m=d.getMonth(), j=d.getDate(); if(m===11) return j<=25?"fetes":"an"; if(m===0) return "an"; }
   return "offre";
 }
-function _lxCampImgNeuf(type){ return {type:type,choix:"sans",modele:_lxCampImgModelePropose(type),textes:{},place:"haut",perso:null,depot:null,erreur:"",info:"",occupe:false}; }
+function _lxCampImgNeuf(type){ return {type:type,choix:"sans",modele:_lxCampImgModelePropose(type),textes:{},place:"haut",perso:null,rendu:null,vus:{},echec:null,attente:false,depot:null,erreur:"",info:"",occupe:false}; }
 function _lxCampImgTextes(k){ var E=window._campImg, x=E&&E.textes[k], f=_lxCampImgTextesDefaut(k); return x?{t:x.t,s:x.s}:f; }
 
 // ---- dessin des modèles ----
@@ -42971,14 +42973,36 @@ async function _lxCampImgPreparerFichier(f){
   finally{ URL.revokeObjectURL(url); }
 }
 
-// ---- image choisie : photographie des réglages au moment de l'envoi (la fenêtre peut disparaître ensuite) ----
+// ---- image PRÊTE : l'image montrée (vignette, aperçu) et l'image envoyée sont le MÊME fichier, préparé une seule fois ----
+// Modèle : préparé dès le choix, refait à chaque changement de modèle, de texte ou de nom (E.rendu). Une image déjà montrée dans un aperçu
+// ou un essai est gardée (E.vus) : avec les mêmes réglages, c'est elle qui part, même si les polices du site sont arrivées entre-temps.
+function _lxCampImgReglages(){ var E=window._campImg, t=_lxCampImgTextes(E.modele); return {choix:"modele",modele:E.modele,nom:String((SALON_CONFIG&&SALON_CONFIG.nom)||""),t:t.t,s:t.s}; }
+function _lxCampImgCle(g){ return JSON.stringify([g.modele,g.nom,g.t,g.s]); }
+function _lxCampImgSituation(){ // "" (sans image) | "cours" | "pret" | "manque" | "echec"
+  var E=window._campImg; if(!E||E.choix==="sans") return "";
+  if(E.choix==="perso") return E.occupe==="fichier"?"cours":E.perso?"pret":E.echec?"echec":"manque";
+  return E.rendu&&E.rendu.cle===_lxCampImgCle(_lxCampImgReglages())?E.rendu.etat:"cours";
+}
+function _lxCampImgRendre(){
+  var E=window._campImg; if(!E||E.choix!=="modele") return; var g=_lxCampImgReglages(), cle=_lxCampImgCle(g), r;
+  if(E.rendu&&E.rendu.cle===cle) return; // prêt, en cours ou en échec (« Réessayer » remet E.rendu à zéro)
+  if(E.vus[cle]){ E.rendu=E.vus[cle]; return; }
+  r=E.rendu={cle:cle,etat:"cours"};
+  _lxCampImgDelaiPrep(_lxCampImgProduire(g,"").then(function(x){ return new Promise(function(ok,ko){ var i=new Image(); i.onload=function(){ x.img=i; ok(x); }; i.onerror=function(){ ko(new Error("relecture")); }; i.src=x.data; }); }),LX_CAMP_IMG_DELAI_MODELE)
+    .then(function(x){ r.x=x; r.etat="pret"; },function(e){ console.warn("[image campagne]",e); r.etat="echec"; })
+    .then(function(){ if(window._campImg===E&&E.rendu===r) _lxCampImgEtat(); });
+}
+// Image choisie au moment de l'envoi, de l'aperçu ou de l'essai. Sans « pret », rien ne doit partir (voir _lxCampImgRefuser).
 function _lxCampImgChoisie(){
   var E=window._campImg, c=document.getElementById("campEmail"); if(!E||E.choix==="sans"||(c&&!c.checked)) return null;
-  if(E.choix==="perso") return E.perso?{choix:"perso",perso:E.perso,place:E.place}:{choix:"perso",manque:true};
-  var t=_lxCampImgTextes(E.modele); return {choix:"modele",modele:E.modele,nom:String((SALON_CONFIG&&SALON_CONFIG.nom)||""),t:t.t,s:t.s,place:E.place};
+  _lxCampImgRendre(); var etat=_lxCampImgSituation(); if(etat!=="pret") return {choix:E.choix,etat:etat};
+  if(E.choix==="perso") return {choix:"perso",perso:E.perso,pret:E.perso,place:E.place};
+  return Object.assign(_lxCampImgReglages(),{pret:E.rendu.x,place:E.place});
 }
+function _lxCampImgVue(im){ var E=window._campImg; if(E&&im&&im.choix==="modele"&&E.rendu&&E.rendu.x===im.pret) E.vus[E.rendu.cle]=E.rendu; }
 // JPEG final : {blob, data, l, h, alt}
 async function _lxCampImgProduire(im,objet){
+  if(im.pret&&im.choix==="modele") return im.pret;
   if(im.choix==="perso") return {blob:im.perso.blob,data:im.perso.data,l:im.perso.l,h:im.perso.h,alt:String(objet||"").trim()||String((SALON_CONFIG&&SALON_CONFIG.nom)||"")};
   await _lxCampImgPolices(im.nom+im.t+im.s);
   var c=document.createElement("canvas"); c.width=LX_CAMP_IMG_L; c.height=LX_CAMP_IMG_H; _lxCampImgPeindre(c.getContext("2d"),im.modele,im.nom,im.t,im.s);
@@ -42986,6 +43010,9 @@ async function _lxCampImgProduire(im,objet){
   return {blob:b,data:await _lxCampImgDataUrl(b),l:c.width,h:c.height,alt:[im.t,im.s,im.nom].map(function(x){ return String(x||"").replace(/\s+/g," ").trim(); }).filter(Boolean).join(" – ")};
 }
 function _lxCampImgDelai(p,ms){ return Promise.race([p,new Promise(function(_o,ko){ setTimeout(function(){ ko(new Error("délai dépassé")); },ms); })]); }
+// Délai de la PRÉPARATION, compté en dix étapes : un appareil lent, occupé d'un seul bloc par le dessin, ou qui sort de veille ne perd qu'une
+// étape ; seul un travail qui ne répond vraiment pas est abandonné.
+function _lxCampImgDelaiPrep(p,ms){ return new Promise(function(ok,ko){ var n=0, t=setTimeout(function f(){ if(++n>=10) ko(new Error("délai dépassé")); else t=setTimeout(f,ms/10); },ms/10); p.then(function(v){ clearTimeout(t); ok(v); },function(e){ clearTimeout(t); ko(e); }); }); }
 function _lxCampImgUuid(){ try{ if(crypto.randomUUID) return crypto.randomUUID(); }catch(_e){} var o=crypto.getRandomValues(new Uint8Array(16)); o[6]=(o[6]&15)|64; o[8]=(o[8]&63)|128; var h=Array.from(o,function(x){ return (x+256).toString(16).slice(1); }).join(""); return h.slice(0,8)+"-"+h.slice(8,12)+"-"+h.slice(12,16)+"-"+h.slice(16,20)+"-"+h.slice(20); }
 // Raison en clair ; « hors connexion » annoncé par l'appareil ne sert qu'au message (ce signal se trompe parfois : on essaie toujours)
 function _lxCampImgRaison(e){ return (e&&e.lisible)?e.message:(navigator.onLine===false?"Pas de connexion internet : l’image n’a pas pu être enregistrée.":"L’image n’a pas pu être enregistrée."); }
@@ -43013,66 +43040,101 @@ function _lxCampImgContenu(){
   h+='<div class="lxe-seg" role="group" aria-labelledby="campImgTit">'+choix("sans","Sans image")+choix("modele","Modèle Luxyra")+choix("perso","Ma propre image")+'</div>';
   if(E.choix==="modele"){
     var t=_lxCampImgTextes(E.modele);
-    h+='<div class="lxci-gal" role="group" aria-label="Occasion">'+LX_CAMP_IMG_MODELES.map(function(m){ return '<button type="button" data-k="mod-'+m.k+'" aria-pressed="'+(E.modele===m.k)+'" class="'+(E.modele===m.k?"on":"")+'" onclick="lxCampImgModele(\''+m.k+'\')"><canvas width="480" height="200" data-m="'+m.k+'" aria-hidden="true"></canvas><span>'+m.l+'</span></button>'; }).join("")+'</div>';
+    h+='<div class="lxci-gal" role="group" aria-label="Occasion">'+LX_CAMP_IMG_MODELES.map(function(m){ return '<button type="button" data-k="mod-'+m.k+'" aria-pressed="'+(E.modele===m.k)+'" class="'+(E.modele===m.k?"on":"")+'" onclick="lxCampImgModele(\''+m.k+'\')"><canvas width="480" height="200" data-m="'+m.k+'" aria-hidden="true"></canvas><span>'+m.l+'</span><span class="lxci-voile"></span></button>'; }).join("")+'</div>';
     h+='<div class="fg"><label for="campImgTitre">Titre de l’image</label><input id="campImgTitre" type="text" maxlength="'+LX_CAMP_IMG_TITRE_MAX+'" value="'+e(t.t)+'" oninput="lxCampImgTexte()" style="width:100%"></div>';
     h+='<div class="fg"><label for="campImgSous">Sous-titre</label><input id="campImgSous" type="text" maxlength="'+LX_CAMP_IMG_SOUS_MAX+'" value="'+e(t.s)+'" oninput="lxCampImgTexte()" style="width:100%"></div>';
     h+='<div class="lxci-note">Le nom de votre établissement est écrit sur l’image automatiquement.</div>';
   }
   if(E.choix==="perso"){
     h+='<input type="file" id="campImgFichier" accept="image/jpeg,image/png" aria-label="Choisir une image" onchange="lxCampImgFichier(this)" hidden>';
-    if(E.perso) h+='<div class="lxci-perso"><img src="'+E.perso.data+'" alt="Image choisie"><div><div class="lxci-nom" title="'+e(E.perso.nom)+'">'+e(E.perso.nom)+'</div><div class="lxci-note">'+E.perso.l+' × '+E.perso.h+' points,<br>'+_lxCampImgPoids(E.perso.blob.size)+'</div><div class="lxci-bts">'
-      +LXE.btn("lxCampImgParcourir()","","Remplacer","",' data-k="parcourir"')+LXE.btn("lxCampImgRetirer()","","Retirer","",' data-k="retirer"')+'</div></div></div>';
+    if(E.perso&&E.occupe!=="fichier") h+='<div class="lxci-perso"><img src="'+E.perso.data+'" alt="Image choisie"><div><div class="lxci-nom" title="'+e(E.perso.nom)+'">'+e(E.perso.nom)+'</div><div class="lxci-note">'+E.perso.l+' × '+E.perso.h+' points,<br>'+_lxCampImgPoids(E.perso.blob.size)+'</div><div class="lxci-bts">'
+      +LXE.btn("lxCampImgParcourir()","","Remplacer","",' data-k="parcourir"'+(E.occupe?" disabled":""))+LXE.btn("lxCampImgRetirer()","","Retirer","",' data-k="retirer"')+'</div></div></div>';
     else h+='<div class="lxci-bts">'+LXE.btn("lxCampImgParcourir()","photo",E.occupe==="fichier"?"Préparation de l’image…":"Choisir une image","plein",' data-k="parcourir"'+(E.occupe?" disabled":""))+'</div><div class="lxci-note">JPEG ou PNG, 5 Mo au plus. Luxyra réduit l’image pour qu’elle s’affiche vite.</div>';
   }
   if(E.choix==="modele"||E.perso&&E.choix==="perso"){
     h+='<div class="lxci-place"><span id="campImgPlace">Place de l’image</span><div class="lxe-seg" role="group" aria-labelledby="campImgPlace">'+[["haut","Au-dessus du texte"],["bas","Sous le texte"]].map(function(x){ return '<button type="button" data-k="place-'+x[0]+'" aria-pressed="'+(E.place===x[0])+'" class="'+(E.place===x[0]?"on":"")+'" onclick="lxCampImgPlace(\''+x[0]+'\')"><span>'+x[1]+'</span></button>'; }).join("")+'</div></div>';
   }
-  h+='<div class="lxci-msg'+(E.erreur?" err":"")+'" id="campImgMsg" role="'+(E.erreur?"alert":"status")+'">'+e(E.erreur||E.info||"")+'</div>';
-  h+='<div class="lxci-bts">'+LXE.btn("lxCampImgApercu()","","Aperçu de l’e-mail","",' data-k="apercu"')+LXE.btn("lxCampImgEssai()","",E.occupe==="essai"?"Envoi de l’essai…":"M’envoyer un essai","",' data-k="essai"'+(E.occupe?" disabled":""))+'</div>';
+  h+='<div class="lxci-msg" id="campImgMsg" role="status"></div><div class="lxci-bts" id="campImgRe" style="display:none">'+LXE.btn("lxCampImgReessayer()","","Réessayer","plein",' data-k="reessayer"')+'</div>'; // remplis par _lxCampImgEtat
+  h+='<div class="lxci-bts">'+LXE.btn("lxCampImgApercu()","","Aperçu de l’e-mail","",' data-k="apercu"')+LXE.btn("lxCampImgEssai()","",E.occupe==="essai"?"Envoi de l’essai…":"M’envoyer un essai","",' data-k="essai"'+(E.occupe==="essai"?" disabled":""))+'</div>';
   if(E.choix!=="sans") h+='<div class="lxci-note">Elle ne part jamais par SMS.</div>';
   return h;
 }
 function _lxCampImgRafraichir(){
   var b=document.getElementById("campImgBloc"), E=window._campImg; if(!b||!E) return;
-  var a=document.activeElement, k=a&&b.contains(a)&&a.getAttribute("data-k"); b.innerHTML=_lxCampImgContenu(); lxCampImgVisible();
+  var a=document.activeElement, k=a&&b.contains(a)&&a.getAttribute("data-k"); b.innerHTML=_lxCampImgContenu(); lxCampImgVisible(); _lxCampImgVignettes();
   if(k){ var n=b.querySelector('[data-k="'+k+'"]:not([disabled])')||b.querySelector('[data-k="parcourir"]:not([disabled]),[data-k="choix-'+E.choix+'"]'); if(n) n.focus({preventScroll:true}); } // le clavier garde sa place
-  _lxCampImgVignettes();
+}
+// Message, « Réessayer » et vignette choisie, sans redessiner le bloc (la saisie du titre n'est pas interrompue)
+function _lxCampImgEtat(){
+  var E=window._campImg, m=document.getElementById("campImgMsg"), re=document.getElementById("campImgRe"); if(!E||!m) return;
+  var s=_lxCampImgSituation(); if(E.attente&&s!=="cours"){ E.attente=false; E.erreur=""; } // « en cours de préparation » n'est plus vrai
+  var echec=s==="echec"||(E.choix==="perso"&&s==="pret"&&!!E.echec), t=E.erreur||(s==="echec"?LX_CAMP_IMG_NON_PRETE:"")||E.info||"", err=!!(E.erreur||s==="echec");
+  m.className="lxci-msg"+(err?" err":""); m.setAttribute("role",err?"alert":"status"); if(m.textContent!==t) m.textContent=t; if(re) re.style.display=echec?"":"none";
+  document.querySelectorAll("#campImgBloc canvas[data-m]").forEach(function(c){
+    var b=c.parentNode; if(c.getAttribute("data-m")!==E.modele){ b.classList.remove("prep"); return; }
+    b.classList.toggle("prep",s!=="pret"); var v=b.querySelector(".lxci-voile"); if(v) v.textContent=s==="pret"?"":s==="echec"?"Image non prête":"Préparation de l’image…";
+    if(s==="pret"){ var x=c.getContext("2d"); x.setTransform(1,0,0,1,0,0); x.imageSmoothingEnabled=true; if("imageSmoothingQuality" in x) x.imageSmoothingQuality="high"; x.drawImage(E.rendu.x.img,0,0,c.width,c.height); } // l'image qui partira
+  });
 }
 function _lxCampImgVignettes(){
-  var E=window._campImg; if(!E||E.choix!=="modele") return; var nom=String((SALON_CONFIG&&SALON_CONFIG.nom)||"");
-  function peindre(){ document.querySelectorAll("#campImgBloc canvas[data-m]").forEach(function(c){ var k=c.getAttribute("data-m"), t=_lxCampImgTextes(k), x=c.getContext("2d"); x.setTransform(c.width/LX_CAMP_IMG_L,0,0,c.height/LX_CAMP_IMG_H,0,0); _lxCampImgPeindre(x,k,nom,t.t,t.s); }); }
+  var E=window._campImg; _lxCampImgRendre(); _lxCampImgEtat(); if(!E||E.choix!=="modele") return; var nom=String((SALON_CONFIG&&SALON_CONFIG.nom)||"");
+  function peindre(){ document.querySelectorAll("#campImgBloc canvas[data-m]").forEach(function(c){ var k=c.getAttribute("data-m"); if(k===E.modele) return; var t=_lxCampImgTextes(k), x=c.getContext("2d"); x.setTransform(c.width/LX_CAMP_IMG_L,0,0,c.height/LX_CAMP_IMG_H,0,0); _lxCampImgPeindre(x,k,nom,t.t,t.s); }); }
   peindre(); var tous=LX_CAMP_IMG_MODELES.map(function(m){ var t=_lxCampImgTextes(m.k); return t.t+t.s; }).join("")+nom; _lxCampImgPolices(tous).then(peindre);
 }
 function lxCampImgVisible(){ var b=document.getElementById("campImgBloc"), c=document.getElementById("campEmail"); if(b) b.style.display=(!c||c.checked)?"":"none"; }
-function _lxCampImgMaj(f){ var E=window._campImg; if(!E) return; E.erreur=""; E.info=""; f(E); _lxCampImgRafraichir(); }
+function _lxCampImgMaj(f){ var E=window._campImg; if(!E) return; E.erreur=""; E.info=""; E.attente=false; if(E.perso) E.echec=null; f(E); _lxCampImgRafraichir(); }
 function lxCampImgChoix(k){ _lxCampImgMaj(function(E){ E.choix=k; }); }
 function lxCampImgModele(k){ _lxCampImgMaj(function(E){ E.modele=k; }); }
 function lxCampImgPlace(k){ _lxCampImgMaj(function(E){ E.place=k==="bas"?"bas":"haut"; }); }
-function lxCampImgRetirer(){ _lxCampImgMaj(function(E){ E.perso=null; }); }
+function lxCampImgRetirer(){ _lxCampImgMaj(function(E){ E.perso=null; E.echec=null; }); }
 function lxCampImgParcourir(){ var i=document.getElementById("campImgFichier"); if(i) i.click(); }
 function lxCampImgTexte(){
   var E=window._campImg, t=document.getElementById("campImgTitre"), s=document.getElementById("campImgSous"); if(!E||!t||!s) return;
   E.textes[E.modele]={t:Array.from(t.value).slice(0,LX_CAMP_IMG_TITRE_MAX).join(""),s:Array.from(s.value).slice(0,LX_CAMP_IMG_SOUS_MAX).join("")};
-  clearTimeout(window._campImgMin); window._campImgMin=setTimeout(_lxCampImgVignettes,120);
+  _lxCampImgEtat(); clearTimeout(window._campImgMin); window._campImgMin=setTimeout(_lxCampImgVignettes,200);
 }
-function lxCampImgFichier(input){
-  var f=input&&input.files&&input.files[0], E=window._campImg; if(!f||!E||E.occupe) return;
-  E.erreur=""; E.info=""; E.occupe="fichier"; _lxCampImgRafraichir();
-  _lxCampImgPreparerFichier(f).then(function(p){ E.perso=p; },function(e){ E.erreur=e.message; }).then(function(){ E.occupe=false; if(window._campImg===E) _lxCampImgRafraichir(); });
+function lxCampImgFichier(input){ var f=input&&input.files&&input.files[0], E=window._campImg; if(f&&E&&!E.occupe) _lxCampImgFichierPreparer(E,f); }
+// Pendant la préparation, l'ancienne image n'est plus montrée et rien ne peut partir. En cas d'échec, l'ancienne revient, avec un message.
+function _lxCampImgFichierPreparer(E,f){
+  E.erreur=""; E.info=""; E.echec=null; E.attente=false; E.occupe="fichier"; _lxCampImgRafraichir();
+  _lxCampImgDelaiPrep(_lxCampImgPreparerFichier(f),LX_CAMP_IMG_DELAI_FICHIER).then(function(p){ E.perso=p; E.erreur=""; },function(e){
+    if(!e.lisible) E.echec=f; E.erreur=(e.lisible?e.message:LX_CAMP_IMG_NON_PRETE)+(E.perso?" L’image «\u00a0"+E.perso.nom+"\u00a0» est gardée.":"");
+  }).then(function(){ E.occupe=false; E.attente=false; if(window._campImg===E) _lxCampImgRafraichir(); });
+}
+var LX_CAMP_IMG_NON_PRETE="La préparation de l’image n’a pas abouti. Touchez «\u00a0Réessayer\u00a0», ou choisissez «\u00a0Sans image\u00a0».";
+function lxCampImgReessayer(){
+  var E=window._campImg; if(!E||E.occupe) return;
+  if(E.choix==="perso"){ if(E.echec) _lxCampImgFichierPreparer(E,E.echec); return; }
+  _lxCampImgMaj(function(){ E.rendu=null; });
 }
 // exemple de client utilisé par l'aperçu et l'essai (jamais un vrai client)
 function _lxCampImgExemple(){
   var m=document.getElementById("campMsg"), o=document.getElementById("campSubject");
   return {texte:String(m?m.value:"").replace(/\{prenom\}/g,"Julie").replace(/\{nom\}/g,"Martin").replace(/\{salon\}/g,SALON_CONFIG.nom),objet:String(o?o.value:"")};
 }
-function _lxCampImgManque(){ _lxCampImgMaj(function(E){ E.erreur="Choisissez une image, ou touchez « Sans image »."; }); var b=document.getElementById("campImgBloc"); if(b) try{ b.scrollIntoView({block:"center"}); }catch(_e){} }
+function _lxCampImgMontrer(){ var b=document.getElementById("campImgBloc"); if(b) try{ b.scrollIntoView({block:"center"}); }catch(_e){} }
+function _lxCampImgManque(){ _lxCampImgMaj(function(E){ E.erreur="Choisissez une image, ou touchez « Sans image »."; }); _lxCampImgMontrer(); }
+// Image demandée mais pas prête : envoi, aperçu et essai refusés, avec la raison. p : campagne à envoyer (absent pour l'aperçu et l'essai).
+function _lxCampImgRefuser(im,p){
+  if(!im||im.pret) return false; var E=window._campImg;
+  if(im.etat==="manque") _lxCampImgManque();
+  else if(im.etat==="cours"){ E.info=""; E.erreur="L’image est en cours de préparation. Rien n’a été envoyé. Attendez qu’elle s’affiche, puis recommencez."; E.attente=true; _lxCampImgEtat(); _lxCampImgMontrer(); }
+  else { _lxCampImgEtat(); _lxCampImgMontrer(); if(p) _lxCampImgChoixEchec("L’image n’est pas prête","La préparation de l’image n’a pas abouti.","«\u00a0Réessayer\u00a0» prépare l’image de nouveau ; vous pourrez ensuite envoyer la campagne.",p,lxCampImgReessayer); }
+  return true;
+}
+// Fenêtre de choix après un échec : RIEN n'est parti. reessayer absent : pas de bouton « Réessayer ». « Annuler » revient au formulaire rempli.
+function _lxCampImgChoixEchec(titre,raison,conseil,p,reessayer){
+  var d=_lxCampImgFenetre('<h2>'+titre+'</h2><p class="lxci-txt">'+_lxH(raison)+' <b>Rien n’a été envoyé</b>, ni <span style="white-space:nowrap">e-mail</span> ni SMS. '+_lxH(conseil)+'</p>'
+    +'<div class="lxci-pile">'+(reessayer?'<button type="button" class="lxe-btn-or" data-focus="1" data-a="re"><span>Réessayer</span></button>':'')+'<button type="button" class="lxe-btn plein"'+(reessayer?'':' data-focus="1"')+' data-a="sans"><span>Envoyer sans image</span></button><button type="button" class="lxe-btn plein" data-a="non"><span>Annuler</span></button></div>',{nom:titre,choix:true});
+  d.querySelectorAll("[data-a]").forEach(function(x){ x.onclick=function(){ var a=x.getAttribute("data-a"); lxCampImgFermer(); if(a==="re") reessayer(); if(a==="sans") sendCampaignV2(Object.assign({},p,{image:null,imagePrete:null})); if(a==="non"){ var b=document.getElementById("campSendBtn"); if(b) b.focus({preventScroll:true}); } }; });
+}
 // même pied que celui ajouté par le serveur à chaque e-mail de campagne (lxAjouterPiedDesinscription)
 function _lxCampImgPied(html){ return html.replace(/<\/body>/i,'<div style="text-align:center;font-size:11px;color:#999;padding:14px 10px;font-family:Arial,sans-serif">Vous ne souhaitez plus recevoir ces e-mails ? <a href="#" style="color:#999;text-decoration:underline">Se désinscrire</a></div></body>'); }
 
 // ---- petites fenêtres posées AU-DESSUS de la campagne (le formulaire reste en place dessous) ----
 function _lxCampImgFenetre(contenu,o){
-  o=o||{}; lxCampImgFermer(true);
-  var avant=document.activeElement, d=document.createElement("div"); d.id="lxCampImgSur"; d.className="mbg"; d.setAttribute("role","dialog"); d.setAttribute("aria-modal","true"); d.setAttribute("aria-label",o.nom||"Campagne"); d.style.zIndex="260";
+  o=o||{}; var prec=document.getElementById("lxCampImgSur"), avant=prec?prec._avant:document.activeElement; lxCampImgFermer(true);
+  var d=document.createElement("div"); d.id="lxCampImgSur"; d.className="mbg"; d.setAttribute("role","dialog"); d.setAttribute("aria-modal","true"); d.setAttribute("aria-label",o.nom||"Campagne"); d.style.zIndex="260";
   d.innerHTML='<div class="mbox lxe-m'+(o.large?" lxci-large":"")+'" tabindex="-1">'+contenu+'</div>'; d._avant=avant; d._bloque=!!o.bloque;
   d.addEventListener("click",function(e){ if(e.target===d&&!o.bloque&&!o.choix) lxCampImgFermer(); });
   d.addEventListener("keydown",function(e){
@@ -43083,9 +43145,8 @@ function _lxCampImgFenetre(contenu,o){
 }
 function lxCampImgFermer(sansFocus){ var d=document.getElementById("lxCampImgSur"); if(!d) return; var a=d._avant; d.remove(); if(!sansFocus&&a&&a.isConnected&&a.focus) a.focus({preventScroll:true}); }
 async function lxCampImgApercu(){
-  var im=_lxCampImgChoisie(), x=_lxCampImgExemple(); if(im&&im.manque){ _lxCampImgManque(); return; }
-  var image=null;
-  try{ if(im){ var p=await _lxCampImgProduire(im,x.objet); image={url:p.data,l:p.l,alt:p.alt,place:im.place}; } }catch(_e){ _lxCampImgMaj(function(E){ E.erreur="L’image ne peut pas être préparée sur cet appareil. Choisissez-en une autre, ou « Sans image »."; }); return; }
+  var im=_lxCampImgChoisie(), x=_lxCampImgExemple(), image=null; if(_lxCampImgRefuser(im)) return;
+  if(im){ _lxCampImgVue(im); var p=await _lxCampImgProduire(im,x.objet); image={url:p.data,l:p.l,alt:p.alt,place:im.place}; } // le fichier même qui partira
   if(!document.getElementById("campImgBloc")) return; // fenêtre fermée entre-temps
   var html=_lxCampImgPied(_lxEmailTexteHtml(x.objet,x.texte,image));
   var d=_lxCampImgFenetre('<h2>Aperçu de l’e-mail</h2><div class="lxci-ent"><div><span>De</span><b>'+_lxH(SALON_CONFIG.nom||"")+'</b></div><div><span>Objet</span><b>'+_lxH(x.objet)+'</b></div></div>'
@@ -43095,9 +43156,9 @@ async function lxCampImgApercu(){
 }
 // Essai : un seul e-mail, à l'adresse de l'établissement (le serveur l'impose). Ni campagne, ni historique, ni fiche client.
 async function lxCampImgEssai(){
-  var E=window._campImg; if(!E||E.occupe) return;
+  var E=window._campImg; if(!E||E.occupe==="essai") return;
   var im=_lxCampImgChoisie(), x=_lxCampImgExemple(), adr=String(SALON_CONFIG.email||"").trim();
-  if(im&&im.manque){ _lxCampImgManque(); return; }
+  if(_lxCampImgRefuser(im)) return; _lxCampImgVue(im);
   function dire(err,m){ E.occupe=false; if(window._campImg!==E) return; E.erreur=err?m:""; E.info=err?"":m; _lxCampImgRafraichir(); }
   if(!x.texte.trim()||!x.objet.trim()){ dire(true,"Écrivez d’abord le message et l’objet de l’e-mail."); return; }
   if(!adr){ dire(true,"Indiquez l’adresse e-mail de votre établissement dans Paramètres, puis réessayez."); return; }
@@ -43119,9 +43180,7 @@ function _lxCampImgAvantEnvoi(p){
   function rendre(){ window._campEnCours=false; _lxCampBoutonOccupe(false); if(b) b.innerHTML=lib; }
   _lxCampImgDeposer(p.image,p.subject).then(function(x){ lxCampImgFermer(true); rendre(); sendCampaignV2(Object.assign({},p,{imagePrete:x})); },function(e){
     console.warn("[image campagne]",e); rendre();
-    var d=_lxCampImgFenetre('<h2>L’image n’est pas partie</h2><p class="lxci-txt">'+_lxH(_lxCampImgRaison(e))+' <b>Rien n’a été envoyé</b>, ni <span style="white-space:nowrap">e-mail</span> ni SMS. Vérifiez la connexion internet, puis réessayez. Vous pouvez aussi envoyer la campagne sans image.</p>'
-      +'<div class="lxci-pile"><button type="button" class="lxe-btn-or" data-focus="1" data-a="re"><span>Réessayer</span></button><button type="button" class="lxe-btn plein" data-a="sans"><span>Envoyer sans image</span></button><button type="button" class="lxe-btn plein" data-a="non"><span>Annuler</span></button></div>',{nom:"L’image n’est pas partie",choix:true});
-    d.querySelectorAll("[data-a]").forEach(function(x){ x.onclick=function(){ var a=x.getAttribute("data-a"); lxCampImgFermer(); if(a==="re") sendCampaignV2(p); if(a==="sans") sendCampaignV2(Object.assign({},p,{image:null})); }; });
+    _lxCampImgChoixEchec("L’image n’est pas partie",_lxCampImgRaison(e),"Vérifiez la connexion internet, puis réessayez. Vous pouvez aussi envoyer la campagne sans image.",p,function(){ sendCampaignV2(p); });
   });
 }
 
@@ -43302,6 +43361,7 @@ function lxCampAvertPub(marqueurs){
   w.style.display="";
 }
 function lxCampForcerPub(){
+  if(_lxCampImgRefuser(_lxCampImgChoisie())) return; // 7.0.15 : rien n'est inscrit tant que l'image n'est pas prête
   var r=document.querySelector('input[name="campNature"][value="pub"]'); if(r) r.checked=true;
   lxCampNature("pub");
   try{ auditLog("SMS_LIBRE_NATURE","Message libre : « Information » choisi mais texte publicitaire repéré -> envoyé comme PUBLICITÉ (choix du pro)"); }catch(_e){}
@@ -43394,7 +43454,7 @@ function sendCampaignV2(p){
   }
   var clients=p.clients, msg=p.msg, subject=p.subject, doSms=p.doSms, doEmail=p.doEmail;
   if(!clients.length||!msg){cM();return;}
-  if(p.image&&p.image.manque){ _lxCampImgManque(); return; } // 7.0.15 : « Ma propre image » sans image choisie
+  if(_lxCampImgRefuser(p.image,p)) return; // 7.0.15 : image demandée mais absente ou pas encore prête
   // 2026-10-17 (sms_libre_et_purge.sql) : « Message libre » par SMS -> nature obligatoire ; « Information » refusée
   // tant que le texte contient un marqueur publicitaire (avertissement + « Envoyer comme publicité » / « Modifier le texte »)
   if(p.type==="custom" && doSms){
