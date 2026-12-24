@@ -6007,6 +6007,7 @@ function lxAjouterPiedDesinscription(html, lien) {
 const LX_CAMP_IMG_SEAU = "campagnes-images";
 const LX_CAMP_BALISES = new Set(["html", "head", "meta", "body", "table", "tbody", "tr", "td", "div", "span", "p", "br", "b", "strong", "i", "em", "u", "a", "img"]);
 const LX_CAMP_LOGO_STYLE = "height:64px;border-radius:14px;margin-bottom:10px;display:inline-block";
+// salonId null : seule la forme du nom est vérifiée (effacement de nuit). Le contrôle d'un e-mail exige toujours un établissement.
 function lxCampImgNomOk(nom, salonId) { // <établissement>/<AAAAMMJJ>-<uuid>.jpg
   const m = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/\d{8}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$/.exec(String(nom));
   return !!m && (salonId == null || m[1] === String(salonId).toLowerCase());
@@ -6060,7 +6061,7 @@ async function lxCampImagesControler(html, salonId, logoEnregistre) {
     const s = src.replace(/&amp;/g, "&");
     if (s === "https://luxyra.fr/email/luxyra-logo-128.png" || /^https:\/\/luxyra\.fr\/icons\/social\/(facebook|instagram|tiktok)\.png$/.test(s)) continue;
     if (salonId && new RegExp(`^https:\\/\\/luxyra\\.fr\\/api\\/salon-logo\\/${salonId}\\.png\\?v=\\d{1,9}$`).test(s)) continue;
-    if (s.startsWith(base)) { if (!lxCampImgNomOk(s.slice(base.length), salonId)) return non("autre établissement ou adresse incorrecte"); if (++images > 1) return non("plusieurs images"); continue; }
+    if (s.startsWith(base)) { if (!salonId || !lxCampImgNomOk(s.slice(base.length), salonId)) return non("autre établissement ou adresse incorrecte"); if (++images > 1) return non("plusieurs images"); continue; }
     // logo saisi par son adresse (Paramètres) : admis s'il est celui de la fiche ; sinon (appareil pas à jour), remplacé par celui de la fiche
     if (style === LX_CAMP_LOGO_STYLE && ++logos === 1) {
       const l = String((await logoEnregistre()) || "").trim();
