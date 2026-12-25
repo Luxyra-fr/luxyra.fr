@@ -43029,7 +43029,7 @@ function _lxCampImgRaison(e){
 // Dépose l'image et vérifie qu'elle s'affiche depuis son adresse ; renvoie {url, l, alt, place}. Une même image n'est déposée qu'une fois.
 async function _lxCampImgDeposer(im,objet){
   var x=await _lxCampImgProduire(im,objet), E=window._campImg;
-  if(E&&E.depot&&E.depot.data===x.data) return {url:E.depot.url,l:x.l,alt:x.alt,place:im.place};
+  if(E&&E.depot&&E.depot.data===x.data) return {url:E.depot.url,l:x.l,alt:x.alt,place:im.place,nomDessus:im.choix==="modele"};
   if(typeof _sb==="undefined"||!_sb||!window._salonId) throw _lxCampImgErreur("Pas de connexion à Luxyra : l’image n’a pas pu être enregistrée. Rechargez la page, puis réessayez.");
   var d=new Date(), jour=d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0");
   var nom=window._salonId+"/"+jour+"-"+_lxCampImgUuid()+".jpg", s=_sb.storage.from(LX_CAMP_IMG_SEAU);
@@ -43038,7 +43038,7 @@ async function _lxCampImgDeposer(im,objet){
   var url=((s.getPublicUrl(nom)||{}).data||{}).publicUrl||""; if(!/^https:\/\//.test(url)) throw new Error("adresse introuvable");
   await _lxCampImgDelai(new Promise(function(ok,ko){ var t=new Image(); t.onload=ok; t.onerror=function(){ ko(new Error("image déposée mais illisible")); }; t.src=url; }),20000);
   if(E) E.depot={data:x.data,url:url};
-  return {url:url,l:x.l,alt:x.alt,place:im.place};
+  return {url:url,l:x.l,alt:x.alt,place:im.place,nomDessus:im.choix==="modele"};
 }
 
 // ---- bloc de la fenêtre de campagne ----
@@ -43170,7 +43170,7 @@ function _lxCampImgFenetre(contenu,o){
 function lxCampImgFermer(sansFocus){ var d=document.getElementById("lxCampImgSur"); if(!d) return; var a=d._avant; document.removeEventListener("keydown",d._tab,true); document.removeEventListener("focusin",d._foc,true); d.remove(); if(!sansFocus&&a&&a.isConnected&&a.focus) a.focus({preventScroll:true}); }
 async function lxCampImgApercu(){
   var im=_lxCampImgChoisie(), x=_lxCampImgExemple(), image=null; if(_lxCampImgRefuser(im)) return;
-  if(im){ _lxCampImgVue(im); var p=await _lxCampImgProduire(im,x.objet); image={url:p.data,l:p.l,alt:p.alt,place:im.place}; } // le fichier même qui partira
+  if(im){ _lxCampImgVue(im); var p=await _lxCampImgProduire(im,x.objet); image={url:p.data,l:p.l,alt:p.alt,place:im.place,nomDessus:im.choix==="modele"}; } // le fichier même qui partira
   if(!document.getElementById("campImgBloc")) return; // fenêtre fermée entre-temps
   var html=_lxCampImgPied(_lxEmailTexteHtml(x.objet,x.texte,image));
   var d=_lxCampImgFenetre('<h2>Aperçu de l’e-mail</h2><div class="lxci-ent"><div><span>De</span><b>'+_lxH(SALON_CONFIG.nom||"")+'</b></div><div><span>Objet</span><b>'+_lxH(x.objet)+'</b></div></div>'
@@ -43792,10 +43792,13 @@ function lxEmailSalon(o){
   o=o||{}; var C=SALON_CONFIG||{}, gold="#c8a84e", e=_lxEsc;
   var _lgE=lxLogoPourEmail(C.logo); // 2026-10-17 audit réglages (#28)
   var _im=(o.image&&o.image.url)?_lxEmailImageRang(o.image):""; // 7.0.15 : campagne avec image (largeur 600) ; vide = gabarit inchangé
+  // 7.0.15 (essai réel du dirigeant, 25/12/2026) : un modèle Luxyra porte déjà le nom de l'établissement ; placé au-dessus du texte,
+  // le nom écrit sous le logo ferait double emploi : il n'est alors pas répété. Image personnelle ou image sous le texte : nom conservé.
+  var _sansNom=!!(_im&&o.image.nomDessus&&o.image.place!=="bas");
   var h='<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;padding:0;background:#0a0a0a">';
   h+='<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0a0a0a"><tr><td align="center" style="padding:24px 14px">';
   h+='<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:'+(_im?'600':'500')+'px;font-family:Helvetica,Arial,sans-serif">';
-  h+='<tr><td style="text-align:center;padding:10px 0 18px">'+(_lgE?'<img src="'+e(_lgE)+'" alt="" style="height:64px;border-radius:14px;margin-bottom:10px;display:inline-block"><br>':'')+'<div style="font-family:Georgia,serif;font-size:24px;font-weight:700;color:'+gold+';letter-spacing:2px">'+e(String(C.nom||"").toUpperCase())+'</div></td></tr>';
+  if(_lgE||!_sansNom) h+='<tr><td style="text-align:center;padding:10px 0 18px">'+(_lgE?'<img src="'+e(_lgE)+'" alt="'+(_sansNom?e(String(C.nom||"")):'')+'" style="height:64px;border-radius:14px;margin-bottom:10px;display:inline-block"><br>':'')+(_sansNom?'':'<div style="font-family:Georgia,serif;font-size:24px;font-weight:700;color:'+gold+';letter-spacing:2px">'+e(String(C.nom||"").toUpperCase())+'</div>')+'</td></tr>';
   h+='<tr><td style="padding:0 40px"><div style="height:2px;background:linear-gradient(90deg,transparent,'+gold+',transparent)"></div></td></tr>';
   if(_im&&o.image.place!=="bas") h+=_im;
   if(o.titre) h+='<tr><td style="text-align:center;padding:24px 0 6px"><div style="display:inline-block;background:#1c1a14;border:1px solid rgba(200,168,78,.4);border-radius:50px;padding:8px 22px;font-size:14px;font-weight:700;color:#fff">'+(o.icone?o.icone+' ':'')+e(o.titre)+'</div></td></tr>';
