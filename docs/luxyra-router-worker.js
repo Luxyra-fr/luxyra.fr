@@ -1189,7 +1189,9 @@ async function handleCreateCheckout(request, env) {
     // 2026-10-10 : un salon inscrit « en cours d'immatriculation » doit renseigner son SIRET avant de s'abonner
     // (la base refuse un salon actif sans SIRET : sans ce contrôle, le paiement passerait sans activer le compte).
     {
-      const _sal = await supabaseGet(env, salon_id);
+      let _sal = null;
+      try { _sal = await lxLireEtablissement(env, salon_id); } // 27/12/2026 (m1) : état inconnu -> pas de paiement
+      catch (_) { return jsonResponse({ error: "Impossible de vérifier votre compte pour le moment. Réessayez dans une minute.", code: "base_indisponible" }, 503); }
       if (_sal && !String(_sal.siret || "").trim()) return jsonResponse({ error: "Ajoutez d'abord votre SIRET (Paramètres → Infos établissement) : il est obligatoire pour activer l'abonnement.", code: "siret_requis" }, 400);
       // 26/12/2026 (n° 6) : compte suspendu par l'administration : pas de nouvel abonnement (il serait payé sans rendre l'accès)
       if (lxSuspenduParAdmin(_sal)) return jsonResponse({ error: "Votre compte est suspendu. Écrivez à support@luxyra.fr avant de vous abonner.", code: "compte_suspendu" }, 403);
@@ -1276,7 +1278,17 @@ async function handleCreateCheckout(request, env) {
 // ============================================================
 // 2. WEBHOOK STRIPE — FIX W1: SIGNATURE VERIFIED
 // ============================================================
+// 27/12/2026 (m1) : base illisible ou injoignable pendant un évènement -> rien n'est décidé, réponse 500 : Stripe renvoie l'évènement.
 async function handleWebhook(request, env) {
+  try { return await lxWebhookTraiter(request, env); }
+  catch (e) {
+    if (!e || !e.lxRejouer) throw e;
+    console.error("Stripe webhook, à rejouer :", e.message);
+    try { await reportWorkerError(env, "worker:stripe-webhook", e, { suite: "réponse 500 : Stripe renverra l'évènement" }, "error"); } catch (_) {}
+    return jsonResponse({ error: "Base momentanément indisponible, évènement à renvoyer" }, 500);
+  }
+}
+async function lxWebhookTraiter(request, env) {
   const payload = await request.text();
   const sig = request.headers.get("stripe-signature");
 
@@ -1392,14 +1404,14 @@ async function handleWebhook(request, env) {
       if (salonId) {
         // Active + reset past_due_since (au cas où retry Stripe a réussi)
         // 26/12/2026 (n° 6) : sauf un compte suspendu par l'administration, qui le reste ; le paiement est noté au journal et signalé
-        let _avantPaiement = null; try { _avantPaiement = await supabaseGet(env, salonId); } catch (_) {}
+        // 27/12/2026 (m1, m2) : état illisible -> évènement renvoyé par Stripe, jamais une réactivation au hasard ; une facture = une seule trace
+        const _avantPaiement = await lxLireEtablissement(env, salonId);
         if (lxSuspenduParAdmin(_avantPaiement)) {
-          await supabaseUpdate(env, salonId, { past_due_since: null });
-          if (Number(data.amount_paid || 0) > 0) {
-            await saLog(env, "PAIEMENT_COMPTE_SUSPENDU", salonId, `${saEur(data.amount_paid)} € reçus (facture ${data.number || data.id || "?"}) : compte laissé suspendu`);
+          await lxEcrireEtablissement(env, salonId, { past_due_since: null });
+          if (Number(data.amount_paid || 0) > 0 && await lxTraceStripeUneFois(env, "PAIEMENT_COMPTE_SUSPENDU", salonId, `${saEur(data.amount_paid)} € reçus (facture ${data.number || data.id || "?"}) : compte laissé suspendu`, data.id || event.id)) {
             try { await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rpc/notify_admins`, { method: "POST", headers: _sbHeaders(env), body: JSON.stringify({ p_event_type: "payment_failed", p_title: "Paiement reçu d'un compte suspendu", p_body: `${_avantPaiement.nom || "Établissement"} : ${saEur(data.amount_paid)} €. Le compte reste suspendu ; mettez la facturation en pause ou réactivez-le.`, p_url: "/admin.html?tab=revenus&sub=stripe", p_payload: {} }) }); } catch (_) {}
           }
-        } else await supabaseUpdate(env, salonId, { status: "active", past_due_since: null });
+        } else await lxEcrireEtablissement(env, salonId, { status: "active", past_due_since: null });
 
         // === BONUS 150 SMS one-shot au 1er paiement Pro (LIVE uniquement) ===
         // - data.livemode = true sur les paiements réels (false en mode test Stripe)
@@ -1549,8 +1561,8 @@ async function handleWebhook(request, env) {
       if (pfSalonId) {
         // Marquer past_due + horodater (sert au cron de relance + suspension auto)
         // 26/12/2026 (n° 6) : un compte suspendu par l'administration ne redevient pas « impayé » (l'impayé garde l'accès à l'application)
-        let _avantEchec = null; try { _avantEchec = await supabaseGet(env, pfSalonId); } catch (_) {}
-        if (!lxSuspenduParAdmin(_avantEchec)) await supabaseUpdate(env, pfSalonId, {
+        const _avantEchec = await lxLireEtablissement(env, pfSalonId);
+        if (!lxSuspenduParAdmin(_avantEchec)) await lxEcrireEtablissement(env, pfSalonId, {
           status: "past_due",
           past_due_since: new Date().toISOString()
         });
@@ -1567,7 +1579,9 @@ async function handleWebhook(request, env) {
         // GARDE-FOU CRITIQUE : ignore si la sub deletée n'est PAS la sub active du salon.
         // Sans ça, l'expiration d'une vieille sub annulée écraserait le statut alors
         // qu'une nouvelle sub est en cours (cas réel rencontré 2026-05-03).
-        const salon = await supabaseGet(env, salonId);
+        const salon = await lxLireEtablissement(env, salonId);
+        // 27/12/2026 (M1) : résiliation déjà enregistrée pendant une suspension : un renvoi de Stripe ne touche plus au compte
+        if (salon && !salon.stripe_subscription_id && await lxTraceStripeExiste(env, "ABONNEMENT_RESILIE_COMPTE_SUSPENDU", data.id)) break;
         if (salon && salon.stripe_subscription_id && salon.stripe_subscription_id !== data.id) {
           console.log(`[ignored] subscription.deleted pour ${data.id} ≠ sub active ${salon.stripe_subscription_id} du salon ${salonId}`);
           break;
@@ -1580,7 +1594,12 @@ async function handleWebhook(request, env) {
         // réabonnement, raccourcirait à tort la durée légale de conservation).
         // 2026-10-10 : fin de la garantie Fondateur à la résiliation (CGV art. 5 bis) — la place redevient disponible
         const updates = { plan: "essential", status: "cancelled", past_due_since: null, cancelled_at: new Date().toISOString(), is_founder: false, founder_num: null };
-        await supabaseUpdate(env, salonId, updates);
+        // 27/12/2026 (M1) : compte suspendu par l'administration : il RESTE suspendu (« résilié » permettait de se réabonner et de rouvrir
+        // le compte). L'abonnement terminé est détaché : à la réactivation, il faudra choisir un essai daté ou une offre.
+        const _suspenduAdmin = lxSuspenduParAdmin(salon);
+        if (_suspenduAdmin) { delete updates.status; updates.stripe_subscription_id = null; }
+        await lxEcrireEtablissement(env, salonId, updates);
+        if (_suspenduAdmin) await lxTraceStripeUneFois(env, "ABONNEMENT_RESILIE_COMPTE_SUSPENDU", salonId, `Abonnement ${data.id} terminé : compte laissé suspendu`, data.id);
         await lxSiteCouperForfait(env, salonId);  // 2026-10-17 audit réglages (#1) : état mémorisé pour le retour en Pro
       }
       break;
@@ -5344,6 +5363,7 @@ async function updateSalonPlan(env, salonId, plan, subscriptionId, customerId) {
   // en retard (abonnement déjà annulé, ou plus ancien que l'abonnement en place encore vivant) ne remplace plus rien :
   // avant, il annulait et remboursait le BON abonnement et laissait le salon sur un abonnement mort.
   const VIVANTS = ["active", "trialing", "past_due", "unpaid", "incomplete"];
+  const salon = await lxLireEtablissement(env, salonId); // 27/12/2026 (m1) : illisible -> rien n'est décidé, Stripe renvoie l'évènement
   let _nouveau = null;
   try { _nouveau = await stripeAPI(env, `subscriptions/${encodeURIComponent(subscriptionId)}`, null, "GET"); } catch (_) { _nouveau = null; }
   const _nouveauLu = !!(_nouveau && !_nouveau.error && _nouveau.id);
@@ -5352,7 +5372,6 @@ async function updateSalonPlan(env, salonId, plan, subscriptionId, customerId) {
     return false;
   }
   try {
-    const salon = await supabaseGet(env, salonId);
     if (salon && salon.stripe_subscription_id && salon.stripe_subscription_id !== subscriptionId) {
       let _ancien = null;
       try { _ancien = await stripeAPI(env, `subscriptions/${encodeURIComponent(salon.stripe_subscription_id)}`, null, "GET"); } catch (_) {}
@@ -5376,8 +5395,8 @@ async function updateSalonPlan(env, salonId, plan, subscriptionId, customerId) {
   // 2026-10-31 (contre-audit 4, B4) : l'activation est vérifiée — payé mais resté suspendu = alerte critique
   // 26/12/2026 (n° 6) : page de paiement ouverte AVANT une suspension décidée par l'administration : abonnement enregistré, compte
   // laissé suspendu, alerte pour décider (réactiver ou rembourser)
-  let _suspendu = false; try { _suspendu = lxSuspenduParAdmin(await supabaseGet(env, salonId)); } catch (_) {}
-  if (_suspendu) await reportWorkerError(env, "worker:stripe-activation", new Error("Abonnement payé par un compte suspendu par l'administration : le réactiver ou le rembourser"), { salon_id: salonId, subscription: subscriptionId, plan }, "critical");
+  const _suspendu = lxSuspenduParAdmin(salon);
+  if (_suspendu && salon.stripe_subscription_id !== subscriptionId) await reportWorkerError(env, "worker:stripe-activation", new Error("Abonnement payé par un compte suspendu par l'administration : le réactiver ou le rembourser"), { salon_id: salonId, subscription: subscriptionId, plan }, "critical");
   const _act = await supabaseUpdate(env, salonId, {
     plan,
     ...(_suspendu ? {} : { status: "active" }),
@@ -5385,6 +5404,7 @@ async function updateSalonPlan(env, salonId, plan, subscriptionId, customerId) {
     stripe_customer_id: customerId,
     past_due_since: null
   }, true);
+  if (_act && !_act.ok && _act.status >= 500) throw lxARejouer(`Abonnement payé, établissement ${salonId} non mis à jour (HTTP ${_act.status})`);
   if (!_act || !_act.ok || !_act.n) {
     await reportWorkerError(env, "worker:stripe-activation", new Error("Abonnement payé mais établissement NON activé (HTTP " + (_act && _act.status) + ") : " + String((_act && _act.texte) || "").slice(0, 300)), { salon_id: salonId, subscription: subscriptionId, plan }, "critical");
   }
@@ -5397,6 +5417,41 @@ async function supabaseGet(env, salonId) {
     headers: { apikey: env.SUPABASE_SERVICE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_KEY}` }
   })).json();
   return data?.[0] || null;
+}
+// 27/12/2026 (m1) : lecture SÛRE d'un établissement. Base en panne -> erreur « à rejouer » (supabaseGet rend null, comme « introuvable »).
+function lxARejouer(message) { const e = new Error(message); e.lxRejouer = true; return e; }
+async function lxLireEtablissement(env, salonId) {
+  let r, j = null;
+  try { r = await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/salons?id=eq.${encodeURIComponent(salonId)}&select=*&limit=1`, { headers: _sbHeaders(env) }); j = r.ok ? await r.json() : null; } catch (_) { j = null; }
+  if (!Array.isArray(j)) throw lxARejouer(`Établissement ${salonId} illisible (HTTP ${r ? r.status : "réseau"}) : état inconnu, rien n'est modifié`);
+  return j[0] || null;
+}
+async function lxEcrireEtablissement(env, salonId, champs) {
+  let r = null;
+  try { r = await supabaseUpdate(env, salonId, champs); } catch (_) {}
+  if (r && r.ok) return;
+  if (!r || r.status >= 500 || r.status === 429) throw lxARejouer(`Établissement ${salonId} non mis à jour (HTTP ${r ? r.status : "réseau"})`);
+  await reportWorkerError(env, "worker:stripe-webhook", new Error(`Établissement non mis à jour : refus de la base (HTTP ${r.status})`), { salon_id: salonId, champs: Object.keys(champs) }, "critical");
+}
+// 27/12/2026 (m2) : une seule trace par objet Stripe, même si l'évènement est renvoyé. Rend true si la trace vient d'être écrite.
+// Garantie par la base (index unique action + cible, 3_suspension_retour_essai.sql) ; lecture préalable et mémoire en complément.
+const _lxTracesStripe = new Set();
+async function lxTraceStripeExiste(env, action, objet) {
+  const cible = "stripe:" + objet;
+  if (_lxTracesStripe.has(action + "|" + cible)) return true;
+  let j = null;
+  try { const r = await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/admin_log?select=id&action=eq.${encodeURIComponent(action)}&cible=eq.${encodeURIComponent(cible)}&limit=1`, { headers: _sbHeaders(env) }); j = r.ok ? await r.json() : null; } catch (_) { j = null; }
+  if (!Array.isArray(j)) throw lxARejouer("Journal admin illisible");
+  return j.length > 0;
+}
+async function lxTraceStripeUneFois(env, action, salonId, details, objet) {
+  if (await lxTraceStripeExiste(env, action, objet)) return false;
+  const cible = "stripe:" + objet; let r = null;
+  try { r = await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/admin_log`, { method: "POST", headers: _sbHeaders(env, { Prefer: "return=minimal" }), body: JSON.stringify({ action, salon_id: salonId, details: String(details || "").slice(0, 1000), cible }) }); } catch (_) {}
+  if (!r || (!r.ok && r.status !== 409)) throw lxARejouer("Journal admin : écriture impossible");
+  if (_lxTracesStripe.size > 500) _lxTracesStripe.clear();
+  _lxTracesStripe.add(action + "|" + cible);
+  return r.ok; // 409 : trace déjà écrite par un traitement simultané
 }
 async function supabaseUpdate(env, salonId, fields, verifier) {
   const r = await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/salons?id=eq.${salonId}`, {
