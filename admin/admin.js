@@ -442,7 +442,7 @@ async function checkSession(){
       var c=await _sb.from("admin_users").select("*").eq("user_id",_uid).single();
       if(c.data && !(await lxMfaGate())) return;
       if(c.data && !(await saVerifAdmin())) return;
-      if(c.data){_online=true;try{ localStorage.setItem("lx_admin_derniere_act", String(Date.now())); }catch(_e){}_lxEcranChargement();await loadPlansFromConfig();await loadData();try{await asChargerSuivi();}catch(_e){}loadDemandes();loadInscriptions();loadMigrations();loadInscriptionsLogForFunnel();await loadShortcuts();await loadChatConvs();window._listesT=Date.now();subscribeChatRealtime();document.querySelector(".sidebar").style.display="flex";bootRoute();return;}
+      if(c.data){_online=true;try{ localStorage.setItem("lx_admin_derniere_act", String(Date.now())); }catch(_e){}_lxEcranChargement();await loadPlansFromConfig();await loadData();try{await asChargerSuivi();}catch(_e){}loadDemandes();loadInscriptions();loadMigrations();await loadShortcuts();await loadChatConvs();window._listesT=Date.now();subscribeChatRealtime();document.querySelector(".sidebar").style.display="flex";bootRoute();return;}
     }
   }catch(e){}
   showLogin();
@@ -487,7 +487,7 @@ async function _lxDoLogin(){
   document.querySelector(".sidebar").style.display="flex";
   document.querySelector(".burger").style.display="";
   document.getElementById("mainContent").style.marginLeft="";
-  await loadPlansFromConfig();await loadData();try{await asChargerSuivi();}catch(_e){}loadDemandes();loadInscriptions();loadMigrations();loadInscriptionsLogForFunnel();await loadShortcuts();await loadChatConvs();window._listesT=Date.now();subscribeChatRealtime();bootRoute();
+  await loadPlansFromConfig();await loadData();try{await asChargerSuivi();}catch(_e){}loadDemandes();loadInscriptions();loadMigrations();await loadShortcuts();await loadChatConvs();window._listesT=Date.now();subscribeChatRealtime();bootRoute();
 }
 // 2026-10-31 : messages de connexion en français (plus d'erreur Supabase brute en anglais)
 function lxErreurConnexion(e){
@@ -665,7 +665,7 @@ var LX_MENU=[
     {id:'clotures',label:'Clôtures Z'},{id:'sauvegardes',label:'Sauvegardes & tâches de nuit'},{id:'rgpd',label:'RGPD & purges'},
     {id:'journal',label:'Journal admin'},{id:'claude',label:'Demandes à Claude',badge:'claude'}]},
   {id:'croissance',icon:'🚀',label:'Croissance & réglages',subs:[
-    {id:'annuaire',label:'Annuaire & SEO'},{id:'analytics',label:'Chiffres clés'},{id:'cohortes',label:'Cohortes'},{id:'funnel',label:'Entonnoir'},
+    {id:'annuaire',label:'Annuaire & SEO'},{id:'analytics',label:'Chiffres clés'},{id:'cohortes',label:'Cohortes'},
     {id:'reglages',label:'Réglages & notifications'},{id:'legal',label:'Légal'},{id:'systeme',label:'Système & intégrations',avance:true},{id:'liens',label:'Liens externes'}]}
 ];
 // 2026-10-31 (I10) : pages techniques visibles dans le menu seulement en « mode avancé » (toujours accessibles
@@ -684,7 +684,7 @@ var LEGACY_NAV={
   'salons/annuaire':['croissance','annuaire'],
   'finance':['revenus','mrr'],'finance/revenus':['revenus','mrr'],'finance/stripe':['revenus','stripe'],'finance/clotures':['qualite','clotures'],'finance/nf525':['qualite','nf525'],
   'communication/sms':['diffusion','sms'],'communication/email':['diffusion','email'],
-  'analytics':['croissance','analytics'],'analytics/kpis':['croissance','analytics'],'analytics/cohorts':['croissance','cohortes'],'analytics/funnel':['croissance','funnel'],
+  'analytics':['croissance','analytics'],'analytics/kpis':['croissance','analytics'],'analytics/cohorts':['croissance','cohortes'],'analytics/funnel':['audience',null],'croissance/funnel':['audience',null], /* 26/12/2026 (revue, n° 20) : un seul entonnoir, mesuré, dans Audience */
   'parametres':['croissance','reglages'],'parametres/admin':['croissance','reglages'],'parametres/legal':['croissance','legal'],'parametres/system':['croissance','systeme']
 };
 function lxNavResoudre(tab, sub){
@@ -783,13 +783,13 @@ function lxMenuRendu(){
   el.innerHTML=h;
 }
 // Index de la recherche Ctrl+K : toutes les pages du menu (+ mots-clés)
-var LX_PAGES_MOTS={'tableau':'accueil cockpit chiffres alertes kpi','audience':'audience visites visiteurs statistiques pages comptes clients recherches villes prospects entonnoir','salons/liste':'salons liste fiche établissement','salons/fermetures':'fermés archives fermeture',
+var LX_PAGES_MOTS={'tableau':'accueil cockpit chiffres alertes kpi','audience':'audience visites visiteurs statistiques pages comptes clients recherches villes prospects entonnoir funnel conversion','salons/liste':'salons liste fiche établissement','salons/fermetures':'fermés archives fermeture',
   'revenus/bons':'bons cadeaux cartes cadeaux encours passif e-carte','revenus/mrr':'mrr revenu arr arpu churn historique croissance','revenus/stripe':'stripe abonnements factures remises remboursement','revenus/impayes':'impayés essais fin d essai paiement échoué past due',
   'revenus/parrainage':'parrainage filleul parrain récompense','revenus/sms':'revenus sms packs marge','communication/chat':'chat support messages non lus','communication/bot':'bot base connaissances kb',
   'diffusion/sms':'sms brevo crédits','diffusion/email':'email modèles relances','diffusion/emailstats':'brevo statistiques e-mails rejets ouvertures','diffusion/desinscriptions':'désinscriptions désabonnement stop sms motifs opt-out',
   'qualite/areparer':'à réparer erreurs problèmes','qualite/monitoring':'monitoring erreurs cron quotas','qualite/nf525':'nf525 attestation conformité caisse','qualite/clotures':'clôtures z',
   'qualite/sauvegardes':'sauvegarde backup github restauration tâches de nuit cron','qualite/rgpd':'rgpd purge suppression 6 ans comptes inactifs export','qualite/journal':'journal admin log audit','qualite/claude':'claude demandes',
-  'croissance/annuaire':'annuaire seo signalements','croissance/analytics':'analytics kpis','croissance/cohortes':'cohortes rétention','croissance/funnel':'entonnoir funnel conversion',
+  'croissance/annuaire':'annuaire seo signalements','croissance/analytics':'analytics kpis','croissance/cohortes':'cohortes rétention',
   'croissance/reglages':'réglages paramètres constantes notifications push appareils','croissance/legal':'légal cgv mentions','croissance/systeme':'système intégrations santé','croissance/liens':'liens play console search console cloudflare supabase github'};
 function lxPagesIndex(){
   var L=[];
@@ -861,7 +861,6 @@ function render(){
       if(sub==='annuaire') h+=rAnnuaire();
       else if(sub==='analytics') h+=rAnalytics('kpis');
       else if(sub==='cohortes') h+=rAnalytics('cohorts');
-      else if(sub==='funnel') h+=rAnalytics('funnel');
       else if(sub==='legal') h+=rLegalPage();
       else if(sub==='systeme') h+=rSystemPage();
       else if(sub==='liens') h+=rLiens();
@@ -3223,9 +3222,8 @@ function rAnalytics(sub){
   // 31/10 : même règle que le tableau de bord : offerts (caisse réelle) et comptes de test comptés à part
   var byPlan={essential:0,pro:0},nOff=0,nTest=0;SALONS.forEach(function(s){ if(s.fermeLe) return; if(mrrOf(s)>0) byPlan[s.plan]=(byPlan[s.plan]||0)+1; var _c=lxCategorie(s); if(_c==='test') nTest++; else if(_c==='offert') nOff++; });
   var byMetier={};SALONS.forEach(function(s){if(s.fermeLe)return;byMetier[s.metier]=(byMetier[s.metier]||0)+1;});
-  var h='<div class="topbar"><h1>'+({cohorts:'Cohortes',funnel:'Entonnoir'}[sub]||'Chiffres clés')+' <span>'+({cohorts:'Rétention des établissements',funnel:'De l’inscription à l’abonnement'}[sub]||'Vue d’ensemble')+'</span></h1></div>';
+  var h='<div class="topbar"><h1>'+({cohorts:'Cohortes'}[sub]||'Chiffres clés')+' <span>'+({cohorts:'Rétention des établissements'}[sub]||'Vue d’ensemble')+'</span></h1></div>';
   if(sub==='cohorts'){return rAnalyticsCohorts(h);}
-  if(sub==='funnel'){return rAnalyticsFunnel(h);}
   h+='<div class="kpi-row">';
   h+='<div class="kpi"><div class="kpi-label">Total clients</div><div class="kpi-value" style="color:var(--blue)">'+totalC+'</div><div class="kpi-sub">Tous établissements confondus</div></div>';
   h+='<div class="kpi"><div class="kpi-label">Total collaborateurs</div><div class="kpi-value" style="color:var(--gold)">'+totalCollabs+'</div></div>';
@@ -3241,90 +3239,45 @@ function rAnalytics(sub){
   return h;
 }
 
-// === ANALYTICS COHORTES + FUNNEL (Phase 2) ===
+// === COHORTES ===
 function lxAnaCacheGet(k){var c=window.LX_ANA_CACHE||{};var x=c[k];if(!x)return null;if(Date.now()-x.t>300000)return null;return x.v;}
 function lxAnaCacheSet(k,v){if(!window.LX_ANA_CACHE)window.LX_ANA_CACHE={};window.LX_ANA_CACHE[k]={t:Date.now(),v:v};}
 function lxAnaCacheClear(){window.LX_ANA_CACHE={};render();}
 
+// 26/12/2026 (revue, n° 19) : cohortes calculées par le serveur sur les relevés mensuels ; « — » quand la période n'est pas atteinte
+// ou qu'aucun relevé n'existe ; le total ne porte que sur les mois mesurés.
 function rAnalyticsCohorts(h){
-  var rows=lxAnaCacheGet('cohorts');
-  if(!rows){
-    var byMonth={};var now=new Date();
-    SALONS.forEach(function(s){
-      if(!s.created_at)return;
-      var d=new Date(s.created_at);if(isNaN(d))return;
-      var k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
-      if(!byMonth[k])byMonth[k]={key:k,date:new Date(d.getFullYear(),d.getMonth(),1),inscrits:0,m1:0,m3:0,m6:0};
-      byMonth[k].inscrits++;
-      var ageMonths=(now.getFullYear()-d.getFullYear())*12+(now.getMonth()-d.getMonth());
-      var stillActive=(mrrOf(s)>0); // 2026-10-09 : toujours abonné payant
-      if(ageMonths>=1&&stillActive)byMonth[k].m1++;
-      if(ageMonths>=3&&stillActive)byMonth[k].m3++;
-      if(ageMonths>=6&&stillActive)byMonth[k].m6++;
-    });
-    rows=Object.values(byMonth).sort(function(a,b){return b.date-a.date;}).slice(0,12);
-    lxAnaCacheSet('cohorts',rows);
-  }
-  h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><div style="font-size:12px;color:var(--text3)">Rétention par mois d\'inscription (12 derniers mois)</div><button class="tb-btn" data-lx-click="lxAnaCacheClear()" style="font-size:11px;padding:6px 12px">🔄 Actualiser</button></div>';
-  if(!rows.length){h+='<div class="card" style="text-align:center;padding:40px;color:var(--text3)">Pas de données de cohortes (aucun salon avec date d\'inscription)</div>';return h;}
-  function pct(n,t){return t>0?Math.round(n*100/t):0;}
+  setTimeout(lxCohortesCharger,20);
+  return h+'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px"><div style="font-size:12px;color:var(--text3)">Part des établissements inscrits chaque mois qui payaient ensuite (12 derniers mois d’inscription)</div><button class="tb-btn" data-lx-click="lxAnaCacheClear()" style="font-size:11px;padding:6px 12px">🔄 Actualiser</button></div><div id="lxCohortes">'+lxCohortesHtml(lxAnaCacheGet('cohorts'))+'</div>';
+}
+async function lxCohortesCharger(){
+  if(!document.getElementById('lxCohortes')||lxAnaCacheGet('cohorts')) return;
+  var o; try{ var r=await _sb.rpc('admin_cohortes'); o=r.error?{err:r.error.message}:{lignes:r.data||[]}; }catch(e){ o={err:String(e&&e.message||e)}; }
+  if(!o.err) lxAnaCacheSet('cohorts',o);
+  var z=document.getElementById('lxCohortes'); if(z) z.innerHTML=lxCohortesHtml(o);
+}
+function lxCohortesHtml(o){
+  if(!o) return '<div class="card" style="color:var(--text3)">Chargement…</div>';
+  if(o.err) return '<div class="card" style="border-left:4px solid var(--orange)"><b>Lecture impossible</b> : '+saEsc(o.err)+' <button class="tb-btn" data-lx-click="lxAnaCacheClear()">Réessayer</button></div>';
+  var rows=o.lignes; if(!rows.length) return '<div class="card" style="text-align:center;padding:40px;color:var(--text3)">Aucune inscription à analyser.</div>';
   function heat(p){if(p>=70)return 'background:rgba(212,175,55,.45);color:var(--gold)';if(p>=40)return 'background:rgba(212,175,55,.25)';if(p>=15)return 'background:rgba(212,175,55,.12)';return 'background:var(--bg3);color:var(--text3)';}
-  h+='<div class="card"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="border-bottom:1px solid var(--border)"><th style="text-align:left;padding:10px 8px;color:var(--text3);font-weight:600">Cohorte</th><th style="text-align:right;padding:10px 8px;color:var(--text3);font-weight:600">Inscrits</th><th style="text-align:center;padding:10px 8px;color:var(--text3);font-weight:600">M+1</th><th style="text-align:center;padding:10px 8px;color:var(--text3);font-weight:600">M+3</th><th style="text-align:center;padding:10px 8px;color:var(--text3);font-weight:600">M+6</th></tr></thead><tbody>';
-  var totIns=0,totM1=0,totM3=0,totM6=0;
+  var th=function(t,a){ return '<th style="text-align:'+a+';padding:10px 8px;color:var(--text3);font-weight:600">'+t+'</th>'; };
+  var h='<div class="card" style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="border-bottom:1px solid var(--border)">'+th('Mois d’inscription','left')+th('Inscrits','right')+th('Après 1 mois','center')+th('Après 3 mois','center')+th('Après 6 mois','center')+'</tr></thead><tbody>';
+  var T={n:0,m1:[0,0],m3:[0,0],m6:[0,0]};
   rows.forEach(function(r){
-    totIns+=r.inscrits;totM1+=r.m1;totM3+=r.m3;totM6+=r.m6;
-    var p1=pct(r.m1,r.inscrits),p3=pct(r.m3,r.inscrits),p6=pct(r.m6,r.inscrits);
-    var lbl=r.date.toLocaleDateString('fr-FR',{month:'short',year:'numeric'});
-    h+='<tr style="border-bottom:1px solid var(--border)"><td style="padding:10px 8px;font-weight:600">'+lbl+'</td><td style="text-align:right;padding:10px 8px;font-family:var(--mono);color:var(--gold)">'+r.inscrits+'</td>';
-    h+='<td style="text-align:center;padding:8px"><div style="display:inline-block;padding:6px 12px;border-radius:6px;font-family:var(--mono);font-size:12px;'+heat(p1)+'">'+p1+'%</div></td>';
-    h+='<td style="text-align:center;padding:8px"><div style="display:inline-block;padding:6px 12px;border-radius:6px;font-family:var(--mono);font-size:12px;'+heat(p3)+'">'+p3+'%</div></td>';
-    h+='<td style="text-align:center;padding:8px"><div style="display:inline-block;padding:6px 12px;border-radius:6px;font-family:var(--mono);font-size:12px;'+heat(p6)+'">'+p6+'%</div></td></tr>';
+    var n=Number(r.inscrits)||0; T.n+=n;
+    h+='<tr style="border-bottom:1px solid var(--border)"><td style="padding:10px 8px;font-weight:600">'+saEsc(new Date(r.mois+'-15T12:00:00Z').toLocaleDateString('fr-FR',{month:'short',year:'numeric'}))+'</td><td style="text-align:right;padding:10px 8px;font-family:var(--mono);color:var(--gold)">'+n+'</td>';
+    ['m1','m3','m6'].forEach(function(k){
+      if(r[k]===null||r[k]===undefined||!n){ h+='<td style="text-align:center;padding:8px;color:var(--text3)">—</td>'; return; }
+      T[k][0]+=Number(r[k]); T[k][1]+=n; var p=Math.round(Number(r[k])*100/n);
+      h+='<td style="text-align:center;padding:8px"><div title="'+saEsc(r[k])+' sur '+n+'" style="display:inline-block;padding:6px 12px;border-radius:6px;font-family:var(--mono);font-size:12px;'+heat(p)+'">'+p+' %</div></td>';
+    });
+    h+='</tr>';
   });
-  h+='<tr style="border-top:2px solid var(--gold);background:var(--bg3)"><td style="padding:12px 8px;font-weight:800;color:var(--gold)">TOTAL</td><td style="text-align:right;padding:12px 8px;font-family:var(--mono);font-weight:800;color:var(--gold)">'+totIns+'</td><td style="text-align:center;padding:12px 8px;font-family:var(--mono);font-weight:800;color:var(--gold)">'+pct(totM1,totIns)+'%</td><td style="text-align:center;padding:12px 8px;font-family:var(--mono);font-weight:800;color:var(--gold)">'+pct(totM3,totIns)+'%</td><td style="text-align:center;padding:12px 8px;font-family:var(--mono);font-weight:800;color:var(--gold)">'+pct(totM6,totIns)+'%</td></tr>';
-  h+='</tbody></table></div>';
-  h+='<div style="font-size:11px;color:var(--text3);margin-top:8px;padding:0 4px">💡 Heatmap : <span style="color:var(--gold)">or vif</span> ≥70%, or moyen ≥40%, or pâle ≥15%, gris &lt;15%. Un établissement est compté comme retenu s\'il est <strong>active</strong> et sur un plan payant.</div>';
-  return h;
+  h+='<tr style="border-top:2px solid var(--gold);background:var(--bg3)"><td style="padding:12px 8px;font-weight:800;color:var(--gold)">TOTAL</td><td style="text-align:right;padding:12px 8px;font-family:var(--mono);font-weight:800;color:var(--gold)">'+T.n+'</td>'+['m1','m3','m6'].map(function(k){ return '<td style="text-align:center;padding:12px 8px;font-family:var(--mono);font-weight:800;color:var(--gold)">'+(T[k][1]?Math.round(T[k][0]*100/T[k][1])+' %':'—')+'</td>'; }).join('')+'</tr></tbody></table></div>';
+  return h+'<div style="font-size:11px;color:var(--text3);margin-top:8px;padding:0 4px">Compté sur les relevés faits le 1er de chaque mois : « Après 1 mois » = abonné payant à la fin du mois suivant l’inscription. « — » : période pas encore atteinte, ou mois sans relevé (avant mai 2026). Le total ne porte que sur les mois mesurés. Comptes de test exclus.</div>';
 }
 
-function rAnalyticsFunnel(h){
-  var data=lxAnaCacheGet('funnel');
-  if(!data){
-    var now=Date.now(),limit90=now-90*86400000;
-    var salons90=SALONS.filter(function(s){var d=new Date(s.created_at).getTime();return d>=limit90;});
-    var step1=(window.INSCRIPTIONS_90J!=null?Math.max(window.INSCRIPTIONS_90J,salons90.length):salons90.length);
-    var step2=salons90.length; // un établissement créé = inscription complétée
-    var step3=salons90.length;
-    var step4=salons90.filter(function(s){return mrrOf(s)>0||!!s.stripeSub;}).length;
-    var limit30=now-30*86400000;
-    var step5=salons90.filter(function(s){var d=new Date(s.created_at).getTime();return d<=limit30&&mrrOf(s)>0;}).length;
-    data={steps:[{label:'Inscriptions tentées',n:step1,icon:'📝'},{label:'Inscriptions complétées',n:step2,icon:'✅'},{label:'Essai activé (1er login)',n:step3,icon:'🚀'},{label:'Conversion payante',n:step4,icon:'💳'},{label:'Rétention 30 jours',n:step5,icon:'🏆'}]};
-    lxAnaCacheSet('funnel',data);
-  }
-  h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><div style="font-size:12px;color:var(--text3)">Entonnoir de conversion (90 derniers jours)</div><button class="tb-btn" data-lx-click="lxAnaCacheClear()" style="font-size:11px;padding:6px 12px">🔄 Actualiser</button></div>';
-  var top=data.steps[0].n||0;
-  if(top<5){h+='<div class="card" style="text-align:center;padding:40px;color:var(--text3)">Pas assez de données pour calculer le funnel<br><span style="font-size:11px">Minimum 5 inscriptions sur les 90 derniers jours requis</span></div>';return h;}
-  var convGlobal=top>0?Math.round(data.steps[3].n*100/top):0;
-  h+='<div class="kpi-row"><div class="kpi"><div class="kpi-label">Taux conversion global</div><div class="kpi-value" style="color:var(--gold)">'+convGlobal+'%</div><div class="kpi-sub">Inscrits → payants</div></div><div class="kpi"><div class="kpi-label">Coût d\'acquisition</div><div class="kpi-value" style="color:#ffd54f">Non connecté</div><div class="kpi-sub">Nécessite intégration Facebook Ads / saisie manuelle des dépenses pub</div></div></div>';
-  h+='<div class="card"><h3>🔻 Étapes</h3>';
-  data.steps.forEach(function(st,i){
-    var w=top>0?Math.round(st.n*100/top):0;
-    var prev=i>0?data.steps[i-1].n:st.n;
-    var pPrev=prev>0?Math.round(st.n*100/prev):100;
-    var pTop=top>0?Math.round(st.n*100/top):0;
-    var color=i===0?'var(--gold)':i===data.steps.length-1?'var(--green)':'var(--gold2)';
-    h+='<div style="margin:14px 0"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;font-size:13px"><span>'+st.icon+' <strong>'+st.label+'</strong></span><span style="font-family:var(--mono);color:var(--gold)">'+st.n+' <span style="color:var(--text3);font-size:11px">('+pTop+'% du top'+(i>0?' • '+pPrev+'% vs précédent':'')+')</span></span></div><div style="height:24px;background:var(--bg3);border-radius:6px;overflow:hidden;position:relative"><div style="height:100%;width:'+Math.max(w,2)+'%;background:linear-gradient(90deg,var(--gold),'+color+');transition:width .4s"></div></div></div>';
-  });
-  h+='</div>';
-  h+='<div style="font-size:11px;color:var(--text3);margin-top:8px;padding:0 4px">💡 Source : <code>inscriptions_log</code> (90j) + <code>salons</code>. Rétention 30j = salons inscrits il y a ≥30j, plan payant, status active.</div>';
-  return h;
-}
-
-// === Pré-chargement inscriptions_log pour le funnel ===
-async function loadInscriptionsLogForFunnel(){
-  if(!_sb)return;
-  // 2026-10-31 (lot A, F3) : nombre exact sur 90 jours compté PAR LE SERVEUR (avant : 500 dernières lignes seulement, sans e-mail)
-  try{var r=await _sb.from('inscriptions_log').select('id',{count:'exact',head:true}).gte('created_at',new Date(Date.now()-90*86400000).toISOString());window.INSCRIPTIONS_90J=(r&&!r.error&&r.count!=null)?r.count:null;window.INSCRIPTIONS_LOG=[];}catch(e){window.INSCRIPTIONS_90J=null;window.INSCRIPTIONS_LOG=[];}
-}
 async function loadClotures(){
   // FIX 2026-07-13 : la table 'z_closures' N'EXISTE PAS (table fantome). L'appel echouait,
   // le catch retombait sur [] => la vue "Clotures Z" du panel etait TOUJOURS VIDE.
