@@ -1073,7 +1073,7 @@ async function lxTdbCharger(force){
   if(window._TDBload){ if(force) window._TDBencore=(window._TDBencore===true||force===true)?true:force; return; }
   window._TDBload=true;
   try{
-    if(force===true) await lxListesRelire();
+    if(force===true) await lxListesRelire(); else if(force==='fond') await loadChatConvs();
     var res=await _sb.rpc('admin_tableau_de_bord');
     if(res.error){ window._TDBerr=res.error.message||"erreur"; window._TDB=lxTdbLocal(); }
     else { window._TDBerr=null; window._TDB=res.data||{}; }
@@ -4686,24 +4686,31 @@ function createFromDem(id){
 // 2026-10-31 (I11) : rAlerts() supprimée (page remplacée par « Alertes du jour » du tableau de bord).
 
 // ===== REVENUS =====
-function rRevenue(){
-  // 2026-10-09 : même calcul que le Cockpit (mrrOf : offerts, prix personnalisés, tarif Fondateur)
-  var mrr=mrrTotal();
-  var arr=mrr*12;var ac=SALONS.filter(function(s){return mrrOf(s)>0;}).length;
-  var h='<div class="topbar"><h1>Revenus <span>Analyse financière</span></h1></div>';
-  h+='<div class="kpi-row">';
-  h+='<div class="kpi"><div class="kpi-label">Revenu mensuel — tarif catalogue</div><div class="kpi-value" style="color:var(--gold)">'+fmtM(mrr)+'</div><div class="kpi-sub">MRR · prix des formules (Fondateur, prix sur mesure), avant remises Stripe</div><div class="kpi-icon">💰</div></div>';
-  h+='<div class="kpi"><div class="kpi-label">Projection sur 12 mois</div><div class="kpi-value" style="color:var(--green)">'+fmtM(arr)+'</div><div class="kpi-sub">ARR · revenu mensuel × 12</div><div class="kpi-icon">📈</div></div>';
-  h+='<div class="kpi"><div class="kpi-label">Revenu moyen par établissement</div><div class="kpi-value">'+fmtM(Math.round(mrr/Math.max(1,ac)*100)/100)+'</div><div class="kpi-sub">Par établissement</div><div class="kpi-icon">🏠</div></div></div>';
+// 26/12/2026 (revue, n° 18) : revenu mensuel facturable, remises déduites (même source que « Aujourd'hui » et « Stripe »)
+function lxRevenuBloc(){
+  var R=lxRevenu();
+  if(!R.ok) return '<div class="card" style="border-left:4px solid '+(R.charge?'var(--border)':'var(--orange)')+'"><b>Revenu mensuel</b> : '+saEsc(R.message)+'.'+(R.charge?'':' <button class="tb-btn" data-lx-click="lxRevenuRelire()">Réessayer</button>')+'</div>';
+  var h='<div class="kpi-row">';
+  h+='<div class="kpi"><div class="kpi-label">Revenu mensuel</div><div class="kpi-value" style="color:var(--gold)">'+fmtM(R.total)+'</div><div class="kpi-sub">'+saEsc(R.abonnements)+' abonnement'+(R.abonnements>1?'s facturés':' facturé')+', remises déduites'+(R.impayes?' · dont '+fmtM(R.impayes)+' impayés':'')+'<br>Tarif avant remise : '+fmtM(R.avant_remise)+'</div><div class="kpi-icon">💰</div></div>';
+  h+='<div class="kpi"><div class="kpi-label">Projection sur 12 mois</div><div class="kpi-value" style="color:var(--green)">'+fmtM(R.total*12)+'</div><div class="kpi-sub">revenu mensuel × 12</div><div class="kpi-icon">📈</div></div>';
+  h+='<div class="kpi"><div class="kpi-label">Revenu moyen par abonnement</div><div class="kpi-value">'+fmtM(R.abonnements?Math.round(R.total/R.abonnements*100)/100:0)+'</div><div class="kpi-sub">non comptés : '+saEsc(R.mois_offerts)+' en mois offerts, '+saEsc(R.en_pause)+' en pause</div><div class="kpi-icon">🏠</div></div></div>';
   h+='<div class="chart-card"><div class="chart-title">💰 Revenu mensuel par formule</div>';
+  var reste=R.total;
   PLANS.forEach(function(p){
-    var rev=0;SALONS.forEach(function(s){if(s.plan===p.id)rev+=mrrOf(s);});
-    var pct=mrr>0?Math.round(rev/mrr*100):0;
+    var rev=0; SALONS.forEach(function(s){ if(s.plan===p.id) rev+=Number(R.par[s.id])||0; }); rev=Math.round(rev*100)/100; reste-=rev;
+    var pct=R.total>0?Math.round(rev/R.total*100):0;
     h+='<div class="chart-bar-row"><div class="chart-bar-label">'+saEsc(p.nom)+' ('+saEsc(p.prix)+'€)</div><div class="chart-bar-track"><div class="chart-bar-fill" style="width:'+pct+'%;background:'+p.couleur+'">'+fmtM(rev)+'</div></div><div class="chart-bar-val">'+pct+'%</div></div>';
   });
-  h+='</div>';
+  if(reste>0.005) h+='<div style="font-size:12px;color:var(--text2);margin-top:6px">Abonnements sans établissement reconnu : '+fmtM(reste)+'</div>';
+  return h+'</div>';
+}
+function lxRevenuRendu(){ var z=document.getElementById('lxRevenuZone'); if(z) z.innerHTML=lxRevenuBloc(); }
+function lxRevenuRelire(){ return lxRevenuCharger(true).then(lxRevenuRendu); }
+function rRevenue(){
+  var h='<div class="topbar"><h1>Revenus <span>Analyse financière</span></h1></div><div id="lxRevenuZone">'+lxRevenuBloc()+'</div>';
+  setTimeout(function(){ lxRevenuCharger(false).then(lxRevenuRendu); },20);
   // 2026-10-15 : historique RÉEL du revenu mensuel (déplacé du cockpit : une seule vue MRR)
-  h+='<div class="chart-card"><div class="chart-title">📊 Revenu mensuel — 12 derniers mois <span style="font-size:11px;color:var(--text3);font-weight:400">relevés réels (mrr_snapshots, le 1er de chaque mois)</span></div><div id="lxMrrChart">'+svgMRR(mrr12())+'</div></div>';
+  h+='<div class="chart-card"><div class="chart-title">📊 Revenu mensuel — 12 derniers mois <span style="font-size:11px;color:var(--text3);font-weight:400">relevé le 1er de chaque mois, au tarif avant remise</span></div><div id="lxMrrChart">'+svgMRR(mrr12())+'</div></div>';
   setTimeout(loadMrrHistory, 60);
   // 2026-10-15 : la « simulation de croissance » (+5 comptes Pro / mois, chiffre inventé) est remplacée par la
   // croissance RÉELLE : inscriptions et passages au payant par mois, et tendance mesurée du revenu.
@@ -6208,10 +6215,10 @@ async function saChargerOverview(){
   var el=document.getElementById("saOverview"); if(!el) return;
   var d=await saApi({op:"overview"});
   if(d.error){ el.innerHTML='<div style="color:var(--red)">❌ '+saEsc(d.error)+'</div>'; return; }
-  var a=d.abonnements||{}, f=a.par_forfait||{};
+  var a=d.abonnements||{}, f=a.par_forfait||{}; if(d.revenu) lxRevenuPoser(d.revenu); // 26/12/2026 (n° 18) : même relevé pour les trois écrans
   var h='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><div style="font-size:12px;color:var(--text2)">Stripe en mode <b style="color:'+(d.mode==="live"?"var(--green)":"var(--orange)")+'">'+(d.mode==="live"?"RÉEL":"TEST")+'</b></div><div style="display:flex;gap:6px"><button class="tb-btn" data-lx-click="saExportFactures()">⬇️ Export factures (CSV)</button><button class="tb-btn" data-lx-click="saChargerOverview()">↻ Actualiser</button></div></div>';
   h+='<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px">';
-  h+=saCarte("Revenu mensuel — encaissé Stripe",saE(a.mrr),"remises Stripe déduites, hors essais (peut différer du tarif catalogue)","var(--gold)");
+  h+=saCarte("Revenu mensuel",saE(a.mrr),"abonnements facturés, remises déduites"+(d.revenu?" · "+saE(d.revenu.avant_remise)+" avant remise":""),"var(--gold)");
   h+=saCarte("Abonnés actifs",a.actifs||0,"Essentiel "+(f.essentiel||0)+" · Pro "+(f.pro||0)+" · Fondateur "+(f.pro_fondateur||0));
   h+=saCarte("Ce mois-ci","+"+(a.nouveaux_mois||0)+" / −"+(a.departs_mois||0),"nouveaux / départs");
   h+=saCarte("Impayés",a.impayes||0,(a.fin_de_periode||0)+" résiliation(s) programmée(s)",(a.impayes?"var(--red)":null));
