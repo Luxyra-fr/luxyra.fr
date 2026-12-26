@@ -423,9 +423,15 @@ async function lxAttEdVoir(){
 }
 
 // ===== AUTH =====
+// 26/12/2026 (revue, n° 48) : témoin RÉEL de la liaison : chaque échange avec la base dit s'il a abouti
+var _lxLiaison=true;
+function lxLiaisonPoser(ok){ _lxLiaison=!!ok; var st=document.getElementById("onlineStatus"); if(!st) return; var bon=_lxLiaison&&navigator.onLine!==false; st.textContent=bon?"● En ligne":"● Hors connexion"; st.style.color=bon?"var(--green)":"var(--orange)"; }
+function lxFetchTemoin(u,o){ return fetch(u,o).then(function(r){ lxLiaisonPoser(true); return r; },function(e){ if(!(e&&e.name==="AbortError")) lxLiaisonPoser(false); throw e; }); }
+window.addEventListener("online",function(){ lxLiaisonPoser(_lxLiaison); if(_online) loadDemandes(); });
+window.addEventListener("offline",function(){ lxLiaisonPoser(_lxLiaison); });
 async function checkSession(){
   try{
-    _sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{storageKey:"sb-luxyra-admin-auth"}});
+    _sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{storageKey:"sb-luxyra-admin-auth"},global:{fetch:lxFetchTemoin}});
     var s=await _sb.auth.getSession();
     // 01/11 (audit B3) : 30 min sans activité, MÊME si l'onglet / Chrome a été fermé entre-temps -> nouvelle connexion complète
     if(s.data.session){
@@ -879,8 +885,7 @@ function render(){
   }
   var mc=document.getElementById("mainContent");if(mc)mc.innerHTML=h;
   lxMenuRendu();
-  var st=document.getElementById("onlineStatus");
-  if(st)st.innerHTML=_online?'<span style="color:var(--green)">● Supabase connecté</span>':'<span style="color:var(--orange)">● Hors ligne</span>';
+  lxLiaisonPoser(_lxLiaison);
 }
 
 // ===== DASHBOARD =====
