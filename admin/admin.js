@@ -3571,7 +3571,7 @@ function asExport(selection){
   var q=function(v){ v=(v==null?"":String(v)); return '"'+v.replace(/"/g,'""')+'"'; };
   var rows=[cols.map(q).join(";")];
   L.forEach(function(s){ var su=asSuivi(s.id), hh=_salonHealthOf(s.id)||{};
-    rows.push([s.nom,s.ville,s.cp,s.adresse,s.email,s.tel,s.siret,s.formeJur,(s.gerantPrenom+" "+s.gerantNom).trim(),s.plan,s.isFree?"oui":"",s.status,s.trialEnd?String(s.trialEnd).slice(0,10):"",ETAPES[su.etape]||su.etape,(su.etiquettes||[]).join(", "),su.rappel_le||"",s.clients,s.collabs,hh.tickets_30d||0,String(hh.ca_30d||0).replace(".",","),hh.last_ticket||"",s.smsCredits,String(s.created||"").slice(0,10)].map(q).join(";")); });
+    rows.push([s.nom,s.ville,s.cp,s.adresse,s.email,s.tel,s.siret,s.formeJur,(s.gerantPrenom+" "+s.gerantNom).trim(),s.plan,s.isFree?"oui":"",s.status,s.trialEnd?lxJourParis(s.trialEnd):"",ETAPES[su.etape]||su.etape,(su.etiquettes||[]).join(", "),su.rappel_le||"",s.clients,s.collabs,hh.tickets_30d||0,String(hh.ca_30d||0).replace(".",","),hh.last_ticket||"",s.smsCredits,s.created?lxJourParis(s.created):""].map(q).join(";")); });
   var blob=new Blob(["﻿"+rows.join("\r\n")],{type:"text/csv;charset=utf-8"});
   var a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="luxyra-salons-"+lxJourParis()+".csv"; a.click();
   // 03/11 (audit RGPD panel, mineur) : export des coordonnées des établissements noté au journal admin
@@ -4691,10 +4691,10 @@ function rRevenue(){
 // Croissance réelle (2026-10-15) : inscriptions par mois (date de création), établissements payants aujourd'hui
 // par mois d'inscription, et tendance du revenu mesurée sur les relevés mensuels (aucune hypothèse inventée).
 function lxCroissanceReelle(){
-  var now=new Date(), mois=[];
-  for(var i=5;i>=0;i--){ var d=new Date(now.getFullYear(),now.getMonth()-i,1); mois.push({k:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'),l:d.toLocaleDateString('fr-FR',{month:'short',year:'2-digit'}),ins:0,pay:0}); }
+  var auj=lxMoisParis().split('-'), mois=[]; // 26/12/2026 (revue, n° 50) : mois de Paris
+  for(var i=5;i>=0;i--){ var d=new Date(Number(auj[0]),Number(auj[1])-1-i,1); mois.push({k:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'),l:d.toLocaleDateString('fr-FR',{month:'short',year:'2-digit'}),ins:0,pay:0}); }
   var idx={}; mois.forEach(function(m,i){ idx[m.k]=i; });
-  (SALONS||[]).forEach(function(s){ if(!s.created) return; var k=String(s.created).slice(0,7); if(idx[k]===undefined) return; mois[idx[k]].ins++; if(mrrOf(s)>0) mois[idx[k]].pay++; });
+  (SALONS||[]).forEach(function(s){ if(!s.created) return; var k=lxMoisParis(s.created); if(idx[k]===undefined) return; mois[idx[k]].ins++; if(mrrOf(s)>0) mois[idx[k]].pay++; });
   var max=Math.max(1,Math.max.apply(null,mois.map(function(m){return m.ins;})));
   var h='';
   mois.forEach(function(m){ h+='<div class="chart-bar-row"><div class="chart-bar-label">'+saEsc(m.l)+'</div><div class="chart-bar-track"><div class="chart-bar-fill" style="width:'+Math.max(m.ins?6:0,Math.round(m.ins*100/max))+'%;background:linear-gradient(90deg,var(--gold),var(--green))">'+(m.ins?saEsc(m.ins)+' inscrit(s)':'')+'</div></div><div class="chart-bar-val" style="width:110px">'+saEsc(m.pay)+' payant(s)</div></div>'; });
