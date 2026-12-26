@@ -237,7 +237,8 @@ function gSalon(id){return SALONS.find(function(s){return s.id===id;});}
 function planB(p){var pl=gPlan(p);return '<span class="badge badge-'+(p==="pro"?"gold":"blue")+'">'+saEsc(pl.nom)+'</span>';}
 function statusB(s){var m={active:{c:"green",l:"Actif"},trial:{c:"orange",l:"Essai"},past_due:{c:"red",l:"Impayé"},suspended:{c:"red",l:"Suspendu"},cancelled:{c:"red",l:"Résilié"},ferme:{c:"red",l:"🔒 Fermé"}};var x=m[s]||{c:"blue",l:s};return '<span class="badge badge-'+x.c+'">'+saEsc(x.l)+'</span>';}
 function verifB(v){var m={pending_review:{c:"orange",l:"À vérifier"},pending:{c:"gold",l:"En attente de justificatifs"},verified:{c:"green",l:"Vérifié"},rejected:{c:"red",l:"Rejeté"},incomplete:{c:"blue",l:"Incomplet"}};var x=m[v]||m.pending;return '<span class="badge badge-'+x.c+'">'+saEsc(x.l)+'</span>';}
-function dBetween(a,b){return Math.ceil((new Date(b)-new Date(a))/(864e5));}
+// 26/12/2026 (revue, n° 55) : UN seul calcul des jours restants avant une échéance (0 ou moins = échue), pour la liste, la fiche et les essais
+function lxJoursRestants(d){ if(!d) return null; var t=new Date(d).getTime(); if(isNaN(t)) return null; return Math.ceil((t-Date.now())/864e5)||0; }
 
 // ===== DOUBLE AUTHENTIFICATION (2026-10-10) =====
 // Code à 6 chiffres d'une application d'authentification (Google Authenticator, Microsoft Authenticator…).
@@ -1019,10 +1020,10 @@ function shortcutClick(url){
   var q=url.replace(/^\?/,''),p={};
   q.split('&').forEach(function(kv){var a=kv.split('=');p[a[0]]=decodeURIComponent(a[1]||'');});
   // 2026-10-09 : les filtres des raccourcis sont appliqués
-  if(p.filter==='trial-expiring'){ window._AF=Object.assign(window._AF||{}, {statut:'trial',essai:'3'}); }
+  if(p.filter==='trial-expiring'){ window._AF=Object.assign(asFiltresVides(), {statut:'trial',essai:'7'}); }
   // 2026-10-31 (I11) : « Demandes en attente » ouvre les demandes d'essai à traiter (avant : la liste filtrée sur un statut inexistant)
   if(p.filter==='pending'){ nav('salons','demandes'); return; }
-  if(p.filter==='unpaid'){ window._AF=Object.assign(window._AF||{}, {statut:'past_due'}); }
+  if(p.filter==='unpaid'){ window._AF=Object.assign(asFiltresVides(), {statut:'past_due'}); }
   // 2026-10-15 : « non lus » filtre vraiment la boîte de réception (avant : variable _chatFiltre lue par personne)
   if(p.filter==='unread'){ window._chatNonLus=true; }
   window._clotDate=(p.date==='today')?lxJourParis():null;
@@ -1042,7 +1043,7 @@ function lxAller(page, extra){
 function lxTdbLocal(){
   var now=Date.now();
   var e7=SALONS.filter(function(s){ if(s.status!=='trial'||!s.trialEnd||s.fermeLe||lxEstTestEssai(s)) return false; var d=(new Date(s.trialEnd)-now)/864e5; return d>=0&&d<7; })
-    .map(function(s){ return {id:s.id,nom:s.nom,fin:s.trialEnd,jours:Math.max(0,Math.ceil((new Date(s.trialEnd)-now)/864e5))}; });
+    .map(function(s){ return {id:s.id,nom:s.nom,fin:s.trialEnd,jours:Math.max(0,lxJoursRestants(s.trialEnd))}; });
   var imp=SALONS.filter(function(s){return s.status==='past_due'&&!s.fermeLe;}).map(function(s){return {id:s.id,nom:s.nom,stripe_customer:s.stripeCust};});
   var nc=SALONS.filter(function(s){ return !s.fermeLe&&s.trialEnd&&!s.stripeSub&&s.status!=='active'&&s.status!=='past_due'&&!/^\s*(salon|luxyra)\s+d[eé]mo/i.test(s.nom||'')&&!(s.isFree&&(!s.freeUntil||new Date(s.freeUntil)>new Date())); var t=new Date(s.trialEnd).getTime(); return t<now&&t>now-90*864e5; })
     .map(function(s){ return {id:s.id,nom:s.nom,fin:s.trialEnd,statut:s.status,depuis_jours:Math.floor((now-new Date(s.trialEnd))/864e5)}; });
@@ -1185,7 +1186,7 @@ function lxTdbRendu(){
 }
 function lxAlerteOuvrir(i){
   var a=(window._TDBalertes||[])[i]; if(!a) return;
-  if(a.af) window._AF=Object.assign(window._AF||{},a.af);
+  if(String(a.page||'').indexOf('salons/liste')===0) window._AF=Object.assign(asFiltresVides(),a.af||{});
   lxAller(a.page, /support non lu/i.test(a.texte)?'nonlus':null);
 }
 function rTableau(){
@@ -3436,7 +3437,7 @@ async function loadSystemHealth(){
 // ============================================================
 // GESTION PRO DES SALONS (2026-10-09) : filtres, tri, export, suivi commercial, actions groupées
 // ============================================================
-window._AF = window._AF || {q:"",statut:"all",forfait:"all",etape:"all",etiquette:"",metier:"all",essai:"",inactif:"",tri:"created_desc"};
+window._AF = window._AF || asFiltresVides();
 window._ASEL = window._ASEL || {};
 window._SUIVI = window._SUIVI || {};
 var ETAPES = {nouveau:"🆕 Nouveau",essai:"🧪 En essai",a_relancer:"📞 À relancer",client:"✅ Client",fidele:"⭐ Fidèle",a_risque:"⚠️ À risque",perdu:"❌ Perdu"};
@@ -3446,7 +3447,9 @@ async function asChargerSuivi(){
 function asSuivi(id){ var sx=(typeof gSalon==="function")?gSalon(id):null; var su=window._SUIVI[id]||{etape:"nouveau",etiquettes:[],rappel_le:null,rappel_note:""};
   if(sx&&sx.fermeLe) return Object.assign({},su,{etape:"perdu",rappel_le:null}); // 2026-10-12 : fermé = hors suivi
   return su; }
-function asJoursEssai(s){ if(s.status!=="trial"||!s.trialEnd) return null; return Math.ceil((new Date(s.trialEnd)-new Date())/86400000); }
+function asJoursEssai(s){ return s.status==="trial"?lxJoursRestants(s.trialEnd):null; }
+// 26/12/2026 (revue, n° 42) : une alerte ou un raccourci part de filtres vides, puis pose les siens
+function asFiltresVides(){ return {q:"",statut:"all",forfait:"all",etape:"all",etiquette:"",metier:"all",essai:"",inactif:"",tri:"created_desc"}; }
 function asFiltrer(){
   var F=window._AF, q=(F.q||"").toLowerCase();
   var L=SALONS.filter(function(s){
@@ -3460,7 +3463,7 @@ function asFiltrer(){
     if(F.etape!=="all" && su.etape!==F.etape) return false;
     if(F.etiquette && (su.etiquettes||[]).indexOf(F.etiquette)<0) return false;
     if(F.metier!=="all" && s.metier!==F.metier && (s.metiersAutres||[]).indexOf(F.metier)<0) return false;
-    if(F.essai){ var j=asJoursEssai(s); if(j===null||j>Number(F.essai)) return false; }
+    if(F.essai){ var j=asJoursEssai(s); if(j===null||j<=0||j>Number(F.essai)) return false; } // 26/12/2026 (revue, n° 43) : essais déjà finis exclus
     if(F.inactif){ var rk=_salonRisk(s); var hh=_salonHealthOf(s.id); var jours=hh&&hh.last_ticket?Math.floor((Date.now()-new Date(hh.last_ticket+"T12:00:00"))/86400000):9999; if(jours<Number(F.inactif)) return false; }
     if(F.rappel==="1"){ if(!su.rappel_le) return false; }
     return true;
@@ -3838,7 +3841,7 @@ function openD(id){
   h+='<div class="dp-field"><span class="k">Statut</span><span class="v">'+statusB(s.fermeLe?"ferme":s.status)+'</span></div>';
   if(s.fermeLe) h+='<div class="dp-field"><span class="k">Fermé le</span><span class="v">'+new Date(s.fermeLe).toLocaleDateString("fr-FR")+' — '+saEsc(s.fermeMotif||"")+'<div style="font-size:11px;color:var(--text3)">Caisse, clôtures, signatures et journal conservés 6 ans (jusqu\'au '+(function(){var d=new Date(s.fermeLe);d.setFullYear(d.getFullYear()+6);return d.toLocaleDateString("fr-FR");})()+'). Le gérant garde l\'accès en lecture seule (Mode archives).</div></span></div>';
   h+='<div class="dp-field"><span class="k">Inscrit le</span><span class="v">'+fmtD(s.created)+'</span></div>';
-  if(s.trialEnd){var days=dBetween(lxJourParis(),s.trialEnd);h+='<div class="dp-field"><span class="k">Fin essai</span><span class="v" style="color:'+(days<=3?"var(--red)":"var(--orange)")+'">'+fmtD(s.trialEnd)+' ('+days+'j)</span></div>';}
+  if(s.trialEnd&&!s.stripeSub&&!lxOffreEnCours(s)){ var days=lxJoursRestants(s.trialEnd); h+='<div class="dp-field"><span class="k">Fin essai</span><span class="v" style="color:'+(days<=3?"var(--red)":"var(--orange)")+'">'+fmtD(s.trialEnd)+(days>0?' ('+days+' j restant'+(days>1?'s':'')+')':' (terminé'+(days<0?' depuis '+(-days)+' j':'')+')')+'</span></div>'; } // masqué pour un abonné ou un plan offert
   // 2026-10-15 : liens Stripe (client, abonnement) — 2026-10-31 : portail client retiré (lecture seule)
   if(s.stripeCust)h+='<div class="dp-field" style="align-items:flex-start"><span class="k">Stripe</span><span class="v" style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">'+lxStripeLiens(s)+'</span></div>';
   h+='<div class="dp-field" style="align-items:flex-start"><span class="k">Geste</span><span class="v">'+(s.stripeSub?('<button class="dp-btn" style="font-size:12px;padding:6px 10px" data-lx-click="lxOfferMonths(&#39;'+s.id+'&#39;)">🎁 Offrir des mois</button>'):'<span style="font-size:11px;color:var(--text3)">Pas d\'abonnement Stripe — geste indisponible</span>')+'</span></div>';
@@ -5284,7 +5287,7 @@ function rEssaisImpayes(){
       '<button class="dp-btn" style="font-size:11px" data-lx-click="openD(\''+saJs(s.id)+'\')">Fiche</button>'+(s.email?' <a class="dp-btn" style="font-size:11px;text-decoration:none" href="mailto:'+saEsc(s.email)+'">✉️</a>':'')]; }),'Aucun impayé.')+
     '<div style="font-size:11px;color:var(--text3);margin-top:6px">Relance d\'une facture et détail des échecs : page Stripe (bouton en haut).</div></div>';
   h+='<div class="card"><h3>⏰ Essais en cours ('+essais.length+')</h3>'+_lxTable(['Établissement','Fin d\'essai','Reste','Démarrage','Actions'],essais.map(function(s){
-    var j=s.trialEnd?Math.ceil((new Date(s.trialEnd)-now)/864e5):null; var d=asDemarrageScore(s.id);
+    var j=lxJoursRestants(s.trialEnd); var d=asDemarrageScore(s.id);
     return ['<b style="cursor:pointer" data-lx-click="openD(\''+saJs(s.id)+'\')">'+saEsc(s.nom)+'</b><div style="font-size:11px;color:var(--text3)">'+saEsc(s.ville)+'</div>', _lxDt(s.trialEnd),
       j==null?'—':'<b style="color:'+(j<=3?'var(--red)':(j<=7?'var(--orange)':'var(--text2)'))+'">'+(j>0?j+' j':'terminé')+'</b>', d==null?'…':d+'/7',
       '<div class="td-actions" style="flex-wrap:wrap"><button class="dp-btn" style="font-size:11px" data-lx-click="asAction(\''+saJs(s.id)+'\',\'essai7\')">+7 j</button><button class="dp-btn" style="font-size:11px" data-lx-click="asAction(\''+saJs(s.id)+'\',\'essai14\')">+14 j</button><button class="dp-btn" style="font-size:11px" data-lx-click="openD(\''+saJs(s.id)+'\')">Fiche</button>'+(s.stripeCust?lxStripeLiens(s):'')+'</div>']; }),'Aucun essai en cours.')+'</div>';
