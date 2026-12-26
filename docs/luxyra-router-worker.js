@@ -1191,6 +1191,8 @@ async function handleCreateCheckout(request, env) {
     {
       const _sal = await supabaseGet(env, salon_id);
       if (_sal && !String(_sal.siret || "").trim()) return jsonResponse({ error: "Ajoutez d'abord votre SIRET (Paramètres → Infos établissement) : il est obligatoire pour activer l'abonnement.", code: "siret_requis" }, 400);
+      // 26/12/2026 (n° 6) : compte suspendu par l'administration : pas de nouvel abonnement (il serait payé sans rendre l'accès)
+      if (lxSuspenduParAdmin(_sal)) return jsonResponse({ error: "Votre compte est suspendu. Écrivez à support@luxyra.fr avant de vous abonner.", code: "compte_suspendu" }, 403);
       // 2026-10-31 (contre-audit 4, B3) : jamais un 2e abonnement si un abonnement Stripe vivant (non programmé pour
       // s'arrêter) existe déjà : le changement de forfait passe par /api/stripe/switch-plan.
       if (_sal && _sal.stripe_subscription_id) {
@@ -1389,7 +1391,15 @@ async function handleWebhook(request, env) {
 
       if (salonId) {
         // Active + reset past_due_since (au cas où retry Stripe a réussi)
-        await supabaseUpdate(env, salonId, { status: "active", past_due_since: null });
+        // 26/12/2026 (n° 6) : sauf un compte suspendu par l'administration, qui le reste ; le paiement est noté au journal et signalé
+        let _avantPaiement = null; try { _avantPaiement = await supabaseGet(env, salonId); } catch (_) {}
+        if (lxSuspenduParAdmin(_avantPaiement)) {
+          await supabaseUpdate(env, salonId, { past_due_since: null });
+          if (Number(data.amount_paid || 0) > 0) {
+            await saLog(env, "PAIEMENT_COMPTE_SUSPENDU", salonId, `${saEur(data.amount_paid)} € reçus (facture ${data.number || data.id || "?"}) : compte laissé suspendu`);
+            try { await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rpc/notify_admins`, { method: "POST", headers: _sbHeaders(env), body: JSON.stringify({ p_event_type: "payment_failed", p_title: "Paiement reçu d'un compte suspendu", p_body: `${_avantPaiement.nom || "Établissement"} : ${saEur(data.amount_paid)} €. Le compte reste suspendu ; mettez la facturation en pause ou réactivez-le.`, p_url: "/admin.html?tab=revenus&sub=stripe", p_payload: {} }) }); } catch (_) {}
+          }
+        } else await supabaseUpdate(env, salonId, { status: "active", past_due_since: null });
 
         // === BONUS 150 SMS one-shot au 1er paiement Pro (LIVE uniquement) ===
         // - data.livemode = true sur les paiements réels (false en mode test Stripe)
@@ -1538,7 +1548,9 @@ async function handleWebhook(request, env) {
       }
       if (pfSalonId) {
         // Marquer past_due + horodater (sert au cron de relance + suspension auto)
-        await supabaseUpdate(env, pfSalonId, {
+        // 26/12/2026 (n° 6) : un compte suspendu par l'administration ne redevient pas « impayé » (l'impayé garde l'accès à l'application)
+        let _avantEchec = null; try { _avantEchec = await supabaseGet(env, pfSalonId); } catch (_) {}
+        if (!lxSuspenduParAdmin(_avantEchec)) await supabaseUpdate(env, pfSalonId, {
           status: "past_due",
           past_due_since: new Date().toISOString()
         });
@@ -2855,6 +2867,9 @@ async function saLog(env, action, salonId, details) {
     await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/admin_log`, { method: "POST", headers: _sbHeaders(env, { Prefer: "return=minimal" }), body: JSON.stringify({ action, salon_id: salonId || null, details: String(details || "").slice(0, 1000) }) });
   } catch (_) {}
 }
+// 26/12/2026 (revue du panneau, n° 6) : compte suspendu PAR L'ADMINISTRATION (date posée par admin_salon_maj). Un paiement ne le
+// réactive pas. Colonne vide ou absente (suspension automatique pour impayé, base pas encore à jour) : comportement inchangé.
+function lxSuspenduParAdmin(salon) { return !!(salon && salon.status === "suspended" && salon.suspension_admin_le); }
 function saMontantMensuel(sub) {
   let t = 0;
   for (const it of (sub.items?.data || [])) {
@@ -5316,9 +5331,13 @@ async function updateSalonPlan(env, salonId, plan, subscriptionId, customerId) {
     console.warn("[updateSalonPlan] Anti-double-facturation check failed:", e?.message);
   }
   // 2026-10-31 (contre-audit 4, B4) : l'activation est vérifiée — payé mais resté suspendu = alerte critique
+  // 26/12/2026 (n° 6) : page de paiement ouverte AVANT une suspension décidée par l'administration : abonnement enregistré, compte
+  // laissé suspendu, alerte pour décider (réactiver ou rembourser)
+  let _suspendu = false; try { _suspendu = lxSuspenduParAdmin(await supabaseGet(env, salonId)); } catch (_) {}
+  if (_suspendu) await reportWorkerError(env, "worker:stripe-activation", new Error("Abonnement payé par un compte suspendu par l'administration : le réactiver ou le rembourser"), { salon_id: salonId, subscription: subscriptionId, plan }, "critical");
   const _act = await supabaseUpdate(env, salonId, {
     plan,
-    status: "active",
+    ...(_suspendu ? {} : { status: "active" }),
     stripe_subscription_id: subscriptionId,
     stripe_customer_id: customerId,
     past_due_since: null
