@@ -2011,7 +2011,7 @@ async function emBasculer(on){
 }
 function emVueModeles(){
   var L=window._EM_MODELES||[];
-  var h='<div style="margin-bottom:10px"><button class="tb-btn primary" data-lx-click="emEditer(null)">+ Nouveau modèle</button> <span style="font-size:12px;color:var(--text3)">Variables : {nom} = nom de l’établissement, {prenom} = prénom du gérant. Utilisables dans « Envoyer un email » (fiche ou sélection).</span></div>';
+  var h='<div style="margin-bottom:10px"><button class="tb-btn primary" data-lx-click="emEditer(null)">+ Nouveau modèle</button> <span style="font-size:12px;color:var(--text3)">Variables : {nom} = nom de l’établissement, {prenom} = prénom du gérant. Utilisables dans « Envoyer un email » (fiche ou sélection). L’e-mail part dans le gabarit Luxyra (logo, titre = objet, signature « Alexandre » ajoutée). Mise en forme, une par ligne : « - » liste · « ! » encadré · « @ » pastille sous le titre · [Texte du bouton](https://…) · **gras**.</span></div>';
   L.forEach(function(m){ h+='<div class="card" style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+saEsc(m.nom)+'</b><span><button class="dp-btn" style="font-size:11px" data-lx-click="emEditer('+saNum(m.id)+')">✏️ Modifier</button> <button class="dp-btn" style="font-size:11px;color:var(--red)" data-lx-click="emSupprimer('+saNum(m.id)+')">🗑</button></span></div><div style="font-size:12px;color:var(--text2);margin-top:4px">Objet : '+saEsc(m.sujet)+'</div><div style="font-size:12px;color:var(--text3);white-space:pre-line;margin-top:4px;max-height:90px;overflow:hidden">'+saEsc(m.corps)+'</div></div>'; });
   return h||'<i>Aucun modèle</i>';
 }
@@ -3496,17 +3496,81 @@ function asExport(selection){
   // 03/11 (audit RGPD panel, mineur) : export des coordonnées des établissements noté au journal admin
   try{ _sb.rpc("admin_journal",{p_action:"EXPORT_CSV_ETABLISSEMENTS",p_cible:"salons",p_details:L.length+" établissement(s) exporté(s)"+(selection?" (sélection)":"")}); }catch(eJ){}
 }
+// 26/12/2026 : e-mails aux établissements dans le style Luxyra (même gabarit que lxMailLayout du worker : en-tête noir et or, logo,
+// mentions de l'expéditeur). Le texte se saisit comme avant ; quatre mises en forme facultatives, une par ligne :
+//   « - » liste à puces · « ! » encadré · « @ » pastille sous le titre · « [Texte du bouton](https://…) » bouton. **gras** partout.
+// Tout le texte saisi est échappé ; aucune balise n'est acceptée.
+function saMailGras(t){ return saEsc(t).replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>"); }
+function saMailLuxyra(sujet, texte){
+  var L=String(texte==null?"":texte).replace(/\r/g,"").split("\n"), corps="", pastilles="", para=[], puces=[];
+  while(L.length&&!L[L.length-1].trim()) L.pop();
+  if(L.length&&/^alexandre\.?$/i.test(L[L.length-1].trim())) L.pop(); // la signature est ajoutée par le gabarit
+  var vider=function(){
+    if(para.length){ corps+='<p style="margin:0 0 14px">'+para.map(saMailGras).join("<br>")+'</p>'; para=[]; }
+    if(puces.length){ corps+='<ul style="margin:0 0 14px;padding-left:20px">'+puces.map(function(x){return '<li style="margin-bottom:6px">'+saMailGras(x)+'</li>';}).join("")+'</ul>'; puces=[]; }
+  };
+  L.forEach(function(l){
+    var t=l.trim(), m;
+    if(!t){ vider(); return; }
+    if(/^-\s+/.test(t)){ if(para.length){ corps+='<p style="margin:0 0 14px">'+para.map(saMailGras).join("<br>")+'</p>'; para=[]; } puces.push(t.replace(/^-\s+/,"")); return; }
+    if(puces.length) vider();
+    if(/^@\s+/.test(t)){ pastilles+='<div style="margin:0 0 18px"><span style="display:inline-block;padding:5px 12px;border:1px solid #c8a84e;border-radius:30px;color:#8a6d1f;font-size:13px;font-weight:700">'+saEsc(t.replace(/^@\s+/,""))+'</span></div>'; return; }
+    if(/^!\s+/.test(t)){ vider(); corps+='<div style="margin:0 0 16px;padding:12px 16px;border-left:3px solid #c8a84e;background:#faf6ea;border-radius:0 8px 8px 0">'+saMailGras(t.replace(/^!\s+/,""))+'</div>'; return; }
+    if((m=t.match(/^\[([^\]]{1,80})\]\((https:\/\/[^\s()<>"']{1,300})\)$/))){ vider(); corps+='<p style="text-align:center;margin:22px 0"><a href="'+saEsc(m[2])+'" style="display:inline-block;background:#c8a84e;color:#111;text-decoration:none;font-weight:700;padding:13px 26px;border-radius:30px">'+saEsc(m[1])+'</a></p>'; return; }
+    para.push(t);
+  });
+  vider();
+  corps+='<p style="margin:24px 0 0">Alexandre<br><span style="color:#888;font-size:13px">Fondateur de Luxyra</span></p>';
+  return '<div style="background:#f4f1ea;padding:24px 10px;margin:0">'
+    +'<div style="max-width:580px;margin:0 auto;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #e6dcc3;font-family:-apple-system,\'Segoe UI\',Arial,sans-serif;color:#1a1a1a;font-size:15px;line-height:1.6">'
+    +'<div style="background:#0b0b0b;padding:26px 20px 20px;text-align:center;border-bottom:3px solid #c8a84e">'
+    +'<img src="https://luxyra.fr/email/luxyra-logo-128.png" width="64" height="64" alt="Luxyra" style="display:block;margin:0 auto 10px;border-radius:12px">'
+    +'<div style="color:#d4a843;font-family:Georgia,\'Times New Roman\',serif;font-size:22px;letter-spacing:6px">LUXYRA</div>'
+    +'<div style="color:#8c8270;font-size:11px;letter-spacing:1px;margin-top:4px">GESTION &amp; CAISSE POUR LES PROFESSIONNELS DE LA BEAUTÉ ET DU BIEN-ÊTRE</div></div>'
+    +'<div style="padding:28px 26px 8px"><h1 style="margin:0 0 16px;font-family:Georgia,\'Times New Roman\',serif;font-size:22px;font-weight:400;color:#1a1a1a;line-height:1.3">'+saEsc(sujet)+'</h1>'+pastilles+corps+'</div>'
+    +'<div style="padding:16px 26px 22px;font-size:11px;color:#8a8a8a;border-top:1px solid #eee;margin-top:18px;line-height:1.5">Luxyra — Alexandre JENSEN, entrepreneur individuel — SIRET 910 928 464 00023<br>29 rue de l\'Abbé Alexandre Pax, 57200 Sarreguemines — <a href="mailto:contact@luxyra.fr" style="color:#b8922e">contact@luxyra.fr</a> — <a href="https://luxyra.fr" style="color:#b8922e">luxyra.fr</a></div>'
+    +'</div></div>';
+}
+// version texte du même e-mail (messageries sans mise en forme)
+function saMailTexte(texte){
+  var L=String(texte==null?"":texte).replace(/\r/g,"").split("\n");
+  while(L.length&&!L[L.length-1].trim()) L.pop();
+  if(L.length&&/^alexandre\.?$/i.test(L[L.length-1].trim())) L.pop();
+  return L.map(function(l){ var t=l.trim(); return t.replace(/^[@!]\s+/,"").replace(/^\[([^\]]{1,80})\]\((https:\/\/[^\s()<>"']{1,300})\)$/,"$1 : $2").replace(/\*\*([^*]+)\*\*/g,"$1"); }).join("\n")+"\n\nAlexandre\nFondateur de Luxyra";
+}
+// aperçu de l'e-mail tel qu'il partira, puis « Envoyer » ou « Annuler » (Échap et clic sur le fond = Annuler)
+function emApercuConfirmer(html, n){
+  return new Promise(function(resolve){
+    var f=document.createElement("div");
+    f.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:10050;display:flex;align-items:center;justify-content:center;padding:14px";
+    f.setAttribute("role","dialog"); f.setAttribute("aria-modal","true"); f.setAttribute("aria-label","Aperçu de l’e-mail");
+    f.innerHTML='<div style="background:var(--bg2);border:1px solid var(--border);border-radius:14px;width:100%;max-width:680px;max-height:94vh;display:flex;flex-direction:column;overflow:hidden">'
+      +'<div style="padding:14px 18px 10px"><b>Aperçu de l’e-mail</b><div style="font-size:12px;color:var(--text2);margin-top:2px">Tel qu’il sera reçu. {nom} et {prenom} sont remplacés par ceux du premier établissement de la sélection.</div></div>'
+      +'<div data-r="vue" style="overflow:auto;flex:1;border-top:1px solid var(--border);border-bottom:1px solid var(--border)"></div>'
+      +'<div style="display:flex;gap:10px;padding:12px 18px"><button type="button" data-r="non" class="dp-btn" style="flex:1;min-height:44px">Annuler</button><button type="button" data-r="oui" class="tb-btn primary" style="flex:2;min-height:44px">Envoyer à '+n+' établissement(s)</button></div></div>';
+    f.querySelector('[data-r="vue"]').innerHTML=html;
+    var finir=function(v){ document.removeEventListener("keydown",touche,true); f.remove(); resolve(v); };
+    var touche=function(e){ if(e.key==="Escape"){ e.preventDefault(); e.stopPropagation(); finir(false); } };
+    f.addEventListener("click",function(e){ if(e.target===f) finir(false); });
+    f.querySelector('[data-r="non"]').addEventListener("click",function(){ finir(false); });
+    f.querySelector('[data-r="oui"]').addEventListener("click",function(){ finir(true); });
+    f.querySelectorAll('[data-r="vue"] a').forEach(function(a){ a.addEventListener("click",function(e){ e.preventDefault(); }); }); // l'aperçu ne navigue pas
+    document.addEventListener("keydown",touche,true);
+    document.body.appendChild(f); f.querySelector('[data-r="non"]').focus();
+  });
+}
 async function asGroupe(action){
   var L=asSelection(); if(!L.length) return;
   if(action==="email"){
     var mod=await emChoisirModele(); if(mod===false) return;
     var sujet=(await lxSaisie("Objet de l'email ("+L.length+" établissement(s)) :",mod?mod.sujet:"")); if(!sujet) return;
-    var corps=mod?((await lxConfirm("Envoyer le modèle « "+mod.nom+" » tel quel ?\n\n"+mod.corps.slice(0,400)))?mod.corps:null):(await lxSaisie("Message (texte simple, {nom} = nom de l’établissement, {prenom} = prénom du gérant) :","")); if(!corps) return;
-    if(!(await lxConfirm("Envoyer cet email à "+L.length+" établissement(s) ?"))) return;
+    var corps=mod?((await lxConfirm("Envoyer le modèle « "+mod.nom+" » tel quel ?\n\n"+mod.corps.slice(0,400)))?mod.corps:null):(await lxSaisie("Message ({nom} = nom de l’établissement, {prenom} = prénom du gérant).\nMise en forme, une par ligne : « - » liste · « ! » encadré · « @ » pastille sous le titre · [Texte du bouton](https://…) · **gras**.\nLa signature « Alexandre, fondateur de Luxyra » est ajoutée automatiquement.","",{multiligne:true,titre:"Message"})); if(!corps) return;
+    var _ex=L[0]||{}, _txEx=corps.replace(/\{nom\}/g,_ex.nom||"").replace(/\{prenom\}/g,_ex.gerantPrenom||"");
+    if(!(await emApercuConfirmer(saMailLuxyra(sujet,_txEx), L.length))) return;
     var tok=await lxAdminJeton(), ok=0, ko=0, koN=[];
     for(var i=0;i<L.length;i++){ var s=L[i]; if(!s.email){ko++;koN.push((s.nom||s.id)+" (pas d'e-mail)");continue;}
       var txt=corps.replace(/\{nom\}/g,s.nom).replace(/\{prenom\}/g,s.gerantPrenom||"");
-      try{ var r=await fetch("/api/email/custom",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+tok},body:JSON.stringify({to:s.email,toName:s.nom,salonName:"Luxyra",salonEmail:"support@luxyra.fr",subject:sujet,htmlContent:"<div style='font-family:sans-serif;font-size:15px;line-height:1.6'>"+saEsc(txt).replace(/\n/g,"<br>")+"<br><br>— L'équipe Luxyra</div>",textContent:txt})}); if(r.ok) ok++; else { ko++; koN.push(s.nom||s.id); } }catch(e){ko++; koN.push(s.nom||s.id);}
+      try{ var r=await fetch("/api/email/custom",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+tok},body:JSON.stringify({to:s.email,toName:s.nom,salonName:"Luxyra",salonEmail:"support@luxyra.fr",subject:sujet,htmlContent:saMailLuxyra(sujet,txt),textContent:saMailTexte(txt)})}); if(r.ok) ok++; else { ko++; koN.push(s.nom||s.id); } }catch(e){ko++; koN.push(s.nom||s.id);}
       if(i<L.length-1) await new Promise(function(r){setTimeout(r,2100);});
       try{ await _sb.from("admin_notes_salons").insert({salon_id:s.id,type:"email",note:"Email groupé : "+sujet,auteur:"admin"}); }catch(e){}
     }
