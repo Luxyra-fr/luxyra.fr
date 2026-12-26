@@ -1464,14 +1464,23 @@ async function openChatConv(convId,salonId){
     if(window.innerWidth<=900) render(); else chatApresRendu();
   } else { window.CHAT_VUE='boite'; if(chatEstPage()) render(); else nav('communication','chat'); }
 }
+// 26/12/2026 (revue, n° 3) : seuls les messages RÉELLEMENT affichés passent « lu » (par leur identifiant) ; le compteur de la
+// conversation = ce qui reste non lu dans la base (un message arrivé entre-temps ou plus ancien que l'affichage reste non lu).
+async function lxMarquerLus(convId, affiches){
+  var ids=(affiches||[]).filter(function(m){ return m.sender!=='admin'&&!m.read_by_admin; }).map(function(m){ return m.id; });
+  for(var i=0;i<ids.length;i+=100){ var r=await _sb.from('support_messages').update({read_by_admin:true}).in('id',ids.slice(i,i+100)); if(r&&r.error) throw new Error(r.error.message); }
+  var n=await _sb.from('support_messages').select('id',{count:'exact',head:true}).eq('conversation_id',convId).eq('sender','client').eq('read_by_admin',false);
+  if(n.error||n.count==null) throw new Error((n.error&&n.error.message)||'compte des non lus impossible');
+  var u=await _sb.from('support_conversations').update({unread_count_admin:n.count}).eq('id',convId); if(u&&u.error) throw new Error(u.error.message);
+  (affiches||[]).forEach(function(m){ if(ids.indexOf(m.id)>=0) m.read_by_admin=true; });
+  var c=chatConv(convId); if(c) c.unread_count_admin=n.count;
+  var unread=0;(window.CHAT_CONVS||[]).forEach(function(x){if(x.status!=='resolved')unread+=(x.unread_count_admin||0);});
+  window.ADMIN_UNREAD_CHAT=unread; var b=document.getElementById('badgeChat'); if(b) b.textContent=unread||'';
+  return n.count;
+}
 async function chatMarquerLu(convId){
-  var c=chatConv(convId);
-  try{
-    await _sb.from('support_messages').update({read_by_admin:true}).eq('conversation_id',convId).in('sender',['client','bot']).eq('read_by_admin',false); // 07/11 : le message d'escalade du bot comptait aussi comme non lu
-    if(c&&c.unread_count_admin){ await _sb.from('support_conversations').update({unread_count_admin:0}).eq('id',convId); c.unread_count_admin=0; }
-    var unread=0;(window.CHAT_CONVS||[]).forEach(function(x){if(x.status!=='resolved')unread+=(x.unread_count_admin||0);});
-    window.ADMIN_UNREAD_CHAT=unread; var b=document.getElementById('badgeChat'); if(b) b.textContent=unread||'';
-  }catch(e){}
+  try{ await lxMarquerLus(convId, CHAT_MSGS); }catch(e){ console.warn('[chat] lu',e&&e.message); return; }
+  chatRenderListe();
   chatDiffuser('lu',{at:new Date().toISOString()});
 }
 async function loadChatThread(){
@@ -1489,7 +1498,7 @@ async function loadChatThread(){
     window.CHAT_MSGS_TOTAL=(r[0].count==null?CHAT_MSGS.length:r[0].count);
     chatRenderThread();
     var _cv=chatConv(conv); if((CHAT_MSGS.some(function(m){return m.sender!=='admin'&&!m.read_by_admin;})||(_cv&&_cv.unread_count_admin>0))&&document.visibilityState!=='hidden'){ // 07/11 : compteur resté à 1 alors que tout était lu
-      chatMarquerLu(conv); chatRenderListe();
+      chatMarquerLu(conv);
     }
   }catch(e){ el.innerHTML='<div style="color:var(--red);font-size:12px">Erreur chargement : '+saEsc(e&&e.message||e)+'</div>'; }
 }
@@ -3657,7 +3666,9 @@ function asOngletActivite(s){
     el.innerHTML=(r.data||[]).length?(r.data||[]).map(function(x){return '<div style="padding:5px 0;border-top:1px solid var(--border)"><span style="color:var(--text3)">'+new Date(x.timestamp_action).toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit"})+'</span> <b>'+saEsc(x.action)+'</b> '+saEsc(x.details||"")+'</div>';}).join(""):'<i>Aucune action enregistrée</i>'; },20);
   return h;
 }
-function asOnglet(t){ document.querySelectorAll("#detailPanel .dpTab").forEach(function(d){ d.style.display=(d.getAttribute("data-t")===t)?"":"none"; }); document.querySelectorAll("#detailPanel .dpTabBtn").forEach(function(b){ b.classList.toggle("active",b.getAttribute("data-t")===t); }); window._asOngletCourant=t; }
+function asOnglet(t){ document.querySelectorAll("#detailPanel .dpTab").forEach(function(d){ d.style.display=(d.getAttribute("data-t")===t)?"":"none"; }); document.querySelectorAll("#detailPanel .dpTabBtn").forEach(function(b){ b.classList.toggle("active",b.getAttribute("data-t")===t); }); window._asOngletCourant=t;
+  var _d=document.querySelector('#detailPanel .dpTab[data-t="'+t+'"]'), _f={suivi:asOngletSuivi,activite:asOngletActivite,support:asOngletSupport}[t], _s=gSalon(window._curSalonId);
+  if(_d&&_f&&_s&&!_d.firstChild) _d.innerHTML=_f(_s); }
 
 // === Score de santé (2026-10-09) ===
 function asScoreBadge(id){ var hh=_salonHealthOf(id); if(!hh||hh.score==null) return '…'; var v=hh.score, c=v>=70?'var(--green)':v>=40?'var(--orange)':'var(--red)'; var d=(hh.score_7j!=null)?v-hh.score_7j:null; return '<span style="font-weight:800;color:'+c+'">'+v+'</span>'+(d?'<span style="font-size:10px;color:'+(d>0?'var(--green)':'var(--red)')+'"> '+(d>0?'▲':'▼')+Math.abs(d)+'</span>':''); }
@@ -3806,9 +3817,9 @@ function openD(id){
   h+='<button class="dp-btn success" style="margin-top:8px;width:100%" data-lx-click="saveFreePlan(&#39;'+s.id+'&#39;)">💾 Enregistrer le plan offert</button>';
   h+='</div>';
 
-  h+='</div><div class="dpTab" data-t="suivi"'+(_ot==="suivi"?'':' style="display:none"')+'>'+asOngletSuivi(s)+'</div>';
-  h+='<div class="dpTab" data-t="activite"'+(_ot==="activite"?'':' style="display:none"')+'>'+asOngletActivite(s)+'</div>';
-  h+='<div class="dpTab" data-t="support"'+(_ot==="support"?'':' style="display:none"')+'>'+asOngletSupport(s)+'</div>';
+  h+='</div><div class="dpTab" data-t="suivi"'+(_ot==="suivi"?'':' style="display:none"')+'>'+(_ot==="suivi"?asOngletSuivi(s):'')+'</div>';
+  h+='<div class="dpTab" data-t="activite"'+(_ot==="activite"?'':' style="display:none"')+'>'+(_ot==="activite"?asOngletActivite(s):'')+'</div>';
+  h+='<div class="dpTab" data-t="support"'+(_ot==="support"?'':' style="display:none"')+'>'+(_ot==="support"?asOngletSupport(s):'')+'</div>'; // 26/12/2026 (n° 3) : Suivi, Activité et Support ne sont lus qu'à l'ouverture de leur onglet
   h+='<div class="dpTab" data-t="technique"'+(_ot==="technique"?'':' style="display:none"')+'>';
   // TECHNIQUE
   h+='<div class="dp-section"><div class="dp-label">⚙️ Technique</div>';
@@ -5739,7 +5750,9 @@ async function asChargerSupport(id, convChoisie){
   h+='</div><div style="display:flex;gap:6px;margin-top:8px"><textarea id="asSupRep-'+id+'" rows="2" placeholder="Répondre à l’établissement…" style="flex:1;padding:8px;border-radius:8px;background:var(--bg3);color:var(--text);border:1px solid var(--border)"></textarea><button class="tb-btn primary" data-lx-click="asRepondreSupport(\''+saJs(id)+'\',\''+saJs(cur)+'\')">Envoyer</button></div>';
   el.innerHTML=h;
   var box=el.querySelector('div[style*="max-height:420px"]'); if(box) box.scrollTop=box.scrollHeight;
-  try{ await _sb.from("support_messages").update({read_by_admin:true}).eq("conversation_id",cur).in("sender",["client","bot"]).eq("read_by_admin",false); await _sb.from("support_conversations").update({unread_count_admin:0}).eq("id",cur); }catch(e){}
+  // 26/12/2026 (n° 3) : marqués lus seulement si l'onglet Support est réellement à l'écran, et seulement les messages affichés
+  if(ms.error||!box||box.offsetParent===null||document.visibilityState==="hidden") return;
+  try{ await lxMarquerLus(cur, ms.data); }catch(e){ console.warn("[support] lu",e&&e.message); }
 }
 async function asRepondreSupport(id,conv){
   var t=document.getElementById("asSupRep-"+id); var msg=(t&&t.value||"").trim(); if(!msg) return;
