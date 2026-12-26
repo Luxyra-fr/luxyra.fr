@@ -5562,7 +5562,7 @@ async function lxEcrireEtablissement(env, salonId, champs) {
 // Garantie par la base (index unique action + cible, 3_suspension_retour_essai.sql) ; lecture préalable et mémoire en complément.
 const _lxTracesStripe = new Set();
 async function lxTraceStripeExiste(env, action, objet) {
-  const cible = "stripe:" + objet;
+  const cible = "evenement-stripe:" + objet;
   if (_lxTracesStripe.has(action + "|" + cible)) return true;
   let j = null;
   try { const r = await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/admin_log?select=id&action=eq.${encodeURIComponent(action)}&cible=eq.${encodeURIComponent(cible)}&limit=1`, { headers: _sbHeaders(env) }); j = r.ok ? await r.json() : null; } catch (_) { j = null; }
@@ -5571,7 +5571,7 @@ async function lxTraceStripeExiste(env, action, objet) {
 }
 async function lxTraceStripeUneFois(env, action, salonId, details, objet) {
   if (await lxTraceStripeExiste(env, action, objet)) return false;
-  const cible = "stripe:" + objet; let r = null;
+  const cible = "evenement-stripe:" + objet; let r = null;
   try { r = await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/admin_log`, { method: "POST", headers: _sbHeaders(env, { Prefer: "return=minimal" }), body: JSON.stringify({ action, salon_id: salonId, details: String(details || "").slice(0, 1000), cible }) }); } catch (_) {}
   if (!r || (!r.ok && r.status !== 409)) throw lxARejouer("Journal admin : écriture impossible");
   if (_lxTracesStripe.size > 500) _lxTracesStripe.clear();
