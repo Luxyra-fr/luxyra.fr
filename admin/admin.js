@@ -453,6 +453,7 @@ function showLogin(){
   var el=document.getElementById("mainContent");
   el.style.marginLeft="0";
   el.innerHTML='<div style="min-height:100vh;display:flex;align-items:center;justify-content:center"><div style="background:var(--bg2);border:1px solid var(--border);border-radius:16px;padding:32px;max-width:380px;width:100%"><div style="text-align:center;margin-bottom:24px"><img src="data:image/webp;base64,UklGRigDAABXRUJQVlA4IBwDAACQDwCdASowADAAPlEij0WjoaETnASQOAUEsYBXJ605F9ePOejDbec73pwG84/6hxHu6q1dzC/+R9wHs1+hv+V/efgG/Vr/Z9eT9t/Yt/XlTKjrpPnVbcfCR8tAOR6dRsfqF3udzZAdGylkMu2pczclBrwDhuRUDlbkjXhfxbiQjs9IdEwgAP78pX/Fh/xQon4sa1CAyc1/ohBG4jmXYWWfjbcyo11jsoAEsbKeULzwh4FPpVJacD7br1LCiiTDp6xN56OfIpUJgCP+FWVUJOptF9MFJb8tE/3ifo4Ng0+lY/VlDL4D/TB2T4CbrArX9vFDoA8SUi/m517TEcmWSSbht5H+dTrB2o0es+G2o659GdTCDQNyr9Hh8vrb3Y6Cc6zsBIJZMqmmOLAm9+SJtf95P9+xYORz7ZuF8tvS94dtKJwJGMeX8OQXzRL0KFHATmXJUqnLKsq/v1Zf1kmomC9u7aTBJ/4O7vOnFN6wS2rvppGtBvfLZ/FtS03eYzgPGzOItPGsadUwy7fTb/FZEnSeVSH1zzIXIEq/8+S7Ccq2dHZ69n6L9OXHDU5ajWGModmSmmOJLh/aBVTZvjrBUfHG4B0cxIHE16Jy/o5+f+wQRxjDHFxSihTQKV4cl4Vb322dDJx61utw0XwrKdyfqVuW7nGFAECCSOFIpzrlhBKChYG2Vd9wgu58MRtO2nPzXO1PkMGAe+QaaBL1S71cD0zDIE3yhpFNwL+TMswCh6JWdmOur6ca76M1MH1a76WXsgpuEc7lPJi3+mziL0Dv52LSajdG/5teMdG2pP/5GsX1GyLUZK9NnA2iIGNVArxMbvXQ15D/UVozmLf0GPQ5ICgwSw5Iv76FLCxKVsgS8ARQG8E3hqqMSb7XYCoHuYkTlowqF0qTthXyq89GJ++pf7hud/OAcFnN3z5dNSSvK8XkfJdwyJKp9Pcsug48wzT+NiKadVrEIS2eKfhxhdS8bzoWPR96Ff4lh9zxrh2Q8iLrcjwyaE+NrgC+wprpy9eV3uy1L7nH2heVxDPHLS4Qou4afIINoUvdBbv7wAAA" style="width:48px;height:48px;border-radius:10px;margin-bottom:8px" alt="L"><div style="font-size:28px;font-weight:900;color:var(--gold);letter-spacing:3px">LUXYRA</div><div style="font-size:12px;color:var(--text3);font-family:var(--mono);letter-spacing:2px">ADMINISTRATION</div></div><div id="loginErr" style="display:none;background:var(--red-bg);color:var(--red);padding:10px;border-radius:8px;font-size:13px;margin-bottom:12px"></div><form id="lxLoginForm" data-lx-submit="event.preventDefault();doLogin();return false" autocomplete="on"><div style="margin-bottom:12px"><label for="aEmail" style="font-size:12px;color:var(--text2);display:block;margin-bottom:4px">E-mail</label><input id="aEmail" name="username" type="email" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false" style="width:100%;padding:10px 14px;border-radius:10px;border:1px solid var(--border);background:var(--bg3);color:var(--text);font-size:16px" placeholder="adresse e-mail"></div><div style="margin-bottom:20px"><label for="aPass" style="font-size:12px;color:var(--text2);display:block;margin-bottom:4px">Mot de passe</label><input id="aPass" name="password" type="password" autocomplete="current-password" style="width:100%;padding:10px 14px;border-radius:10px;border:1px solid var(--border);background:var(--bg3);color:var(--text);font-size:16px" placeholder="••••••••"></div><button type="submit" style="min-height:44px;width:100%;padding:12px;border-radius:10px;background:var(--gold);color:#000;font-weight:700;font-size:15px;border:none;cursor:pointer">Se connecter</button></form></div></div>';
+  try{ var _ms=sessionStorage.getItem("lx_admin_sortie"); if(_ms){ sessionStorage.removeItem("lx_admin_sortie"); showErr(_ms); } }catch(_e){}
 }
 
 async function doLogin(){
@@ -498,15 +499,31 @@ function lxErreurConnexion(e){
   return "Connexion impossible. Réessayez dans un instant.";
 }
 function showErr(m){var e=document.getElementById("loginErr");if(e){e.style.display="block";e.textContent=m;}}
-async function doAdminLogout(){try{ localStorage.removeItem("lx_admin_derniere_act"); }catch(_e){} try{ await _sb.auth.signOut({scope:"local"}); }catch(_e){} // 31/10 : ce navigateur seulement (« tous les appareils » = bouton dédié)
-_online=false;_uid=null;SALONS=[];INSCRIPTIONS=[];showLogin();}
+// 26/12/2026 (revue, n° 12) : sortie complète : fiche et fenêtres fermées, mémoire vidée, page rechargée. Aucune donnée d'un
+// établissement ne reste à l'écran ni en mémoire. Le message est affiché sur l'écran de connexion après le rechargement.
+function lxSortie(message){
+  _online=false; _uid=null; SALONS=[]; INSCRIPTIONS=[]; DEMANDES=[]; MIGRATIONS=[]; window.CHAT_CONVS=[]; CHAT_MSGS=[]; CHAT_NOTES=[]; window._TDB=null; window._lxReglagesModifie=false;
+  try{ localStorage.removeItem("lx_admin_derniere_act"); localStorage.removeItem("sb-luxyra-admin-auth"); }catch(_e){}
+  try{ closeDetail(true); closeMod(); document.getElementById("detailPanel").innerHTML=""; }catch(_e){}
+  try{ document.querySelectorAll('body > div').forEach(function(d){ if(d.id==="mainContent"||d.id==="detailOverlay"||d.classList.contains("sidebar")) return; if(getComputedStyle(d).position==="fixed") d.remove(); }); }catch(_e){}
+  showLogin(); if(message) showErr(message);
+  try{ if(message) sessionStorage.setItem("lx_admin_sortie", String(message)); }catch(_e){} // relu par showLogin après le rechargement
+  location.reload();
+}
+async function doAdminLogout(message){ try{ await _sb.auth.signOut({scope:"local"}); }catch(_e){} // 31/10 : ce navigateur seulement (« tous les appareils » = bouton dédié)
+  lxSortie(message); }
 // 2026-10-31 (audit sécurité M2) : « Se déconnecter de tous les appareils » (révoque toutes les sessions admin, y compris
 // d'anciennes sessions restées sur un autre navigateur) + déconnexion automatique après 30 min sans activité.
 async function doAdminLogoutPartout(){
   if(!(await lxConfirm("Se déconnecter de TOUS les appareils (ordinateurs, téléphones) ? Il faudra se reconnecter partout avec le code."))) return;
-  try{ await lxJournal("DECONNEXION_TOUS_APPAREILS",{details:"révocation de toutes les sessions admin"}); }catch(_e){}
-  try{ await _sb.auth.signOut({scope:"global"}); }catch(_e){ try{ await _sb.auth.signOut(); }catch(_e2){} }
-  _online=false;_uid=null;SALONS=[];INSCRIPTIONS=[];showLogin(); showErr("Déconnecté de tous les appareils.");
+  try{ await lxJournal("DECONNEXION_TOUS_APPAREILS",{details:"demande de fermeture de toutes les sessions admin"}); }catch(_e){}
+  // 26/12/2026 (revue, n° 11) : la bibliothèque renvoie l'erreur au lieu de la lever ; le succès n'est annoncé que s'il est confirmé
+  for(;;){
+    var err=null; try{ var ro=await _sb.auth.signOut({scope:"global"}); err=ro&&ro.error; }catch(e){ err=e; }
+    if(!err) break;
+    if(!(await lxConfirm("La déconnexion n’a pas abouti : les autres appareils sont TOUJOURS connectés.\n\n"+lxErreurConnexion(err)+"\n\nRéessayer ?",{titre:"Appareils toujours connectés",ok:"Réessayer",danger:true}))) return;
+  }
+  lxSortie("Déconnecté de tous les appareils.");
 }
 (function(){
   var DELAI=30*60*1000, derniere=Date.now(), _ecrit=0;
@@ -514,13 +531,13 @@ async function doAdminLogoutPartout(){
   ["mousemove","mousedown","keydown","touchstart","scroll","wheel"].forEach(function(ev){ try{ window.addEventListener(ev,act,{passive:true,capture:true}); }catch(_e){} });
   document.addEventListener("visibilitychange",function(){ if(document.visibilityState==="visible") verif(); });
   async function verif(){ try{ var _ls=0; try{ _ls=Number(localStorage.getItem("lx_admin_derniere_act"))||0; }catch(_e){} if(_ls>derniere) derniere=_ls; // activité d'un autre onglet
-    if(_online && Date.now()-derniere>DELAI){ await doAdminLogout(); showErr("Déconnexion automatique après 30 minutes sans activité."); } }catch(_e){} }
+    if(_online && Date.now()-derniere>DELAI){ await doAdminLogout("Déconnexion automatique après 30 minutes sans activité."); } }catch(_e){} }
   setInterval(verif,60*1000);
   // 2026-10-31 audit final F5 : durée maximale de session (12 h) contrôlée par le serveur ; prévenir 10 min avant, puis fermer
   var _prev12=false;
   async function verif12(){ try{ if(!_online||!_sb) return; var r=await _sb.rpc("admin_session_restante"); var d=r&&r.data; if(!d) return;
     var sec=Number(d.secondes);
-    if(sec<=0){ await doAdminLogout(); showErr("Session de plus de 12 heures fermée par le serveur : reconnectez-vous (mot de passe + code)."); return; }
+    if(sec<=0){ await doAdminLogout("Session de plus de 12 heures fermée par le serveur : reconnectez-vous (mot de passe + code)."); return; }
     if(sec>600) _prev12=false; // 2026-10-31 : réarmé après reconnexion
     if(sec<=600 && !_prev12){ _prev12=true; try{ toast("⏳ Votre session admin se termine dans "+Math.max(1,Math.round(sec/60))+" min (durée maximale 12 h) : enregistrez ce que vous faites."); }catch(_e){} }
   }catch(_e){} }
