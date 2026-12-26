@@ -2872,6 +2872,7 @@ async function saListe(env, chemin, max = 500, compte = null) {
     const r = await stripeAPI(env, `${chemin}${sep}limit=100${after ? "&starting_after=" + after : ""}`, null, "GET", compte);
     if (!r || !Array.isArray(r.data)) { if (r && r.error) throw new Error(r.error.message || "Stripe"); break; }
     out.push(...r.data);
+    out.incomplet = !!r.has_more; // 27/12/2026 (m11) : la liste continue chez Stripe
     if (!r.has_more || !r.data.length) break;
     after = r.data[r.data.length - 1].id;
   }
@@ -3489,13 +3490,32 @@ async function handleAdminStripe(request, env) {
       const _idDe = (v) => (typeof v === "string" ? v : (v && v.id) || null);
       const parPaiement = {};
       remb.forEach((x) => { if (x.status === "failed" || x.status === "canceled") return; const k = _idDe(x.payment_intent) || _idDe(x.charge); if (k) parPaiement[k] = (parPaiement[k] || 0) + (Number(x.amount) || 0); });
+      // 27/12/2026 (m4) : part d'un avoir NON remboursée sur le paiement (versée au solde du client, ou réglée hors Stripe). Elle s'ajoute aux
+      // remboursements ; la part remboursée y figure déjà. null = avoirs illisibles ou incohérents : « à vérifier ».
+      const parRemb = {}; remb.forEach((x) => { parRemb[x.id] = Number(x.amount) || 0; });
+      const horsRemb = {};
+      for (const f of inv) {
+        const attendu = Number(f.post_payment_credit_notes_amount) || 0; if (!attendu) continue;
+        let l = null; try { l = await saListe(env, `credit_notes?invoice=${encodeURIComponent(f.id)}`, 100); } catch (_) {}
+        let vu = 0, hors = 0;
+        (l || []).forEach((c) => {
+          if (c.status === "void") return;
+          const base = c.post_payment_amount != null ? Number(c.post_payment_amount) || 0 : (c.type === "pre_payment" ? 0 : Number(c.amount) || 0);
+          const ids = Array.isArray(c.refunds) && c.refunds.length ? c.refunds.map((x) => x.amount_refunded != null ? Number(x.amount_refunded) || 0 : parRemb[_idDe(x.refund)]) : (c.refund ? [parRemb[_idDe(c.refund)] ?? (typeof c.refund === "object" ? Number(c.refund.amount) : undefined)] : []);
+          if (ids.some((v) => v == null || !isFinite(v))) { vu = NaN; return; }
+          vu += base; hors += Math.max(0, base - ids.reduce((a, v) => a + v, 0));
+        });
+        horsRemb[f.id] = l && vu === attendu ? hors : null;
+      }
       const _rembourse = (f) => {
         const cles = new Set();
         const pi = _idDe(f.payment_intent), ch = _idDe(f.charge); if (pi) cles.add(pi); if (ch) cles.add(ch);
         (f.payments?.data || []).forEach((p) => { const a = _idDe(p.payment?.payment_intent), c = _idDe(p.payment?.charge); if (a) cles.add(a); if (c) cles.add(c); });
         if (!cles.size && Number(f.amount_paid) > 0) return null; // paiement introuvable : « à vérifier », jamais un zéro inventé
         let t = 0; cles.forEach((k) => { t += parPaiement[k] || 0; });
-        return Math.max(t, Number(f.post_payment_credit_notes_amount) || 0); // un avoir remboursé figure aussi dans les remboursements : jamais compté deux fois
+        const avoir = Number(f.post_payment_credit_notes_amount) || 0; if (!avoir) return t;
+        if (horsRemb[f.id] == null) return t ? null : avoir; // sans aucun remboursement, l'avoir est le seul montant rendu
+        return t + horsRemb[f.id];
       };
       const parCust = {}; (salons || []).forEach((s) => { if (s.stripe_customer_id) parCust[s.stripe_customer_id] = s; });
       const e2 = (c) => Math.round((Number(c) || 0)) / 100;
@@ -3515,7 +3535,7 @@ async function handleAdminStripe(request, env) {
         };
       }).sort((x, y) => (x.date < y.date ? -1 : 1));
       await saLog(env, "STRIPE_EXPORT_FACTURES", null, `${mois || "12 derniers mois"} — ${factures.length} facture(s) par ${admin}`);
-      return jsonResponse({ ok: true, factures, remboursements_incomplets: remb.length >= 1000 });
+      return jsonResponse({ ok: true, factures, remboursements_incomplets: !!remb.incomplet, factures_incompletes: !!inv.incomplet });
     }
 
     // Les autres opérations portent sur UN salon
