@@ -1043,7 +1043,7 @@ async function lxTdbCharger(force){
     var res=await Promise.all([ _sb.rpc('admin_tableau_de_bord'), jsonGet("/api/admin/brevo"+(force?"?refresh=1":"")), jsonGet("/api/admin/github-actions"+(force?"?refresh=1":"")) ]);
     if(res[0].error){ window._TDBerr=res[0].error.message||"erreur"; window._TDB=lxTdbLocal(); }
     else { window._TDBerr=null; window._TDB=res[0].data||{}; }
-    window._TDBbrevo=res[1]; window._brevoDernier=res[1]; window._TDBgh=res[2]; window._TDBt=Date.now();
+    window._TDBbrevo=res[1]; window._brevoDernier=res[1]; window._TDBgh=lxGhDernierConnu(res[2]); window._TDBt=Date.now();
     try{ var rc=await _sb.from('support_conversations').select('id',{count:'exact',head:true}).neq('status','resolved').eq('unread_count_admin',0).lt('last_message_at',new Date(Date.now()-3*864e5).toISOString()); window._TDBclasser=rc.error?0:(rc.count||0); }catch(eC){ window._TDBclasser=0; }
   }catch(e){ window._TDBerr=String(e&&e.message||e); window._TDB=lxTdbLocal(); }
   window._TDBload=false;
@@ -5318,11 +5318,31 @@ var LX_GH_AIDE='<ol style="margin:8px 0 0 18px;line-height:1.7;font-size:13px">'
   '<li><b>Permissions</b> → <i>Repository permissions</i> → <b>Actions : Read-only</b> (laisser tout le reste à « No access »). Puis <b>Generate token</b> et copier le jeton (il commence par <code>github_pat_</code>).</li>'+
   '<li>Cloudflare : <b>Workers & Pages</b> → <b>luxyra-router</b> → <b>Settings</b> → <b>Variables and Secrets</b> → <b>Add</b> → type <b>Secret</b>, nom <code>GITHUB_TOKEN_RO</code>, valeur = le jeton → <b>Deploy</b>.</li>'+
   '<li>Revenir ici et cliquer « Actualiser ». Penser à renouveler le jeton avant sa date d\'expiration.</li></ol>';
+// 26/12/2026 : dernier état connu des automatismes GitHub, gardé sur cet appareil. Quand GitHub refuse la lecture (quota, panne),
+// le panneau montre le dernier relevé réussi avec sa date au lieu d'un message d'erreur. Un relevé trop vieux pour l'automatisme
+// (sauvegarde de nuit : plus de 26 h) n'est pas réutilisé : mieux vaut dire « inconnu » qu'afficher un vieux « OK ».
+var LX_GH_MEMO="lx_admin_gh_v1", LX_GH_MAX_H={"sauvegarde-nuit.yml":26,"test-restauration.yml":24*32,"deploy-worker.yml":24*30};
+function lxGhDernierConnu(d){
+  try{
+    if(!d||d.error||!d.connecte||!d.workflows) return d;
+    var memo={}; try{ memo=JSON.parse(localStorage.getItem(LX_GH_MEMO)||"{}")||{}; }catch(_e){ memo={}; }
+    var change=false;
+    d.workflows=d.workflows.map(function(w){
+      if(!w.erreur){ if(!w.releve_ancien){ memo[w.fichier]={w:w,releve:d.fetchedAt}; change=true; } return w; }
+      var m=memo[w.fichier], max=(LX_GH_MAX_H[w.fichier]||26)*3600000;
+      if(m&&m.w&&m.releve&&(Date.now()-new Date(m.releve).getTime())<max) return Object.assign({},m.w,{releve_ancien:m.releve,erreur_lecture:w.erreur});
+      return w;
+    });
+    if(change){ try{ localStorage.setItem(LX_GH_MEMO,JSON.stringify(memo)); }catch(_e){} }
+  }catch(_e){}
+  return d;
+}
 async function lxSauvCharger(forcer){
   var g=document.getElementById('sauvGh'), c=document.getElementById('sauvCron'); if(!g||!c) return;
   var tok=await lxAdminJeton(), d;
   try{ var r=await fetch("/api/admin/github-actions"+(forcer?"?refresh=1":""),{headers:{"Authorization":"Bearer "+tok}}); d=await r.json().catch(function(){return {error:"Réponse illisible ("+r.status+")"};}); if(!r.ok&&!d.error) d.error="Erreur "+r.status; }
   catch(e){ d={error:"Worker injoignable : "+(e&&e.message||e)}; }
+  d=lxGhDernierConnu(d);
   var h='<div class="card"><h3>💾 Automatismes GitHub (sauvegarde chiffrée vers Google Drive, test de restauration, déploiement)</h3>';
   if(d.error) h+='<div style="color:var(--red)">❌ '+saEsc(d.error)+'</div><div style="font-size:11px;color:var(--text3);margin-top:6px">État GitHub momentanément indisponible. Les échecs de sauvegarde arrivent aussi par e-mail GitHub.</div>';
   else if(!d.connecte) h+='<div style="padding:10px;border-radius:8px;background:rgba(255,152,0,.08);border:1px solid rgba(255,152,0,.35)"><b style="color:var(--orange)">Non connecté — créer un jeton</b><div style="font-size:12px;color:var(--text2);margin-top:4px">Le worker n\'a pas de jeton GitHub en lecture seule (<code>GITHUB_TOKEN_RO</code>). En attendant, l\'état des tâches de nuit de la base est affiché plus bas ; les échecs de la sauvegarde arrivent par e-mail GitHub.</div>'+LX_GH_AIDE+'</div>';
@@ -5332,6 +5352,7 @@ async function lxSauvCharger(forcer){
       var t=w.dernier_termine;
       h+='<div style="padding:10px 0;border-top:1px solid var(--border)"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="flex:1">'+saEsc(w.nom)+'</b><span style="color:'+col+';font-weight:800">'+(w.erreur?'⚠️ '+saEsc(w.erreur):(w.ok?'✅ OK':(w.en_retard?'⏱ En retard':'❌ Échec')))+'</span></div>';
       if(!w.erreur) h+='<div style="font-size:12px;color:var(--text2);margin-top:4px">Dernière exécution terminée : '+(t?_lxDt(t.debut,true)+' — '+saEsc(t.conclusion||t.statut)+(/^https:\/\/github\.com\//.test(String(t.lien||''))?' · <a href="'+saEsc(t.lien)+'" target="_blank" rel="noopener">voir ↗</a>':''):'aucune')+(w.dernier_succes&&t&&w.dernier_succes.id!==t.id?' · dernier succès : '+_lxDt(w.dernier_succes.debut,true):'')+'</div>';
+      if(w.releve_ancien) h+='<div style="font-size:11px;color:var(--orange);margin-top:3px">État relevé le '+_lxDt(w.releve_ancien,true)+'. GitHub ne répond pas pour le moment'+(w.erreur_lecture?' ('+saEsc(w.erreur_lecture)+')':'')+'.</div>';
       h+='</div>';
     });
     h+='<div style="font-size:11px;color:var(--text3);margin-top:6px">Lecture seule via un jeton GitHub (relevé '+_lxDt(d.fetchedAt,true)+(d.cached?', cache':'')+').</div>';

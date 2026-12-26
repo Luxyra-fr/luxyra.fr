@@ -3240,8 +3240,19 @@ async function handleAdminGithubActions(request, env, url) {
           ok: !!(fini && fini.conclusion === "success") && !enRetard, en_retard: enRetard, executions: runs.slice(0, 5) };
       } catch (e) { return { fichier: w.fichier, nom: w.nom, erreur: "GitHub injoignable : " + String(e && e.message || e).slice(0, 120) }; }
     }));
-    const data = { depot: LX_GH_REPO, workflows, fetchedAt: new Date(now).toISOString() };
-    _lxGhCache = { at: now, data };
+    // 26/12/2026 : une lecture refusée par GitHub (quota partagé sans jeton, panne) n'efface plus le dernier état connu :
+    // l'automatisme garde son dernier relevé réussi, daté (releve_ancien), avec la raison de l'échec (erreur_lecture).
+    // Un relevé en échec n'est gardé que 2 minutes (au lieu de 5 à 15), pour réessayer vite.
+    const avant = (_lxGhCache && _lxGhCache.data && _lxGhCache.data.workflows) || [];
+    let echecs = 0;
+    const fusion = workflows.map((w) => {
+      if (!w.erreur) return w;
+      echecs++;
+      const p = avant.find((x) => x.fichier === w.fichier && !x.erreur);
+      return p ? Object.assign({}, p, { releve_ancien: p.releve_ancien || _lxGhCache.data.fetchedAt, erreur_lecture: w.erreur }) : w;
+    });
+    const data = { depot: LX_GH_REPO, workflows: fusion, fetchedAt: new Date(now).toISOString() };
+    _lxGhCache = { at: echecs ? now - (env.GITHUB_TOKEN_RO ? 300000 : 900000) + 120000 : now, data };
     return jsonResponse(Object.assign({ ok: true, connecte: true, cached: false, ageSec: 0 }, data));
   } catch (e) {
     try { await reportWorkerError(env, "worker:admin-github", e, {}, "warning"); } catch (_) {}
