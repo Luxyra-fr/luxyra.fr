@@ -2280,7 +2280,10 @@ async function rMonitoringRefresh(){
     var rowsTopEp = (topEndpoints && !topEndpoints.error) ? (topEndpoints.data || []) : [];
     var rowsIntegrations = (integrations && !integrations.error) ? (integrations.data || []) : [];
     var rowsFixQueue = (fixQueue && !fixQueue.error) ? (fixQueue.data || []) : [];
-    container.innerHTML = _renderMonitoringHTML(rowsS, rowsR, rowsP, rowsServer, rowsCron, rowsGrouped, rowsAnomalies, rowsQuotas, rowsSlowQ, rowsTopEp, rowsIntegrations, rowsFixQueue);
+    // 26/12/2026 (revue, n° 14) : une lecture en échec est dite, jamais présentée comme « aucune erreur »
+    var lus = [[publicErrs,'pages publiques'],[serverErrs,'erreurs du serveur'],[cronHealth,'tâches automatiques'],[grouped,'erreurs regroupées'],[anomalies,'activité inhabituelle'],[quotas,'ressources surveillées'],[slowQueries,'requêtes lentes'],[topEndpoints,'adresses en erreur'],[fixQueue,'demandes de correction']];
+    var echecs = {}; lus.forEach(function(x){ if(!x[0] || x[0].error) echecs[x[1]] = 1; });
+    container.innerHTML = _renderMonitoringHTML(rowsS, rowsR, rowsP, rowsServer, rowsCron, rowsGrouped, rowsAnomalies, rowsQuotas, rowsSlowQ, rowsTopEp, rowsIntegrations, rowsFixQueue, echecs);
   } catch(e){
     container.innerHTML = '<div style="padding:30px;border-radius:12px;background:rgba(244,67,54,.08);border:1px solid rgba(244,67,54,.25);color:#ef5350">'
       + '<div style="font-weight:800;margin-bottom:8px;font-size:15px">❌ Erreur chargement</div>'
@@ -2695,7 +2698,10 @@ function _lxMonitoringEnClair(serverErrs, publicErrs, recent){
   h+='<div style="font-size:11px;color:var(--text3);margin-top:8px">Le détail technique complet est plus bas.</div></div>';
   return h;
 }
-function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHealth, grouped, anomalies, quotas, slowQueries, topEndpoints, integrations, fixQueue){
+function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHealth, grouped, anomalies, quotas, slowQueries, topEndpoints, integrations, fixQueue, echecs){
+  echecs = echecs || {};
+  var _illisibles = Object.keys(echecs);
+  var _nonLu = function(t){ return '<div style="margin-top:24px;padding:16px;background:rgba(255,152,0,.08);border:1px solid rgba(255,152,0,.35);border-radius:12px;font-size:13px;color:#ff9800"><strong>'+t+'</strong> · Lecture impossible pour le moment : état inconnu.</div>'; };
   publicErrs = publicErrs || [];
   serverErrs = serverErrs || [];
   // === Stats globales (KPI cards) ===
@@ -2716,7 +2722,7 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
       if(_age<=604800000) total7j++;
     });
   })();
-  var ok = total24h===0;
+  var ok = total24h===0 && !_illisibles.length;
   var color1h = total1h>0 ? '#ef5350' : '#9e9e9e';
   var color24h = total24h>0 ? '#ff9800' : '#9e9e9e';
   var h='';
@@ -2748,6 +2754,7 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
     });
     h+='</div>';
   }
+  if(_illisibles.length) h+='<div role="alert" style="padding:16px;border-radius:12px;background:rgba(255,152,0,.08);border:1px solid rgba(255,152,0,.35);margin-bottom:20px;font-size:13px;color:#ff9800"><strong>Lecture impossible</strong> : '+saEsc(_illisibles.join(', '))+'. Les chiffres ci-dessous sont incomplets.</div>';
   // Bandeau "tout va bien" si zéro erreur 24h
   if(ok){
     h+='<div style="padding:20px;border-radius:14px;background:linear-gradient(135deg,rgba(76,175,80,.15),rgba(76,175,80,.05));border:1px solid rgba(76,175,80,.35);margin-bottom:20px;display:flex;align-items:center;gap:14px">';
@@ -2818,7 +2825,7 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
       h+='</div>';
     });
     h+='</div>';
-    h+='<div style="font-size:11px;color:var(--text3);margin-top:8px;font-style:italic">Vérification automatique toutes les 10 min. Périmé = pas de vérification récente (problème de monitoring). EN PANNE = service répond mais en erreur.</div></div>';
+    h+='<div style="font-size:11px;color:var(--text3);margin-top:8px;font-style:italic">Vérification automatique toutes les 30 min. Périmé = pas de vérification récente (problème de monitoring). EN PANNE = service répond mais en erreur.</div></div>';
   }
 
   // === Top endpoints qui échouent (server_errors groupé par http_path) ===
@@ -3013,6 +3020,7 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
     }
     h+='</tbody></table></div>';
     h+='<div style="font-size:11px;color:var(--text3);margin-top:8px;font-style:italic">Erreurs capturées sur les pages publiques sans contexte salon (homepage, tarifs, inscription, etc.). Le hook lx-monitoring.js est actif sur toutes les pages HTML publiques.</div>';
+  } else if(echecs['pages publiques']){ h+=_nonLu('🌐 Pages publiques');
   } else {
     h+='<div style="margin-top:24px;padding:16px;background:rgba(76,175,80,.08);border:1px solid rgba(76,175,80,.25);border-radius:12px;font-size:13px;color:#66bb6a"><strong>🌐 Pages publiques</strong> · Aucune erreur récente sur index, tarifs, pro, inscription, compte, bons cadeaux, recherche.</div>';
   }
@@ -3048,6 +3056,7 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
     }
     h+='</tbody></table></div>';
     h+='<div style="font-size:11px;color:var(--text3);margin-top:8px;font-style:italic">Worker Cloudflare, edge functions Supabase et jobs cron. Les criticals déclenchent une alerte mail automatique.</div>';
+  } else if(echecs['erreurs du serveur']){ h+=_nonLu('⚙️ Serveur');
   } else {
     h+='<div style="margin-top:24px;padding:16px;background:rgba(76,175,80,.08);border:1px solid rgba(76,175,80,.25);border-radius:12px;font-size:13px;color:#66bb6a"><strong>⚙️ Serveur</strong> · Aucune erreur récente sur le worker Cloudflare, les edge functions Supabase ou les jobs cron.</div>';
   }
@@ -3112,7 +3121,7 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
     h+='</tbody></table></div>';
     h+='<div style="font-size:11px;color:var(--text3);margin-top:8px;font-style:italic">Tout échec cron est automatiquement reporté dans Server errors via trigger.</div></div>';
   }
-  h+='<div style="text-align:center;color:var(--text3);font-size:11px;margin-top:24px">Auto-rafraîchi toutes les 30 secondes — dernière mise à jour : '+new Date().toLocaleTimeString('fr-FR')+'</div>';
+  h+='<div style="text-align:center;color:var(--text3);font-size:11px;margin-top:24px">Actualisé toutes les 60 secondes quand la page est affichée — dernière mise à jour : '+new Date().toLocaleTimeString('fr-FR')+'</div>';
   return h;
 }
 function _kpi(label, value, color, icon){
@@ -3413,7 +3422,7 @@ async function loadSystemHealth(){
     html += '</div>';
 
     html += '<div style="margin-top:14px;padding:10px 14px;background:rgba(212,168,67,.06);border:1px solid rgba(212,168,67,.2);border-radius:8px;font-size:12px;color:var(--text3)">';
-    html += '💡 Statuts mis à jour automatiquement toutes les 10 min par le cron <code>lx-synthetic-check</code>. ';
+    html += 'État vérifié automatiquement toutes les 30 minutes. ';
     html += 'Cliquer <strong>⟳ Rafraîchir</strong> pour relire l\'état actuel.';
     html += '</div>';
 
