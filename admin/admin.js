@@ -235,8 +235,8 @@ async function lxOuvrirDoc(u){
 }
 function gSalon(id){return SALONS.find(function(s){return s.id===id;});}
 function planB(p){var pl=gPlan(p);return '<span class="badge badge-'+(p==="pro"?"gold":"blue")+'">'+saEsc(pl.nom)+'</span>';}
-function statusB(s){var m={active:{c:"green",l:"Actif"},trial:{c:"orange",l:"Essai"},past_due:{c:"red",l:"Impayé"},suspended:{c:"red",l:"Suspendu"},cancelled:{c:"red",l:"Résilié"},ferme:{c:"red",l:"🔒 Fermé"}};var x=m[s]||{c:"blue",l:s};return '<span class="badge badge-'+x.c+'">'+x.l+'</span>';}
-function verifB(v){var m={pending_review:{c:"orange",l:"À vérifier"},pending:{c:"gold",l:"En attente de justificatifs"},verified:{c:"green",l:"Vérifié"},rejected:{c:"red",l:"Rejeté"},incomplete:{c:"blue",l:"Incomplet"}};var x=m[v]||m.pending;return '<span class="badge badge-'+x.c+'">'+x.l+'</span>';}
+function statusB(s){var m={active:{c:"green",l:"Actif"},trial:{c:"orange",l:"Essai"},past_due:{c:"red",l:"Impayé"},suspended:{c:"red",l:"Suspendu"},cancelled:{c:"red",l:"Résilié"},ferme:{c:"red",l:"🔒 Fermé"}};var x=m[s]||{c:"blue",l:s};return '<span class="badge badge-'+x.c+'">'+saEsc(x.l)+'</span>';}
+function verifB(v){var m={pending_review:{c:"orange",l:"À vérifier"},pending:{c:"gold",l:"En attente de justificatifs"},verified:{c:"green",l:"Vérifié"},rejected:{c:"red",l:"Rejeté"},incomplete:{c:"blue",l:"Incomplet"}};var x=m[v]||m.pending;return '<span class="badge badge-'+x.c+'">'+saEsc(x.l)+'</span>';}
 function dBetween(a,b){return Math.ceil((new Date(b)-new Date(a))/(864e5));}
 
 // ===== DOUBLE AUTHENTIFICATION (2026-10-10) =====
@@ -399,7 +399,7 @@ async function lxAttListeCharger(){
     '<button class="tb-btn'+(on?'':' primary')+'" data-lx-click="lxAttRelanceBasculer('+(!on)+')">'+(on?'⏸ Couper l’email de rappel':'✉️ Activer l’email de rappel (1 seul envoi)')+'</button></div>'+
     '<div style="font-size:12px;color:var(--text3);margin:6px 0 10px">Uniquement pour les abonnements payés (pas en essai) : bandeau sur l’accueil de l’application + un seul email, 1 jour après le paiement, s’il n’a pas signé. '+(on?'<b style="color:var(--green)">Activé</b>':'<b style="color:var(--orange)">Désactivé</b>')+'</div>';
   L.forEach(function(s){ var x=sig[s.id], m=em[s.id];
-    h+='<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--border);font-size:13px"><span>'+saEsc(s.nom)+'</span><span>'+(x?'<span style="color:var(--green)">✅ signée le '+new Date(x.signe_le).toLocaleDateString("fr-FR")+' ('+saEsc(x.representant)+')</span>':(nonC[s.id]?'<span style="color:var(--text3)">non concerné ('+nonC[s.id]+')</span>':'<span style="color:var(--orange)">⏳ à signer</span>'+(prev[s.id]?' <span style="color:var(--text3)">(v'+saEsc(prev[s.id].version_majeure)+' signée le '+new Date(prev[s.id].signe_le).toLocaleDateString("fr-FR")+' — mise à jour en cours)</span>':''))+(m?' · <span style="color:var(--text3)">rappel envoyé le '+new Date(m.envoye_le).toLocaleDateString("fr-FR")+(m.ouvert_le?' (ouvert)':'')+'</span>':''))+'</span></div>'; });
+    h+='<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--border);font-size:13px"><span>'+saEsc(s.nom)+'</span><span>'+(x?'<span style="color:var(--green)">✅ signée le '+new Date(x.signe_le).toLocaleDateString("fr-FR")+' ('+saEsc(x.representant)+')</span>':(nonC[s.id]?'<span style="color:var(--text3)">non concerné ('+saEsc(nonC[s.id])+')</span>':'<span style="color:var(--orange)">⏳ à signer</span>'+(prev[s.id]?' <span style="color:var(--text3)">(v'+saEsc(prev[s.id].version_majeure)+' signée le '+new Date(prev[s.id].signe_le).toLocaleDateString("fr-FR")+' — mise à jour en cours)</span>':''))+(m?' · <span style="color:var(--text3)">rappel envoyé le '+new Date(m.envoye_le).toLocaleDateString("fr-FR")+(m.ouvert_le?' (ouvert)':'')+'</span>':''))+'</span></div>'; });
   el.innerHTML=h+'</div>';
 }
 async function lxAttRelanceBasculer(on){
@@ -1374,7 +1374,7 @@ function chatListeHtml(){
   return l.map(function(c){
     var u=c.unread_count_admin||0;
     return '<div class="chatIt'+(window.CHAT_ACTIVE===c.id?' act':'')+'" data-conv="'+saEsc(c.id)+'" data-lx-click="openChatConv(\''+saJs(c.id)+'\',\''+saJs(c.salon_id)+'\')">'
-      +'<div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><div style="font-weight:'+(u?'800':'600')+';font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1">'+saEsc(chatNomSalon(c.salon_id))+'</div>'+(u?'<span class="sb-badge">'+u+'</span>':'')+'</div>'
+      +'<div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><div style="font-weight:'+(u?'800':'600')+';font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1">'+saEsc(chatNomSalon(c.salon_id))+'</div>'+(u?'<span class="sb-badge">'+saEsc(u)+'</span>':'')+'</div>'
       +'<div style="font-size:12px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px">'+saEsc(c.subject||'Conversation')+'</div>'
       +'<div style="display:flex;gap:5px;align-items:center;margin-top:4px;flex-wrap:wrap">'+chatStatutBadge(c)+(c.escalade_bot&&c.status!=='resolved'?'<span title="Le bot a passé la main" style="font-size:10px;color:var(--red)">🙋 escaladé</span>':'')+(c.bot_active?'<span style="font-size:10px;color:var(--blue)">🤖 bot actif</span>':'')+'<span style="font-size:10px;color:var(--text3);margin-left:auto">'+saEsc(chatDepuis(c.last_message_at||c.created_at))+'</span></div>'
       +'</div>';
@@ -1994,7 +1994,7 @@ async function emCharger(){
     var conv=L.filter(function(x){var s=gSalon(x.salon_id);return s&&(s.stripeSub||s.status==="active")&&!s.isFree;}).length;
     h+=saCarte(EM_TYPES[k],L.length+" envoyé(s)",(L.length?Math.round(ouv*100/L.length):0)+" % ouverts · "+conv+" devenu(s) client(s)");
   });
-  h+='</div><div class="card"><h3>Derniers envois</h3>'+(auto.length?auto.slice(0,50).map(function(x){var s=gSalon(x.salon_id);return '<div style="display:flex;justify-content:space-between;padding:5px 0;border-top:1px solid var(--border);font-size:13px"><span><span style="color:var(--text3)">'+new Date(x.envoye_le).toLocaleDateString("fr-FR")+'</span> <b style="cursor:pointer" data-lx-click="openD(\''+saJs(x.salon_id)+'\')">'+saEsc(s?s.nom:"?")+'</b> — '+EM_TYPES[x.type]+'</span><span style="font-size:11px">'+(x.ouvert_le?'<span style="color:var(--green)">👁 ouvert</span>':'<span style="color:var(--text3)">non ouvert</span>')+'</span></div>';}).join(""):'<i style="font-size:13px">Aucune relance envoyée pour l\'instant</i>')+'</div>';
+  h+='</div><div class="card"><h3>Derniers envois</h3>'+(auto.length?auto.slice(0,50).map(function(x){var s=gSalon(x.salon_id);return '<div style="display:flex;justify-content:space-between;padding:5px 0;border-top:1px solid var(--border);font-size:13px"><span><span style="color:var(--text3)">'+new Date(x.envoye_le).toLocaleDateString("fr-FR")+'</span> <b style="cursor:pointer" data-lx-click="openD(\''+saJs(x.salon_id)+'\')">'+saEsc(s?s.nom:"?")+'</b> — '+saEsc(EM_TYPES[x.type]||x.type)+'</span><span style="font-size:11px">'+(x.ouvert_le?'<span style="color:var(--green)">👁 ouvert</span>':'<span style="color:var(--text3)">non ouvert</span>')+'</span></div>';}).join(""):'<i style="font-size:13px">Aucune relance envoyée pour l\'instant</i>')+'</div>';
   h+='<div style="font-size:11px;color:var(--text3);margin-top:8px">« Ouvert » est mesuré par une image invisible : certaines messageries la bloquent, le vrai taux est donc un peu plus élevé.</div>';
   el.innerHTML=h;
 }
@@ -2043,9 +2043,9 @@ function asBlocDemarrage(s){
   var e=(window._DEMARRAGE||{})[s.id];
   if(!e){ setTimeout(function(){ asChargerDemarrage().then(function(){ if(window._DEMARRAGE&&window._DEMARRAGE[s.id]&&window._curSalonId===s.id) openD(s.id); }); },10); return '<div class="dp-section"><div class="dp-label">🚀 Démarrage</div><div style="font-size:12px;color:var(--text2)">Chargement…</div></div>'; }
   var h='<div class="dp-section"><div class="dp-label">🚀 Démarrage ('+asDemarrageScore(s.id)+'/7 essentiels)</div><div style="display:flex;flex-wrap:wrap;gap:6px">';
-  DEMARRAGE.forEach(function(d,i){ var v=e[d[0]]; var ok=(v===true||Number(v)>0); h+='<span style="font-size:12px;padding:4px 9px;border-radius:12px;border:1px solid '+(ok?'rgba(76,175,80,.4)':'var(--border)')+';background:'+(ok?'rgba(76,175,80,.1)':'transparent')+';color:'+(ok?'var(--green)':(i<7?'var(--orange)':'var(--text3)'))+'">'+(ok?'✓ ':'○ ')+d[1]+(typeof v==="number"&&v>0?' ('+v+')':'')+'</span>'; });
+  DEMARRAGE.forEach(function(d,i){ var v=e[d[0]]; var ok=(v===true||Number(v)>0); h+='<span style="font-size:12px;padding:4px 9px;border-radius:12px;border:1px solid '+(ok?'rgba(76,175,80,.4)':'var(--border)')+';background:'+(ok?'rgba(76,175,80,.1)':'transparent')+';color:'+(ok?'var(--green)':(i<7?'var(--orange)':'var(--text3)'))+'">'+(ok?'✓ ':'○ ')+saEsc(d[1])+(typeof v==="number"&&v>0?' ('+saEsc(v)+')':'')+'</span>'; });
   h+='</div><div id="asEmAuto-'+s.id+'" style="font-size:12px;color:var(--text2);margin-top:8px"></div></div>';
-  setTimeout(async function(){ var el=document.getElementById("asEmAuto-"+s.id); if(!el) return; var r=await _sb.from("salon_emails_auto").select("*").eq("salon_id",s.id).order("envoye_le"); el.innerHTML=(r.data||[]).length?'Relances reçues : '+(r.data||[]).map(function(x){return (EM_TYPES[x.type]||x.type)+' le '+new Date(x.envoye_le).toLocaleDateString("fr-FR")+(x.ouvert_le?' (👁 ouvert)':' (non ouvert)');}).join(' · '):''; },20);
+  setTimeout(async function(){ var el=document.getElementById("asEmAuto-"+s.id); if(!el) return; var r=await _sb.from("salon_emails_auto").select("*").eq("salon_id",s.id).order("envoye_le"); el.innerHTML=(r.data||[]).length?'Relances reçues : '+(r.data||[]).map(function(x){return saEsc(EM_TYPES[x.type]||x.type)+' le '+new Date(x.envoye_le).toLocaleDateString("fr-FR")+(x.ouvert_le?' (👁 ouvert)':' (non ouvert)');}).join(' · '):''; },20);
   return h;
 }
 async function emChoisirModele(){
@@ -2101,10 +2101,10 @@ async function lxCdCharger(){
     var st=lib[d.statut]||[d.statut,'#9e9e9e'];
     var h='<div style="background:var(--bg2);border:1px solid var(--border);border-left:4px solid '+st[1]+';border-radius:10px;padding:'+(plie?'10px 12px':'12px')+';margin-bottom:8px">';
     if(plie){
-      h+='<div data-lx-click="lxCdOuvrir('+saNum(d.id)+',true)" style="display:flex;gap:8px;align-items:center;cursor:pointer"><span style="font-size:10px;font-weight:800;padding:2px 7px;border-radius:6px;background:'+st[1]+'22;color:'+st[1]+';white-space:nowrap">'+st[0]+'</span><span style="flex:1;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+_esc(d.texte)+'</span><span style="font-size:11px;color:var(--text3);white-space:nowrap">'+f(d.cree_le)+' ›</span></div></div>';
+      h+='<div data-lx-click="lxCdOuvrir('+saNum(d.id)+',true)" style="display:flex;gap:8px;align-items:center;cursor:pointer"><span style="font-size:10px;font-weight:800;padding:2px 7px;border-radius:6px;background:'+st[1]+'22;color:'+st[1]+';white-space:nowrap">'+saEsc(st[0])+'</span><span style="flex:1;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+_esc(d.texte)+'</span><span style="font-size:11px;color:var(--text3);white-space:nowrap">'+f(d.cree_le)+' ›</span></div></div>';
       return h;
     }
-    h+='<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><span style="font-size:11px;font-weight:800;padding:2px 8px;border-radius:6px;background:'+st[1]+'22;color:'+st[1]+'">'+st[0]+'</span>'+(d.urgence==='urgente'?'<span style="font-size:11px;color:var(--red);font-weight:700">URGENT</span>':'')+'<span style="font-size:11px;color:var(--text3);margin-left:auto">#'+d.id+' · '+f(d.cree_le)+(window._lxCdOuvert[d.id]?' · <a href="#" data-lx-click="lxCdOuvrir('+saNum(d.id)+',false);return false" style="color:var(--text3)">replier</a>':'')+'</span></div>';
+    h+='<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><span style="font-size:11px;font-weight:800;padding:2px 8px;border-radius:6px;background:'+st[1]+'22;color:'+st[1]+'">'+saEsc(st[0])+'</span>'+(d.urgence==='urgente'?'<span style="font-size:11px;color:var(--red);font-weight:700">URGENT</span>':'')+'<span style="font-size:11px;color:var(--text3);margin-left:auto">#'+d.id+' · '+f(d.cree_le)+(window._lxCdOuvert[d.id]?' · <a href="#" data-lx-click="lxCdOuvrir('+saNum(d.id)+',false);return false" style="color:var(--text3)">replier</a>':'')+'</span></div>';
     h+='<div style="font-size:14px;white-space:pre-wrap;word-break:break-word">'+_esc(d.texte)+'</div>';
     if(d.reponse){ h+='<div style="margin-top:10px;padding:10px;border-radius:8px;background:var(--bg3);font-size:13px;line-height:1.5;white-space:pre-wrap;word-break:break-word"><b style="color:var(--gold)">🤖 Claude</b> <span style="font-size:11px;color:var(--text3)">'+f(d.repondu_le)+(d.traite_par?' · '+_esc(d.traite_par):'')+'</span>\n'+_esc(d.reponse)+'</div>'; }
     if(d.statut==='attente_ok' && d.accord===null){
@@ -2753,12 +2753,12 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
       var c24 = (s.nb_erreurs_24h>0?'#ff9800':'var(--text3)');
       var msg = (s.message_le_plus_frequent||'').length>60 ? s.message_le_plus_frequent.slice(0,60)+'…' : (s.message_le_plus_frequent||'—');
       h+='<tr style="border-top:1px solid var(--border)">'
-        +'<td style="padding:10px 12px"><strong>'+_esc(s.salon_nom)+'</strong> <span style="font-size:10px;color:var(--text3);text-transform:uppercase;background:var(--bg3);padding:2px 6px;border-radius:4px;margin-left:6px">'+(s.salon_plan||'')+'</span></td>'
-        +'<td style="text-align:center;padding:10px 12px;color:'+c1+';font-weight:'+(s.nb_erreurs_1h>0?'800':'500')+'">'+s.nb_erreurs_1h+'</td>'
-        +'<td style="text-align:center;padding:10px 12px;color:'+c24+';font-weight:'+(s.nb_erreurs_24h>0?'800':'500')+'">'+s.nb_erreurs_24h+'</td>'
-        +'<td style="text-align:center;padding:10px 12px;color:var(--text2)">'+s.nb_erreurs_7j+'</td>'
+        +'<td style="padding:10px 12px"><strong>'+_esc(s.salon_nom)+'</strong> <span style="font-size:10px;color:var(--text3);text-transform:uppercase;background:var(--bg3);padding:2px 6px;border-radius:4px;margin-left:6px">'+_esc(s.salon_plan||'')+'</span></td>'
+        +'<td style="text-align:center;padding:10px 12px;color:'+c1+';font-weight:'+(s.nb_erreurs_1h>0?'800':'500')+'">'+_esc(s.nb_erreurs_1h)+'</td>'
+        +'<td style="text-align:center;padding:10px 12px;color:'+c24+';font-weight:'+(s.nb_erreurs_24h>0?'800':'500')+'">'+_esc(s.nb_erreurs_24h)+'</td>'
+        +'<td style="text-align:center;padding:10px 12px;color:var(--text2)">'+_esc(s.nb_erreurs_7j)+'</td>'
         +'<td style="padding:10px 12px;color:var(--text2);font-family:monospace;font-size:11px" title="'+_esc(s.message_le_plus_frequent||'')+'">'+_esc(msg)+'</td>'
-        +'<td style="text-align:right;padding:10px 12px;color:var(--text3);font-size:11px;white-space:nowrap">'+(s.derniere_erreur_paris||'—')+'</td>'
+        +'<td style="text-align:right;padding:10px 12px;color:var(--text3);font-size:11px;white-space:nowrap">'+_esc(s.derniere_erreur_paris||'—')+'</td>'
       +'</tr>';
     });
     h+='</tbody></table></div></div>';
@@ -2815,8 +2815,8 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
       var lastShort = ep.last_seen ? new Date(ep.last_seen).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '—';
       h+='<tr style="border-top:1px solid var(--border)">'
         +'<td style="padding:8px 12px;color:var(--text2);font-family:monospace;font-size:11px;max-width:280px;overflow:hidden;text-overflow:ellipsis" title="'+_esc(ep.http_path||'')+'">'+_esc(ep.http_path||'—')+'</td>'
-        +'<td style="text-align:center;padding:8px 12px;color:'+sevColor+';font-weight:800">'+ep.nb_errors+'</td>'
-        +'<td style="text-align:center;padding:8px 12px;color:'+statusColor+';font-weight:700">'+(ep.last_status||'—')+'</td>'
+        +'<td style="text-align:center;padding:8px 12px;color:'+sevColor+';font-weight:800">'+_esc(ep.nb_errors)+'</td>'
+        +'<td style="text-align:center;padding:8px 12px;color:'+statusColor+';font-weight:700">'+_esc(ep.last_status||'—')+'</td>'
         +'<td style="text-align:center;padding:8px 12px"><span style="padding:2px 8px;border-radius:5px;background:'+sevColor+'22;color:'+sevColor+';font-size:10px;font-weight:800">'+_esc(ep.worst_severity||'?')+'</span></td>'
         +'<td style="padding:8px 12px;color:var(--text2);font-family:monospace;font-size:11px;max-width:350px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+_esc(ep.sample_msg||'')+'">'+_esc(msgShort)+'</td>'
         +'<td style="text-align:right;padding:8px 12px;color:var(--text3);font-size:11px;white-space:nowrap">'+_esc(lastShort)+'</td>'
@@ -2837,7 +2837,7 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
       h+='<div style="padding:10px 12px;background:var(--bg2);border-left:3px solid #ff9800;border-radius:8px;margin-bottom:8px">';
       h+='<div style="font-weight:700;color:#ff9800;font-size:13px">'+_esc(a.anomaly_kind||'')+' — '+_esc(a.salon_nom||'')+'</div>';
       h+='<div style="font-size:12px;color:var(--text2);margin-top:4px">'+_esc(a.message||'')+'</div>';
-      h+='<div style="font-size:11px;color:var(--text3);margin-top:4px">Attendu : '+(a.expected_today||0)+' • Réel : <strong style="color:#ff9800">'+(a.actual_today||0)+'</strong> • Ratio : '+ratio+'</div>';
+      h+='<div style="font-size:11px;color:var(--text3);margin-top:4px">Attendu : '+_esc(a.expected_today||0)+' • Réel : <strong style="color:#ff9800">'+_esc(a.actual_today||0)+'</strong> • Ratio : '+ratio+'</div>';
       h+='</div>';
     });
     h+='</div>';
@@ -2853,7 +2853,7 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
       h+='<div style="padding:10px 12px;background:var(--bg2);border-left:3px solid '+sevColor+';border-radius:8px;margin-bottom:8px">';
       h+='<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">';
       h+='<div style="font-weight:700;color:'+sevColor+';font-size:13px">'+_esc(q.resource||'')+'</div>';
-      if(q.usage_pct != null) h+='<div style="font-size:14px;font-weight:800;color:'+sevColor+'">'+q.usage_pct+'%</div>';
+      if(q.usage_pct != null) h+='<div style="font-size:14px;font-weight:800;color:'+sevColor+'">'+_esc(q.usage_pct)+'%</div>';
       h+='</div>';
       h+='<div style="font-size:12px;color:var(--text2);margin-top:4px">'+_esc(q.message||'')+'</div>';
       if(q.usage_label || q.threshold_label) h+='<div style="font-size:11px;color:var(--text3);margin-top:4px">'+_esc(q.usage_label||'')+(q.threshold_label?' / '+_esc(q.threshold_label):'')+'</div>';
@@ -2903,8 +2903,8 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
       h+='<tr style="border-top:1px solid var(--border);cursor:pointer;'+rowBg+'" title="Cliquer pour voir le détail" data-lx-click="lxShowErrorDetail(\''+sigEscaped+'\')">'
         +'<td style="padding:8px 12px;color:var(--text3);font-size:11px">'+_esc(srcLabel)+'</td>'
         +'<td style="padding:8px 12px"><span style="padding:2px 8px;border-radius:6px;background:'+sevBg+';color:'+sevColor+';font-size:10px;font-weight:800">'+_esc(g.category||'')+'</span>'+statusBadge+'</td>'
-        +'<td style="text-align:center;padding:8px 12px;color:'+sevColor+';font-weight:800">'+g.nb_occurrences+'</td>'
-        +'<td style="text-align:center;padding:8px 12px;color:var(--text3)">'+(g.salons_count||0)+'</td>'
+        +'<td style="text-align:center;padding:8px 12px;color:'+sevColor+';font-weight:800">'+_esc(g.nb_occurrences)+'</td>'
+        +'<td style="text-align:center;padding:8px 12px;color:var(--text3)">'+_esc(g.salons_count||0)+'</td>'
         +'<td style="padding:8px 12px;color:var(--text2);font-family:monospace;font-size:11px;max-width:400px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+_esc(g.msg||'')+'">'+_esc(msgShort)+'</td>'
         +'<td style="text-align:right;padding:8px 12px;color:var(--text3);font-size:11px;white-space:nowrap">'+_esc(firstShort)+'</td>'
         +'<td style="text-align:right;padding:8px 12px;color:var(--text3);font-size:11px;white-space:nowrap">'+_esc(lastShort)+'</td>'
@@ -2927,11 +2927,11 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
       h+='<div style="background:var(--bg2);border:1px solid var(--border);border-left:3px solid '+typeColor+';border-radius:10px;padding:12px 14px">';
       h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:11px;flex-wrap:wrap;gap:8px">';
       h+='<div><span style="display:inline-block;padding:2px 8px;border-radius:6px;background:'+typeBg+';color:'+typeColor+';font-size:10px;font-weight:800;letter-spacing:.5px;margin-right:8px">'+typeLabel+'</span><strong style="color:var(--text)">'+_esc(r.salon_nom)+'</strong> <span style="color:var(--text3);margin-left:6px">'+_esc(r.operator_name||'?')+'</span></div>';
-      h+='<div style="color:var(--text3)">'+(r.quand_paris||'')+'</div>';
+      h+='<div style="color:var(--text3)">'+_esc(r.quand_paris||'')+'</div>';
       h+='</div>';
       h+='<div style="font-family:monospace;font-size:12px;color:#ef5350;margin-bottom:6px;word-break:break-word">'+_esc(r.msg||'')+'</div>';
       var meta='';
-      if(r.file) meta+='<span style="color:var(--text3);margin-right:10px">📄 '+_esc((r.file||'').split('/').pop().split('?')[0])+(r.line?':'+r.line:'')+'</span>';
+      if(r.file) meta+='<span style="color:var(--text3);margin-right:10px">📄 '+_esc((r.file||'').split('/').pop().split('?')[0])+(r.line?':'+_esc(r.line):'')+'</span>';
       if(r.url) meta+='<span style="color:var(--text3);margin-right:10px">🔗 '+_esc(r.url)+'</span>';
       if(r.user_agent){
         var uaShort = r.user_agent.indexOf('Android')>=0?'Android':r.user_agent.indexOf('iPhone')>=0?'iPhone':r.user_agent.indexOf('iPad')>=0?'iPad':r.user_agent.indexOf('Windows')>=0?'Windows':r.user_agent.indexOf('Macintosh')>=0?'Mac':'Autre';
@@ -3044,11 +3044,11 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
       var qShort = (q.query_short||'').length > 100 ? q.query_short.slice(0,100)+'…' : (q.query_short||'');
       h+='<tr style="border-top:1px solid var(--border)" title="'+_esc(q.query_short||'')+'">'
         +'<td style="padding:8px 12px;color:var(--text2);font-family:monospace;max-width:500px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+_esc(qShort)+'</td>'
-        +'<td style="text-align:center;padding:8px 12px;color:var(--text2)">'+(q.calls||0)+'</td>'
-        +'<td style="text-align:right;padding:8px 12px;color:'+meanColor+';font-weight:700">'+(q.mean_ms||0)+'</td>'
-        +'<td style="text-align:right;padding:8px 12px;color:var(--text3)">'+(q.max_ms||0)+'</td>'
-        +'<td style="text-align:right;padding:8px 12px;color:var(--text3)">'+(q.total_ms||0)+'</td>'
-        +'<td style="text-align:right;padding:8px 12px;color:'+pctColor+';font-weight:700">'+(q.pct_total||0)+'%</td>'
+        +'<td style="text-align:center;padding:8px 12px;color:var(--text2)">'+_esc(q.calls||0)+'</td>'
+        +'<td style="text-align:right;padding:8px 12px;color:'+meanColor+';font-weight:700">'+_esc(q.mean_ms||0)+'</td>'
+        +'<td style="text-align:right;padding:8px 12px;color:var(--text3)">'+_esc(q.max_ms||0)+'</td>'
+        +'<td style="text-align:right;padding:8px 12px;color:var(--text3)">'+_esc(q.total_ms||0)+'</td>'
+        +'<td style="text-align:right;padding:8px 12px;color:'+pctColor+';font-weight:700">'+_esc(q.pct_total||0)+'%</td>'
         +'</tr>';
     });
     h+='</tbody></table></div>';
@@ -3266,13 +3266,13 @@ function rClotures(){
     var sa=gSalon(z.salon_id);
     var ec=Number(z.ecart_caisse||0);
     h+='<tr><td>'+fmtD(z.date_cloture)+'</td>'
-      +'<td style="font-family:var(--mono)">#'+(z.num||'?')+'</td>'
+      +'<td style="font-family:var(--mono)">#'+saEsc(z.num||'?')+'</td>'
       +'<td>'+saEsc(sa?sa.nom:'?')+'</td>'
       +'<td>'+(_estTestZ(z)?'<span class="badge" style="background:rgba(255,152,0,.12);color:var(--orange)">test</span>':'<span class="badge badge-green">réelle</span>')+(z.mode_caisse?'':'<div style="font-size:9px;color:var(--text3)">déduit</div>')+'</td>'
       +'<td style="font-family:var(--mono);color:var(--gold)">'+fmtM(z.total_ca||0)+'</td>'
       +'<td style="font-family:var(--mono);color:var(--text3)">'+fmtM(z.total_ht||0)+'</td>'
-      +'<td>'+(z.nb_tickets||0)+'</td>'
-      +'<td>'+(z.nb_annulations||0)+'</td>'
+      +'<td>'+saEsc(z.nb_tickets||0)+'</td>'
+      +'<td>'+saEsc(z.nb_annulations||0)+'</td>'
       +'<td style="font-family:var(--mono);color:'+(ec!==0?'var(--red)':'var(--text3)')+'">'+(ec!==0?fmtM(ec):'\u2014')+'</td>'
       +'<td style="font-family:var(--mono);font-size:10px;color:var(--text3)">'+String(z.hash||'').slice(0,12)+'\u2026</td></tr>';
   });
@@ -3448,7 +3448,7 @@ function asSelection(){ return SALONS.filter(function(s){return window._ASEL[s.i
 function asMajBarre(){ var n=asSelection().length, b=document.getElementById("asBarre"); if(!b) return; b.style.display=n?"flex":"none"; var c=document.getElementById("asNb"); if(c) c.textContent=n; }
 function asSet(k,v){ window._AF[k]=v; asRafraichir(); }
 function asRafraichir(){ var tb=document.getElementById("sTbody"); var L=asFiltrer(); if(tb) tb.innerHTML=asLignes(L); var c=document.getElementById("asCompte"); if(c) c.textContent=L.length+" / "+SALONS.filter(function(x){return !x.fermeLe;}).length; asMajBarre(); }
-function asSelect(k,opts){ var v=window._AF[k]; return '<select data-lx-change="asSet(\''+saJs(k)+'\',this.value)" style="padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);color:var(--text);font-size:12px">'+opts.map(function(o){return '<option value="'+o[0]+'"'+(String(v)===String(o[0])?' selected':'')+'>'+o[1]+'</option>';}).join("")+'</select>'; }
+function asSelect(k,opts){ var v=window._AF[k]; return '<select data-lx-change="asSet(\''+saJs(k)+'\',this.value)" style="padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);color:var(--text);font-size:12px">'+opts.map(function(o){return '<option value="'+saEsc(o[0])+'"'+(String(v)===String(o[0])?' selected':'')+'>'+saEsc(o[1])+'</option>';}).join("")+'</select>'; }
 function rSalons(){
   setTimeout(function(){ asChargerSuivi().then(asRafraichir); lxLoadSalonHealth(); asChargerDemarrage().then(asRafraichir); },30);
   var h='<div class="topbar"><h1>Établissements <span id="asCompte">'+SALONS.filter(function(x){return !x.fermeLe;}).length+'</span></h1><div style="display:flex;gap:6px"><button class="tb-btn" data-lx-click="asExport(false)">⬇️ Export CSV</button><button class="tb-btn primary" data-lx-click="addModal()">✉️ Envoyer un lien d’inscription</button></div></div>';
@@ -3480,7 +3480,7 @@ function asLignes(L){
     h+='<td style="cursor:pointer" data-lx-click="openD(\''+saJs(s.id)+'\')"><div class="td-salon"><div class="td-avatar" style="background:'+s.color+'">'+saAvatar(s)+'</div><div><div class="td-name">'+saEsc(s.nom)+(s.siretAlerte?' <span title="'+saEsc(s.siretAlerte)+'" style="color:var(--orange);font-size:12px">⚠️ SIRET</span>':'')+'</div><div class="td-city">'+(mI[s.metier]||"✂️")+' '+saEsc(s.ville)+' · '+saModeCourt(s)+((su.etiquettes||[]).length?' · '+su.etiquettes.map(function(e){return '<span class="badge" style="font-size:9px">'+saEsc(e)+'</span>';}).join(" "):'')+'</div></div></div></td>';
     h+='<td>'+planB(s.plan)+(lxEstOffert(s)?' <span class="badge badge-gold" style="font-size:9px">🎁 Offert</span>':(lxEstTest(s)?' <span class="badge" style="font-size:9px;background:var(--bg3);color:var(--text3)">🧪 Test</span>':''))+'</td>';
     h+='<td>'+statusB(s.fermeLe?"ferme":s.status)+(j!==null?'<div style="font-size:10px;color:'+(j<=3?'var(--red)':'var(--text3)')+'">'+(j>0?j+' j restants':'essai fini')+'</div>':'')+'</td>';
-    h+='<td style="font-size:11px">'+(ETAPES[su.etape]||su.etape)+'</td><td>'+asScoreBadge(s.id)+'</td><td>'+((_salonHealthOf(s.id)||{}).clients!=null?_salonHealthOf(s.id).clients:s.clients)+'</td><td style="font-size:12px">'+(function(){var d=asDemarrageScore(s.id);return d==null?'…':'<span style="color:'+(d>=6?'var(--green)':d>=3?'var(--orange)':'var(--red)')+'">'+d+'/7</span>';})()+'</td><td style="font-size:12px;color:var(--text3)">'+fmtD(s.created)+'</td>'+_salonActivityCell(s);
+    h+='<td style="font-size:11px">'+saEsc(ETAPES[su.etape]||su.etape)+'</td><td>'+asScoreBadge(s.id)+'</td><td>'+((_salonHealthOf(s.id)||{}).clients!=null?_salonHealthOf(s.id).clients:s.clients)+'</td><td style="font-size:12px">'+(function(){var d=asDemarrageScore(s.id);return d==null?'…':'<span style="color:'+(d>=6?'var(--green)':d>=3?'var(--orange)':'var(--red)')+'">'+d+'/7</span>';})()+'</td><td style="font-size:12px;color:var(--text3)">'+fmtD(s.created)+'</td>'+_salonActivityCell(s);
     h+='<td style="font-size:11px">'+(su.rappel_le?'<span style="color:'+(su.rappel_le<=lxJourParis()?'var(--red)':'var(--text2)')+'">📞 '+fmtD(su.rappel_le)+'</span>':'—')+'</td>';
     h+='<td><div class="td-actions"><button class="td-btn" data-lx-click="openD(\''+saJs(s.id)+'\')" title="Fiche">👁</button><button class="td-btn" data-lx-click="lxOuvrirLien(\'mailto:'+saJs(s.email)+'\')" title="Email">✉️</button>'+(s.tel?'<button class="td-btn" data-lx-click="lxOuvrirLien(\'tel:'+saJs(s.tel)+'\')" title="Appeler">📞</button>':'')+'</div></td></tr>';
   });
@@ -3617,7 +3617,7 @@ function asOngletSuivi(s){
   var h=asBlocDemarrage(s)+'<div class="dp-section"><div class="dp-label">🧭 Suivi commercial</div>';
   h+='<div class="dp-field"><span class="k">Étape</span><span class="v"><select data-lx-change="lxSuiviEtape(\''+saJs(s.id)+'\',this.value)" style="padding:4px 8px;border-radius:6px;background:var(--bg3);color:var(--text);border:1px solid var(--border)">'+Object.keys(ETAPES).map(function(k){return '<option value="'+k+'"'+(su.etape===k?' selected':'')+'>'+ETAPES[k]+'</option>';}).join("")+'</select></span></div>';
   h+='<div class="dp-field"><span class="k">Étiquettes</span><span class="v">'+(su.etiquettes||[]).map(function(e){return '<span class="badge" style="cursor:pointer" title="Retirer" data-lx-click="asRetirerEtiquette(\''+saJs(s.id)+'\','+(su.etiquettes||[]).indexOf(e)+')">'+saEsc(e)+' ✕</span>';}).join(" ")+' <button class="dp-btn" style="font-size:10px;padding:2px 8px" data-lx-click="asAjouterEtiquette(\''+saJs(s.id)+'\')">+ Ajouter</button></span></div>';
-  h+='<div class="dp-field"><span class="k">Rappel</span><span class="v"><input type="date" id="asRappel-'+s.id+'" value="'+(su.rappel_le||"")+'" style="padding:4px;border-radius:6px;background:var(--bg3);color:var(--text);border:1px solid var(--border)"></span></div>';
+  h+='<div class="dp-field"><span class="k">Rappel</span><span class="v"><input type="date" id="asRappel-'+s.id+'" value="'+saEsc(su.rappel_le||"")+'" style="padding:4px;border-radius:6px;background:var(--bg3);color:var(--text);border:1px solid var(--border)"></span></div>';
   h+='<input id="asRappelNote-'+s.id+'" value="'+saEsc(su.rappel_note||"")+'" placeholder="Objet du rappel (ex. rappeler pour passer au Pro)" style="width:100%;padding:6px;border-radius:6px;background:var(--bg3);color:var(--text);border:1px solid var(--border);font-size:12px">';
   h+='<div style="display:flex;gap:6px;margin-top:6px"><button class="dp-btn" data-lx-click="asSauverRappel(\''+saJs(s.id)+'\')">💾 Enregistrer le rappel</button>'+(su.rappel_le?'<button class="dp-btn" data-lx-click="lxSuiviRappelEffacer(\''+saJs(s.id)+'\')">✓ Rappel fait</button>':'')+'</div>';
   h+='<div style="font-size:11px;color:var(--text3);margin-top:4px">Le jour du rappel, une notification arrive sur le téléphone admin (9 h).</div></div>';
@@ -3778,7 +3778,7 @@ function openD(id){
   var cStMap={active:{c:"var(--green)",l:"\u2705 Actif",bg:"rgba(45,154,94,.08)"},pending_verification:{c:"var(--gold)",l:"\u23f3 En v\u00e9rification",bg:"rgba(200,168,78,.08)"},incomplete:{c:"var(--orange)",l:"\ud83d\udcdd Incomplet",bg:"rgba(255,152,0,.08)"},not_started:{c:"var(--text3)",l:"\u2014 Non configur\u00e9",bg:"rgba(255,255,255,.03)"},pending:{c:"var(--orange)",l:"\u23f3 En cours",bg:"rgba(255,152,0,.08)"}};
   var cs=cStMap[cSt]||cStMap.not_started;
   h+='<div class="dp-field"><span class="k">Statut</span><span class="v" style="color:'+cs.c+';font-weight:700">'+cs.l+'</span></div>';
-  if(s.connectId)h+='<div class="dp-field"><span class="k">Compte</span><span class="v"><a href="https://dashboard.stripe.com/connect/accounts/'+s.connectId+'" target="_blank" style="color:var(--gold);font-size:11px">'+s.connectId+' \u2197</a></span></div>';
+  if(s.connectId)h+='<div class="dp-field"><span class="k">Compte</span><span class="v"><a href="https://dashboard.stripe.com/connect/accounts/'+encodeURIComponent(s.connectId)+'" target="_blank" style="color:var(--gold);font-size:11px">'+saEsc(s.connectId)+' \u2197</a></span></div>';
   h+='<div class="dp-field"><span class="k">Commission Luxyra</span><span class="v" style="color:var(--green);font-weight:700">0%</span></div>';
   h+='</div>';
 
@@ -4121,7 +4121,7 @@ function rDemandes(){
     h+='<td>'+saEsc(d.nom_salon||d.nom_etablissement||"—")+'</td><td>'+saEsc(d.nom_contact||"—")+'</td>';
     h+='<td><a href="mailto:'+saEsc(d.email||"")+'">'+saEsc(d.email||"—")+'</a></td>';
     h+='<td>'+saEsc(d.telephone||"—")+'</td><td>'+saEsc(d.ville||"—")+'</td><td>'+saEsc(d.metier||"—")+'</td><td>'+saEsc(d.plan||"—")+'</td>';
-    h+='<td><span style="color:'+stC+';font-size:12px;font-weight:700">'+stL+'</span></td>';
+    h+='<td><span style="color:'+stC+';font-size:12px;font-weight:700">'+saEsc(stL)+'</span></td>';
     h+='<td><div class="td-actions">';
     if(d.status==="new")h+='<button class="td-btn" data-lx-click="updDem(&#39;'+d.id+'&#39;,&#39;contacted&#39;)" title="Contacté">📞</button>';
     if(d.status!=="done")h+='<button class="td-btn" data-lx-click="updDem(&#39;'+d.id+'&#39;,&#39;done&#39;)" title="Traité">✅</button>';
@@ -4335,7 +4335,7 @@ function rMigrations(){
     if(m.source_software_name)sourceLbl+=' <span style="font-size:10px;color:var(--text3)">('+escHtml(m.source_software_name)+')</span>';
     var stC=STATUS_COLORS[m.status]||"var(--text2)";
     var stL=STATUS_LABELS[m.status]||m.status;
-    var origin=m.salon_id?'<span title="Demande depuis l\'app (salon abonné, ID '+m.salon_id+')" style="color:var(--gold);font-size:11px;font-weight:700">🔐 App</span>':'<span title="Demande publique" style="color:var(--text3);font-size:11px">🌐 Public</span>';
+    var origin=m.salon_id?'<span title="Demande depuis l\'app (salon abonné, ID '+saEsc(m.salon_id)+')" style="color:var(--gold);font-size:11px;font-weight:700">🔐 App</span>':'<span title="Demande publique" style="color:var(--text3);font-size:11px">🌐 Public</span>';
     h+='<tr'+(m.status==="new"?' style="font-weight:600"':'')+'>';
     h+='<td style="font-size:11px;font-family:var(--mono);white-space:nowrap">'+dt+'</td>';
     h+='<td><div style="font-weight:600">'+escHtml(m.salon_name)+'</div></td>';
@@ -4344,7 +4344,7 @@ function rMigrations(){
     h+='<td style="font-size:12px">'+escHtml(m.client_count_range||"—")+'</td>';
     h+='<td>'+renderScopeIcons(m.data_scope)+'</td>';
     h+='<td>'+origin+'</td>';
-    h+='<td><span style="color:'+stC+';font-size:12px;font-weight:700;white-space:nowrap">'+stL+'</span></td>';
+    h+='<td><span style="color:'+stC+';font-size:12px;font-weight:700;white-space:nowrap">'+saEsc(stL)+'</span></td>';
     h+='<td><div class="td-actions" style="flex-wrap:wrap;gap:4px">';
     if(m.message)h+='<button class="td-btn" data-lx-click="showMigrationMessage(&#39;'+m.id+'&#39;)" title="Voir le message">💬</button>';
     if(m.status==="new")h+='<button class="td-btn" data-lx-click="updMig(&#39;'+m.id+'&#39;,&#39;contacted&#39;)" title="Marquer contacté">📞</button>';
@@ -4622,7 +4622,7 @@ function smsVueDash(d){
   h+=saCarte("Coût Brevo du mois",cout!=null?saE(cout):"?",C.cout!=null?"à "+C.cout.toLocaleString("fr-FR")+" € / SMS":"coût unitaire à renseigner (Réglages)");
   h+=saCarte("Packs vendus ce mois",saE(packs.eur||0),(packs.nb||0)+" pack(s) · "+(packs.sms||0)+" SMS","var(--gold)");
   h+=saCarte("Marge brute du mois",cout!=null?saE((packs.eur||0)-cout):"?","packs vendus − coût Brevo",cout!=null&&((packs.eur||0)-cout)<0?"var(--red)":"var(--green)");
-  h+=saCarte("Salons Pro sous "+C.seuil+" SMS",bas.length,bas.map(function(s){return s.nom+" ("+s.credits+")";}).join(", ")||"aucun",bas.length?"var(--orange)":null);
+  h+=saCarte("Salons Pro sous "+C.seuil+" SMS",bas.length,bas.map(function(s){return saEsc(s.nom)+" ("+saEsc(s.credits)+")";}).join(", ")||"aucun",bas.length?"var(--orange)":null);
   h+='</div>';
   // 2026-10-15 : crédits restants du compte Brevo Luxyra face aux crédits vendus aux établissements
   h+='<div class="card" style="margin-bottom:14px"><h3>💳 Crédits Brevo</h3><div id="brevoCredits" style="font-size:13px;color:var(--text2)">Chargement…</div></div>';
@@ -4630,8 +4630,8 @@ function smsVueDash(d){
   // 2026-10-10 : distribution des SMS (accusés de réception Brevo) + rapprochement quotidien Luxyra/Brevo
   var lv=d.livraison_30j||{}, rap=null; try{ rap=d.rapprochement?JSON.parse(d.rapprochement):null; }catch(e){}
   h+='<div class="card" style="margin-bottom:14px"><h3>📬 Distribution (30 derniers jours)</h3><div style="display:flex;gap:14px;flex-wrap:wrap;font-size:13px;margin-top:6px">'
-    +'<span>✅ Livrés : <b>'+(lv.livre||0)+'</b></span><span>📤 Envoyés (accusé en attente) : <b>'+((lv.envoye||0)+(lv.en_attente||0))+'</b></span><span style="color:'+((lv.echec||0)?'var(--red)':'inherit')+'">❌ Non distribués : <b>'+(lv.echec||0)+'</b></span><span>↩️ Crédits rendus aux établissements : <b>'+(d.rembourses_30j||0)+'</b></span></div>';
-  if(rap) h+='<div style="font-size:12px;color:var(--text2);margin-top:8px">Contrôle du '+saEsc(rap.jour)+' : Luxyra '+rap.luxyra+' envoi(s) · Brevo '+(rap.brevo==null?'?':rap.brevo)+(rap.brevo!=null&&rap.brevo!==rap.luxyra?' <b style="color:var(--orange)">écart</b>':' ✓')+(rap.soldeBrevo!=null?' · solde du compte Brevo Luxyra : <b style="color:'+(rap.soldeBrevo<200?'var(--red)':'inherit')+'">'+rap.soldeBrevo+'</b> crédits':'')+'</div>';
+    +'<span>✅ Livrés : <b>'+saEsc(lv.livre||0)+'</b></span><span>📤 Envoyés (accusé en attente) : <b>'+((lv.envoye||0)+(lv.en_attente||0))+'</b></span><span style="color:'+((lv.echec||0)?'var(--red)':'inherit')+'">❌ Non distribués : <b>'+saEsc(lv.echec||0)+'</b></span><span>↩️ Crédits rendus aux établissements : <b>'+saEsc(d.rembourses_30j||0)+'</b></span></div>';
+  if(rap) h+='<div style="font-size:12px;color:var(--text2);margin-top:8px">Contrôle du '+saEsc(rap.jour)+' : Luxyra '+saEsc(rap.luxyra)+' envoi(s) · Brevo '+(rap.brevo==null?'?':saEsc(rap.brevo))+(rap.brevo!=null&&rap.brevo!==rap.luxyra?' <b style="color:var(--orange)">écart</b>':' ✓')+(rap.soldeBrevo!=null?' · solde du compte Brevo Luxyra : <b style="color:'+(rap.soldeBrevo<200?'var(--red)':'inherit')+'">'+saEsc(rap.soldeBrevo)+'</b> crédits':'')+'</div>';
   else h+='<div style="font-size:12px;color:var(--text3);margin-top:8px">Le contrôle Luxyra ↔ Brevo tourne chaque matin vers 10 h (premier résultat demain).</div>';
   h+='</div>';
   // Revenus SMS sur 12 mois : ventes de packs (Stripe) face au coût Brevo
@@ -4645,9 +4645,9 @@ function smsVueDash(d){
   h+='</div><div style="font-size:11px;color:var(--text3);margin-top:6px"><span style="color:var(--gold)">■</span> Brevo (payants) &nbsp; <span style="color:#64b5f6">■</span> téléphone de l’établissement (gratuits)</div></div>';
   // Par type ce mois
   var ctx=d.par_contexte_mois||{}; var kk=Object.keys(ctx).sort(function(a,b){return ctx[b]-ctx[a];});
-  h+='<div class="card" style="margin-bottom:14px"><h3>🏷 Par type ce mois</h3>'+(kk.length?kk.map(function(k){return '<div style="display:flex;justify-content:space-between;padding:4px 0;border-top:1px solid var(--border);font-size:13px"><span>'+saEsc(SMS_CTX[k]||k)+'</span><b>'+ctx[k]+'</b></div>';}).join(""):'<div style="font-size:12px;color:var(--text3)">Aucun SMS ce mois</div>')+'</div>';
+  h+='<div class="card" style="margin-bottom:14px"><h3>🏷 Par type ce mois</h3>'+(kk.length?kk.map(function(k){return '<div style="display:flex;justify-content:space-between;padding:4px 0;border-top:1px solid var(--border);font-size:13px"><span>'+saEsc(SMS_CTX[k]||k)+'</span><b>'+saEsc(ctx[k])+'</b></div>';}).join(""):'<div style="font-size:12px;color:var(--text3)">Aucun SMS ce mois</div>')+'</div>';
   // 12 mois
-  h+='<div class="card"><h3>📅 12 derniers mois</h3>'+(mois.length?mois.slice().reverse().map(function(m){return '<div style="display:flex;justify-content:space-between;padding:4px 0;border-top:1px solid var(--border);font-size:13px"><span>'+m.mois+'</span><span>'+m.brevo+' Brevo'+(m.natif?' · '+m.natif+' téléphone':'')+(C.cout!=null?' · coût '+saE(m.brevo*C.cout):'')+'</span></div>';}).join(""):'<div style="font-size:12px;color:var(--text3)">—</div>')+'</div>';
+  h+='<div class="card"><h3>📅 12 derniers mois</h3>'+(mois.length?mois.slice().reverse().map(function(m){return '<div style="display:flex;justify-content:space-between;padding:4px 0;border-top:1px solid var(--border);font-size:13px"><span>'+saEsc(m.mois)+'</span><span>'+saEsc(m.brevo)+' Brevo'+(m.natif?' · '+saEsc(m.natif)+' téléphone':'')+(C.cout!=null?' · coût '+saE(m.brevo*C.cout):'')+'</span></div>';}).join(""):'<div style="font-size:12px;color:var(--text3)">—</div>')+'</div>';
   return h;
 }
 async function smsChargerRevenus(d){
@@ -4665,7 +4665,7 @@ async function smsChargerRevenus(d){
     if(reel && m===depuis) nbs=Math.max(nbs, Number(envois[m])||0);
     var cout=C.cout!=null?nbs*C.cout:null, marge=cout!=null?p.eur-cout:null;
     T.eur+=p.eur; T.nb+=p.nb; T.sms+=nbs; if(cout!=null) T.cout+=cout;
-    h+='<tr><td>'+m+'</td><td>'+(p.nb?p.nb+' ('+p.sms+' SMS)':'—')+'</td><td>'+saE(p.eur)+'</td><td>'+nbs+(reel?'':' <span title="avant le 09/10/2026 : nombre de messages, un message long a pu compter double" style="color:var(--text3)">≈</span>')+'</td><td>'+(cout!=null?saE(cout):'?')+'</td><td style="font-weight:800;color:'+(marge==null?'inherit':marge<0?'var(--red)':'var(--green)')+'">'+(marge!=null?saE(marge):'?')+'</td></tr>';
+    h+='<tr><td>'+m+'</td><td>'+(p.nb?saEsc(p.nb)+' ('+saEsc(p.sms)+' SMS)':'—')+'</td><td>'+saE(p.eur)+'</td><td>'+nbs+(reel?'':' <span title="avant le 09/10/2026 : nombre de messages, un message long a pu compter double" style="color:var(--text3)">≈</span>')+'</td><td>'+(cout!=null?saE(cout):'?')+'</td><td style="font-weight:800;color:'+(marge==null?'inherit':marge<0?'var(--red)':'var(--green)')+'">'+(marge!=null?saE(marge):'?')+'</td></tr>';
   });
   var mT=C.cout!=null?T.eur-T.cout:null;
   h+='<tr style="font-weight:900"><td>Total</td><td>'+T.nb+'</td><td>'+saE(T.eur)+'</td><td>'+T.sms+'</td><td>'+(C.cout!=null?saE(T.cout):'?')+'</td><td style="color:'+(mT==null?'inherit':mT<0?'var(--red)':'var(--green)')+'">'+(mT!=null?saE(mT):'?')+'</td></tr></table></div>';
@@ -4760,9 +4760,9 @@ function smsVueSalons(d){
   (d.salons||[]).forEach(function(s){
     var bas=s.plan==="pro"&&s.credits<C.seuil;
     h+='<tr><td><b>'+saEsc(s.nom)+'</b><div style="font-size:10px;color:var(--text3)">'+saEsc(s.plan)+' · '+saEsc(s.status)+'</div></td>';
-    h+='<td style="font-weight:800;color:'+(s.credits<=0?'var(--red)':bas?'var(--orange)':'var(--green)')+'">'+s.credits+'</td><td>'+s.envoyes_mois+'</td><td>'+s.envoyes_30j+'</td>';
+    h+='<td style="font-weight:800;color:'+(s.credits<=0?'var(--red)':bas?'var(--orange)':'var(--green)')+'">'+saEsc(s.credits)+'</td><td>'+saEsc(s.envoyes_mois)+'</td><td>'+saEsc(s.envoyes_30j)+'</td>';
     h+='<td style="font-size:11px">'+(s.dernier_envoi?new Date(s.dernier_envoi).toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"—")+'</td>';
-    h+='<td>'+(s.en_attente?'<span title="SMS non envoyés faute de crédits" style="color:var(--orange)">'+s.en_attente+'</span>':'0')+'</td><td style="font-size:11px">'+(s.mode==="native"?"📱 téléphone":"Brevo")+'</td>';
+    h+='<td>'+(s.en_attente?'<span title="SMS non envoyés faute de crédits" style="color:var(--orange)">'+saEsc(s.en_attente)+'</span>':'0')+'</td><td style="font-size:11px">'+(s.mode==="native"?"📱 téléphone":"Brevo")+'</td>';
     h+='<td>'+(s.bloque?'<span style="color:var(--red);font-weight:700">⛔ Bloqué</span>':'<span style="color:var(--green)">Actif</span>')+'</td>';
     h+='<td><div style="display:flex;gap:4px;flex-wrap:wrap"><button class="dp-btn" style="font-size:10px;padding:3px 7px" data-lx-click="smsAjuster(\''+saJs(s.id)+'\',1)">+ SMS</button><button class="dp-btn" style="font-size:10px;padding:3px 7px" data-lx-click="smsAjuster(\''+saJs(s.id)+'\',-1)">− SMS</button><button class="dp-btn" style="font-size:10px;padding:3px 7px" data-lx-click="smsHistorique(\''+saJs(s.id)+'\')">Historique</button><button class="dp-btn" style="font-size:10px;padding:3px 7px;color:'+(s.bloque?'var(--green)':'var(--red)')+'" data-lx-click="smsBloquer(\''+saJs(s.id)+'\','+(!s.bloque)+')">'+(s.bloque?'Débloquer':'Bloquer')+'</button></div></td></tr>';
   });
@@ -4793,7 +4793,7 @@ function smsFormReglages(){
   var c=window._appConfig||{};
   var champs=[["sms_pack_100_eur","Prix pack 100 SMS (€)"],["sms_pack_250_eur","Prix pack 250 SMS (€)"],["sms_pack_500_eur","Prix pack 500 SMS (€)"],["sms_pack_1000_eur","Prix pack 1000 SMS (€)"],["sms_bonus_first_pay","SMS offerts au 1er paiement Pro"],["sms_price_ttc","Prix unitaire de référence (€)"],["sms_cost_brevo_eur","Coût réel Brevo par SMS (€)"],["sms_seuil_alerte","Seuil « solde bas » (SMS)"]];
   var h='<div class="card" style="margin-bottom:14px"><h3>⚙️ Réglages SMS</h3><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px">';
-  champs.forEach(function(f){ var v=c[f[0]]; if(f[0]==="sms_seuil_alerte"&&v==null) v=20; h+='<div><label style="font-size:11px;color:var(--text2);display:block;margin-bottom:3px">'+f[1]+'</label><input id="smsC_'+f[0]+'" type="number" step="0.001" value="'+(v==null?'':v)+'" style="width:100%;padding:8px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);color:var(--text)"></div>'; });
+  champs.forEach(function(f){ var v=c[f[0]]; if(f[0]==="sms_seuil_alerte"&&v==null) v=20; h+='<div><label style="font-size:11px;color:var(--text2);display:block;margin-bottom:3px">'+f[1]+'</label><input id="smsC_'+f[0]+'" type="number" step="0.001" value="'+saEsc(v)+'" style="width:100%;padding:8px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);color:var(--text)"></div>'; });
   h+='</div><button class="tb-btn primary" style="margin-top:12px" data-lx-click="smsSauverReglages()">💾 Enregistrer les réglages</button><div style="font-size:11px;color:var(--text3);margin-top:6px">Les nouveaux prix s\'appliquent immédiatement dans l\'app des établissements, sur le site et au paiement.</div></div>';
   return h;
 }
@@ -4927,8 +4927,8 @@ function rSettings(){
   var _commit = _cfg.app_commit_short ? ' · '+_cfg.app_commit_short : '';
   var _siret = _cfg.luxyra_siret_editeur || '910 928 464 00023';
   var _forme = _cfg.luxyra_forme_juridique || 'Micro-entrepreneur';
-  h+='<div class="settings-card"><h3>🆓 Essai gratuit</h3><div class="sf-row"><div class="sf-label">Durée</div><div style="font-weight:700">'+_trialDays+' jours</div></div><div class="sf-row"><div class="sf-label">CB requise</div><div>'+_trialCb+'</div></div></div>';
-  h+='<div class="settings-card"><h3>🏢 Éditeur</h3><div class="sf-row"><div class="sf-label">Éditeur</div><div>Luxyra ('+_forme+')</div></div><div class="sf-row"><div class="sf-label">SIRET</div><div style="font-family:var(--mono);font-size:12px">'+_siret+'</div></div><div class="sf-row"><div class="sf-label">Email support</div><div>support@luxyra.fr</div></div><div class="sf-row"><div class="sf-label">Version app (commit déployé)</div><div id="appVersionLive" style="font-family:var(--mono);font-size:12px;color:var(--text3)">chargement…</div></div></div>';
+  h+='<div class="settings-card"><h3>🆓 Essai gratuit</h3><div class="sf-row"><div class="sf-label">Durée</div><div style="font-weight:700">'+saEsc(_trialDays)+' jours</div></div><div class="sf-row"><div class="sf-label">CB requise</div><div>'+_trialCb+'</div></div></div>';
+  h+='<div class="settings-card"><h3>🏢 Éditeur</h3><div class="sf-row"><div class="sf-label">Éditeur</div><div>Luxyra ('+saEsc(_forme)+')</div></div><div class="sf-row"><div class="sf-label">SIRET</div><div style="font-family:var(--mono);font-size:12px">'+saEsc(_siret)+'</div></div><div class="sf-row"><div class="sf-label">Email support</div><div>support@luxyra.fr</div></div><div class="sf-row"><div class="sf-label">Version app (commit déployé)</div><div id="appVersionLive" style="font-family:var(--mono);font-size:12px;color:var(--text3)">chargement…</div></div></div>';
   // Lit le VRAI dernier commit déployé via l'API GitHub publique (pas une valeur en dur)
   setTimeout(loadAppVersionLive, 100);
   // 2026-10-15 : état RÉEL des notifications (la carte précédente affirmait « Web Push abandonné, ntfy.sh » alors que
@@ -4968,8 +4968,8 @@ async function loadAppVersionLive(){
       ? new Date(j.commit.committer.date).toLocaleString('fr-FR', {day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})
       : '?';
     var msg = (j.commit && j.commit.message ? j.commit.message : '').split('\n')[0].slice(0,50);
-    el.innerHTML = '<span style="color:var(--text)">'+sha+'</span> · '+date
-      + '<div style="font-size:10px;color:var(--text3);margin-top:2px">'+(msg ? msg.replace(/[<>&]/g,'') : '')+'</div>';
+    el.innerHTML = '<span style="color:var(--text)">'+saEsc(sha)+'</span> · '+saEsc(date)
+      + '<div style="font-size:10px;color:var(--text3);margin-top:2px">'+saEsc(msg)+'</div>';
     el.title = 'Dernier commit déployé sur la branche main (source : API GitHub)';
   } catch(e){
     // Honnête : si on ne peut pas joindre GitHub, on le dit (pas de fausse version)
@@ -5023,7 +5023,7 @@ async function loadAppConfigEditor(){ window._lxReglagesModifie=false;
       {key:"luxyra_tva_intra", label:"N° TVA intracommunautaire", val:cfg.luxyra_tva_intra, type:"text", hint:"Vide en franchise. Ex. FR12345678901 en SAS"},
       {key:"luxyra_capital_social", label:"Capital social", val:cfg.luxyra_capital_social, type:"text", hint:"Vide en EI. Ex. 1 000 € en SAS"}
     ];
-    var html = '<div style="font-size:11px;color:var(--text3);margin-bottom:14px">Dernière modif : '+updatedAt+' par '+updatedBy+'</div>';
+    var html = '<div style="font-size:11px;color:var(--text3);margin-bottom:14px">Dernière modif : '+saEsc(updatedAt)+' par '+saEsc(updatedBy)+'</div>';
     fields.forEach(function(f){
       if(f.section){
         html += '<div style="font-size:11px;font-weight:700;color:var(--gold);text-transform:uppercase;letter-spacing:1px;margin:14px 0 6px;padding-bottom:4px;border-bottom:1px solid rgba(212,168,67,.15)">'+f.section+'</div>';
@@ -5034,10 +5034,10 @@ async function loadAppConfigEditor(){ window._lxReglagesModifie=false;
       if(f.hint) html += '<div style="font-size:10px;color:var(--text3);margin-top:1px">'+f.hint+'</div>';
       html += '</label>';
       if(f.type === "text"){
-        var safeVal = (f.val!=null?String(f.val):"").replace(/"/g,"&quot;");
+        var safeVal = saEsc(f.val);
         html += '<input id="ac_'+f.key+'" type="text" value="'+safeVal+'" style="width:240px;padding:6px 10px;border-radius:6px;border:1px solid var(--border);background:var(--bg3);color:var(--text);font-size:13px;font-family:var(--mono,monospace)">';
       } else {
-        html += '<input id="ac_'+f.key+'" type="number" step="'+(f.step||0.01)+'" value="'+(f.val!=null?f.val:"")+'" style="width:120px;padding:6px 10px;text-align:right;border-radius:6px;border:1px solid var(--border);background:var(--bg3);color:var(--text);font-size:13px;font-weight:700;font-family:var(--mono,monospace)">';
+        html += '<input id="ac_'+f.key+'" type="number" step="'+(f.step||0.01)+'" value="'+saEsc(f.val)+'" style="width:120px;padding:6px 10px;text-align:right;border-radius:6px;border:1px solid var(--border);background:var(--bg3);color:var(--text);font-size:13px;font-weight:700;font-family:var(--mono,monospace)">';
       }
       html += '</div>';
     });
@@ -5504,7 +5504,7 @@ function editLegal(id){
     ["elMetier","Métier (coiffure / barbier / esthetique / ongles / regard / maquillage / tatouage / spa / bien_etre)",s.metier]
   ];
   idFs.forEach(function(f){
-    h+='<div style="margin-bottom:10px"><label style="font-size:11px;color:var(--text2);display:block;margin-bottom:3px">'+f[1]+'</label><input id="'+f[0]+'" value="'+(f[2]||"").replace(/"/g,'&quot;')+'" style="width:100%;padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);color:var(--text);font-size:13px"></div>';
+    h+='<div style="margin-bottom:10px"><label style="font-size:11px;color:var(--text2);display:block;margin-bottom:3px">'+f[1]+'</label><input id="'+f[0]+'" value="'+saEsc(f[2]||"")+'" style="width:100%;padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);color:var(--text);font-size:13px"></div>';
   });
   // Infos légales
   h+='<div style="font-size:11px;font-weight:700;color:var(--gold);text-transform:uppercase;letter-spacing:1px;margin:14px 0 6px">Infos légales</div>';
@@ -5517,13 +5517,13 @@ function editLegal(id){
     ["elTva","N° TVA Intracommunautaire",s.tva]
   ];
   fs.forEach(function(f){
-    h+='<div style="margin-bottom:10px"><label style="font-size:11px;color:var(--text2);display:block;margin-bottom:3px">'+f[1]+'</label><input id="'+f[0]+'" value="'+(f[2]||"").replace(/"/g,'&quot;')+'" style="width:100%;padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);color:var(--text);font-size:13px"></div>';
+    h+='<div style="margin-bottom:10px"><label style="font-size:11px;color:var(--text2);display:block;margin-bottom:3px">'+f[1]+'</label><input id="'+f[0]+'" value="'+saEsc(f[2]||"")+'" style="width:100%;padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);color:var(--text);font-size:13px"></div>';
   });
   // Coordonnées (peuvent rester éditables côté salon mais admin peut aussi modifier)
   h+='<div style="font-size:11px;font-weight:700;color:var(--gold);text-transform:uppercase;letter-spacing:1px;margin:14px 0 6px">Coordonnées</div>';
   var cFs=[["elAdresse","Adresse",s.adresse],["elCp","Code postal",s.cp],["elVille","Ville",s.ville],["elTel","Téléphone",s.tel]];
   cFs.forEach(function(f){
-    h+='<div style="margin-bottom:10px"><label style="font-size:11px;color:var(--text2);display:block;margin-bottom:3px">'+f[1]+'</label><input id="'+f[0]+'" value="'+(f[2]||"").replace(/"/g,'&quot;')+'" style="width:100%;padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);color:var(--text);font-size:13px"></div>';
+    h+='<div style="margin-bottom:10px"><label style="font-size:11px;color:var(--text2);display:block;margin-bottom:3px">'+f[1]+'</label><input id="'+f[0]+'" value="'+saEsc(f[2]||"")+'" style="width:100%;padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);color:var(--text);font-size:13px"></div>';
   });
   h+='<button data-lx-click="doSaveLegal(&#39;'+id+'&#39;)" style="width:100%;padding:12px;border-radius:10px;background:var(--gold);color:#000;font-weight:700;font-size:14px;border:none;cursor:pointer;margin-top:10px">💾 Enregistrer (propagé partout)</button>';
   h+='</div></div>';
@@ -5727,7 +5727,7 @@ async function asChargerSupport(id, convChoisie){
   var convs=cv.data||[];
   if(!convs.length){ el.innerHTML='<i>Aucune conversation avec cet établissement pour l\'instant.</i>'; return; }
   var cur=convChoisie||(convs[0]&&convs[0].id);
-  var h='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">'+convs.map(function(c){ return '<button class="tf-btn'+(c.id===cur?' active':'')+'" data-lx-click="asChargerSupport(\''+saJs(id)+'\',\''+saJs(c.id)+'\')">'+new Date(c.last_message_at||c.created_at).toLocaleDateString("fr-FR")+(c.status==="open"?' • ouverte':c.status==="waiting"?' • en attente du pro':' • résolue')+(c.escalade_bot&&c.status!=="resolved"?' 🙋':'')+(c.unread_count_admin?' ('+c.unread_count_admin+' non lu)':'')+'</button>'; }).join("")+'</div>';
+  var h='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">'+convs.map(function(c){ return '<button class="tf-btn'+(c.id===cur?' active':'')+'" data-lx-click="asChargerSupport(\''+saJs(id)+'\',\''+saJs(c.id)+'\')">'+new Date(c.last_message_at||c.created_at).toLocaleDateString("fr-FR")+(c.status==="open"?' • ouverte':c.status==="waiting"?' • en attente du pro':' • résolue')+(c.escalade_bot&&c.status!=="resolved"?' 🙋':'')+(c.unread_count_admin?' ('+saEsc(c.unread_count_admin)+' non lu)':'')+'</button>'; }).join("")+'</div>';
   var ms=await _sb.from("support_messages").select("*",{count:"exact"}).eq("conversation_id",cur).order("created_at",{ascending:false}).limit(300); // lot A F2 : les plus récents
   if(ms.data) ms.data=ms.data.slice().reverse();
   if(ms.count!=null&&ms.data&&ms.count>ms.data.length) h+='<div style="font-size:11px;color:var(--text3);margin-bottom:4px">'+ms.data.length+' derniers messages sur '+ms.count+' (historique complet dans Support).</div>';
@@ -6034,7 +6034,7 @@ async function saChargerOverview(){
   h+='<div class="card" style="margin-bottom:14px;border-left:4px solid '+(pc.charges_directes?'var(--green)':'var(--orange)')+'"><div style="font-weight:800;margin-bottom:6px">💳 Paiements des clients</div>';
   h+='<div style="font-size:13px">'+(pc.charges_directes?'✅ Encaissés <b>directement sur le compte Stripe de chaque établissement</b> (frais et litiges chez l’établissement, rien sur le compte Luxyra).':'⏳ Encore en <b>ancien mode</b> : ils transitent par le compte Luxyra (frais Stripe à la charge de Luxyra). Bascule prévue.')+'</div>';
   h+='<div style="font-size:12px;color:var(--text2);margin-top:4px">Webhook « comptes connectés » vers luxyra.fr/api/stripe/webhook-connect : '+(pc.webhook_connect?'<b style="color:var(--green)">configuré ✓</b>':'<b style="color:var(--orange)">non trouvé dans la liste Stripe</b>')+(pc.dernier_evenement?' · dernier évènement reçu : <b>'+saEsc(pc.dernier_evenement)+'</b>':' · aucun évènement reçu pour l\'instant')+'</div>';
-  if((pc.webhooks||[]).length){ h+='<div style="font-size:11px;color:var(--text2);margin-top:6px">Webhooks vus par Stripe :'; pc.webhooks.forEach(function(w){ h+='<div>• '+saEsc(w.url)+' — '+saEsc(w.statut)+' — '+w.evenements+' évènement(s) : '+saEsc((w.liste||[]).join(", "))+'</div>'; }); h+='</div>'; }
+  if((pc.webhooks||[]).length){ h+='<div style="font-size:11px;color:var(--text2);margin-top:6px">Webhooks vus par Stripe :'; pc.webhooks.forEach(function(w){ h+='<div>• '+saEsc(w.url)+' — '+saEsc(w.statut)+' — '+saEsc(w.evenements)+' évènement(s) : '+saEsc((w.liste||[]).join(", "))+'</div>'; }); h+='</div>'; }
   h+='</div>';
   // Litiges
   h+='<div class="card" style="margin-bottom:14px"><div style="font-weight:800;margin-bottom:8px">⚠️ Litiges à traiter ('+(d.litiges||[]).length+')</div>';
@@ -6045,7 +6045,7 @@ async function saChargerOverview(){
   h+='<div class="card" style="margin-bottom:14px"><div style="font-weight:800;margin-bottom:8px">🧾 Factures d\'abonnement impayées ('+(d.factures_impayees||[]).length+')</div>';
   if(!(d.factures_impayees||[]).length) h+='<div style="font-size:12px;color:var(--text2)">Aucune</div>';
   (d.factures_impayees||[]).forEach(function(x){
-    h+='<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--border);font-size:13px"><span><b>'+saEsc(x.salon)+'</b> — '+saE(x.montant)+' — '+(x.tentatives||0)+' tentative(s)'+(x.prochaine?' · prochaine le '+saD(x.prochaine):'')+'</span><span style="display:flex;gap:6px">';
+    h+='<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--border);font-size:13px"><span><b>'+saEsc(x.salon)+'</b> — '+saE(x.montant)+' — '+saEsc(x.tentatives||0)+' tentative(s)'+(x.prochaine?' · prochaine le '+saD(x.prochaine):'')+'</span><span style="display:flex;gap:6px">';
     if(x.url) h+='<a class="dp-btn" style="font-size:11px" href="'+saEsc(x.url)+'" target="_blank">Voir</a>';
     if(x.salon_id) h+='<button class="dp-btn" style="font-size:11px" data-lx-click="saRelancer(\''+saJs(x.salon_id)+'\',\''+saJs(x.id)+'\',true)">Relancer le prélèvement</button>';
     h+='</span></div>';
@@ -6077,7 +6077,7 @@ async function saChargerSalon(id){
   var h='';
   var ab=d.abonnement;
   if(ab){
-    h+='<div class="dp-field"><span class="k">Abonnement</span><span class="v"><b>'+(SA_FORFAIT[ab.forfait]||ab.forfait)+'</b> · '+saE(ab.mensuel)+'/mois · '+saEsc(ab.statut)+'</span></div>';
+    h+='<div class="dp-field"><span class="k">Abonnement</span><span class="v"><b>'+saEsc(SA_FORFAIT[ab.forfait]||ab.forfait)+'</b> · '+saE(ab.mensuel)+'/mois · '+saEsc(ab.statut)+'</span></div>';
     h+='<div class="dp-field"><span class="k">Prochaine échéance</span><span class="v">'+saD(ab.fin_periode)+(ab.annule_fin_periode?' <b style="color:var(--red)">(résiliation programmée)</b>':'')+'</span></div>';
     if(ab.essai_jusqu) h+='<div class="dp-field"><span class="k">Offert jusqu\'au</span><span class="v">'+saD(ab.essai_jusqu)+'</span></div>';
     (ab.remises||[]).forEach(function(r){ h+='<div class="dp-field"><span class="k">Remise</span><span class="v">'+saEsc(r.nom)+(r.fin?' (jusqu\'au '+saD(r.fin)+')':'')+'</span></div>'; });
@@ -6092,7 +6092,7 @@ async function saChargerSalon(id){
   if((d.factures||[]).length){
     h+='<div style="font-weight:700;font-size:12px;margin:10px 0 4px">Factures Luxyra</div>';
     d.factures.forEach(function(f){
-      var st={paid:"payée",open:"<b style='color:var(--red)'>impayée</b>",void:"annulée",draft:"brouillon",uncollectible:"irrécouvrable"}[f.statut]||f.statut;
+      var st={paid:"payée",open:"<b style='color:var(--red)'>impayée</b>",void:"annulée",draft:"brouillon",uncollectible:"irrécouvrable"}[f.statut]||saEsc(f.statut);
       h+='<div style="display:flex;justify-content:space-between;gap:6px;align-items:center;font-size:12px;padding:4px 0;border-top:1px solid var(--border)"><span>'+saD(f.date)+' · '+saEsc(f.numero||"")+' · '+saE(f.statut==="paid"?f.paye:f.du)+' · '+st+'</span><span style="display:flex;gap:4px">';
       if(f.pdf) h+='<a class="dp-btn" style="font-size:10px;padding:3px 7px" href="'+saEsc(f.pdf)+'" target="_blank">PDF</a>';
       if(f.statut==="open") h+='<button class="dp-btn" style="font-size:10px;padding:3px 7px" data-lx-click="saRelancer(\''+saJs(id)+'\',\''+saJs(f.id)+'\')">Relancer</button>';
@@ -6111,7 +6111,7 @@ async function saChargerSalon(id){
     var P=d.paiements_clientes||[];
     h+='<div style="font-weight:700;font-size:12px;margin:12px 0 4px">Paiements des clients (90 jours) : '+P.length+'</div>';
     P.forEach(function(p){
-      var stl={succeeded:"payé",requires_capture:"empreinte en attente",canceled:"annulé",processing:"en cours"}[p.statut]||p.statut;
+      var stl={succeeded:"payé",requires_capture:"empreinte en attente",canceled:"annulé",processing:"en cours"}[p.statut]||saEsc(p.statut);
       h+='<div style="display:flex;justify-content:space-between;gap:6px;align-items:center;font-size:12px;padding:4px 0;border-top:1px solid var(--border)"><span>'+saD(p.date)+' · '+saE(p.montant)+' · '+saEsc(p.type||"")+' · '+stl+(p.rembourse?' · <b>remboursé '+saE(p.rembourse)+'</b>':'')+'<br><span style="color:var(--text2)">'+saEsc(p.description).slice(0,90)+'</span></span>';
       if(p.statut==="succeeded"&&p.rembourse<p.montant) h+='<button class="dp-btn" style="font-size:10px;padding:3px 7px" data-lx-click="saRembourser(\''+saJs(id)+'\',\''+saJs(p.id)+'\','+(p.montant-p.rembourse)+',\'paiement d\\\'un client (repris sur le compte de l’établissement)\')">Rembourser</button>';
       h+='</div>';
