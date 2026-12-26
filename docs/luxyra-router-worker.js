@@ -2889,6 +2889,29 @@ function saMontantMensuel(sub) {
 }
 
 
+// 26/12/2026 (revue du panneau, n° 18) : UNE définition du revenu mensuel, servie aux trois écrans (Aujourd'hui, Revenus, Stripe) :
+// abonnements facturables en cours (actifs ou impayés), remises déduites. Exclus : essais et mois offerts, facturation en pause,
+// établissements de démonstration. « avant_remise » = mêmes abonnements, au tarif.
+function lxRevenuMensuel(subs, salons) {
+  const parId = {}, parCust = {};
+  (salons || []).forEach((s) => { parId[s.id] = s; if (s.stripe_customer_id) parCust[s.stripe_customer_id] = s; });
+  const c2 = (v) => Math.round(v);
+  const r = { total: 0, avant_remise: 0, abonnements: 0, impayes: 0, mois_offerts: 0, en_pause: 0, par_etablissement: {} };
+  for (const s of (subs || [])) {
+    if (s.status === "trialing") { r.mois_offerts++; continue; }
+    if (s.status !== "active" && s.status !== "past_due") continue;
+    if (s.pause_collection) { r.en_pause++; continue; }
+    const e = parId[s.metadata?.salon_id] || parCust[typeof s.customer === "string" ? s.customer : s.customer?.id] || null;
+    if (e && /^\s*(salon|luxyra)\s+d[eé]mo/i.test(e.nom || "")) continue;
+    const net = c2(saMontantMensuel(s)), brut = c2(saMontantMensuel({ items: s.items }));
+    r.total += net; r.avant_remise += brut; r.abonnements++;
+    if (s.status === "past_due") r.impayes += net;
+    if (e) r.par_etablissement[e.id] = saEur(Math.round((Number(r.par_etablissement[e.id]) || 0) * 100) + net);
+  }
+  r.total = saEur(r.total); r.avant_remise = saEur(r.avant_remise); r.impayes = saEur(r.impayes);
+  return r;
+}
+
 // ============================================================
 // WEBHOOK « COMPTES CONNECTÉS » (2026-10-09) — /api/stripe/webhook-connect
 // Reçoit les évènements des comptes Stripe des salons (paiements directs des clients).
@@ -3283,6 +3306,12 @@ async function handleAdminStripe(request, env) {
     const op = String(b.op || "");
     const admin = String(u.email || "admin");
 
+    // 26/12/2026 (n° 18) : revenu mensuel seul (lecture seule), pour « Aujourd'hui » et « Revenus »
+    if (op === "revenu") {
+      const [subsR, salonsR] = await Promise.all([saListe(env, "subscriptions?status=all&expand[]=data.discounts", 1000), saSalons(env)]);
+      return jsonResponse({ ok: true, revenu: lxRevenuMensuel(subsR, salonsR), releve_le: new Date().toISOString() });
+    }
+
     if (op === "overview") {
       const [balance, subs, payouts, disputes, openInv, salons, whs, direct] = await Promise.all([
         stripeAPI(env, "balance", null, "GET"),
@@ -3302,7 +3331,7 @@ async function handleAdminStripe(request, env) {
       const debutMois = new Date(); debutMois.setUTCDate(1); debutMois.setUTCHours(0, 0, 0, 0);
       const t0 = Math.floor(debutMois.getTime() / 1000);
       const compte = { essentiel: 0, pro: 0, pro_fondateur: 0, autre: 0 };
-      let mrr = 0, actifs = 0, impayes = 0, nouveaux = 0, departs = 0, finPeriode = 0;
+      let actifs = 0, impayes = 0, nouveaux = 0, departs = 0, finPeriode = 0;
       for (const s of subs) {
         if (s.created >= t0 && s.status !== "incomplete_expired") nouveaux++;
         if (s.canceled_at && s.canceled_at >= t0) departs++;
@@ -3312,8 +3341,8 @@ async function handleAdminStripe(request, env) {
         if (s.cancel_at_period_end) finPeriode++;
         const pid = s.items?.data?.[0]?.price?.id;
         compte[saPlanDuPrix(pid)]++;
-        if (s.status !== "trialing") mrr += saMontantMensuel(s);
       }
+      const revenu = lxRevenuMensuel(subs, salons);
       const eur = (arr) => (arr || []).filter((x) => x.currency === "eur").reduce((a, x) => a + x.amount, 0);
       const litiges = (disputes?.data || []).filter((d) => ["needs_response", "warning_needs_response", "under_review", "warning_under_review"].includes(d.status)).map((d) => ({
         id: d.id, montant: saEur(d.amount), raison: d.reason, statut: d.status,
@@ -3331,7 +3360,7 @@ async function handleAdminStripe(request, env) {
         paiements_clientes: { charges_directes: !!direct, webhook_connect: whConnect, dernier_evenement: dernierConnect,
           webhooks: (whs?.data || []).map((w) => ({ url: w.url, statut: w.status, evenements: (w.enabled_events || []).length, liste: (w.enabled_events || []).slice(0, 12) })) },
         solde: { disponible: saEur(eur(balance?.available)), en_attente: saEur(eur(balance?.pending)) },
-        abonnements: { actifs, impayes, fin_de_periode: finPeriode, nouveaux_mois: nouveaux, departs_mois: departs, par_forfait: compte, mrr: saEur(mrr) },
+        abonnements: { actifs, impayes, fin_de_periode: finPeriode, nouveaux_mois: nouveaux, departs_mois: departs, par_forfait: compte, mrr: revenu.total }, revenu,
         virements: (payouts?.data || []).map((p) => ({ id: p.id, montant: saEur(p.amount), statut: p.status, arrivee: new Date(p.arrival_date * 1000).toISOString().slice(0, 10) })),
         litiges, factures_impayees: factures,
         salons_connect: (salons || []).filter((s) => s.stripe_connect_id).map((s) => ({ id: s.id, nom: s.nom, statut: s.stripe_connect_status })),
