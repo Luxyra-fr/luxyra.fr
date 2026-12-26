@@ -2667,7 +2667,7 @@ function _lxExpliquerErreur(msg, source, t){
   if(/TypeError|ReferenceError|is not a function|undefined|null/i.test(m)) return R('surveiller','Erreur dans une page de l\'appli','Un bouton ou un écran a rencontré un problème technique.','Prévenir Claude si cela se répète ou si quelqu\'un s\'en plaint.');
   return R('surveiller','Erreur technique','Message d\'origine : '+m.slice(0,140),'Prévenir Claude si cela se répète.');
 }
-function _lxMonitoringEnClair(serverErrs, publicErrs, recent){
+function _lxMonitoringEnClair(serverErrs, publicErrs, recent, incomplet){
   var since=Date.now()-86400000, items=[];
   var nomSalon=function(id,slug){ try{ var s=(typeof SALONS!=='undefined'&&SALONS)?SALONS.find(function(x){return (id&&x.id===id)||(slug&&x.slug===slug);}):null; return s?(s.nom||s.name||''):''; }catch(_){return '';} };
   (serverErrs||[]).forEach(function(e){ if(e&&e.reported_at&&new Date(e.reported_at).getTime()>=since) items.push({msg:e.message,src:e.source,salon:nomSalon(e.salon_id),t:e.reported_at}); });
@@ -2677,10 +2677,10 @@ function _lxMonitoringEnClair(serverErrs, publicErrs, recent){
   items.forEach(function(it){ var x=_lxExpliquerErreur(it.msg,it.src,it.t); var k=x.niveau+'|'+x.titre; if(!groups[k]) groups[k]={x:x,n:0,salons:{},last:it.t}; var g=groups[k]; g.n++; if(it.salon) g.salons[it.salon]=1; if(new Date(it.t)>new Date(g.last)) g.last=it.t; });
   var ordre={grave:0,surveiller:1,info:2}, arr=Object.keys(groups).map(function(k){return groups[k];}).sort(function(a,b){return ordre[a.x.niveau]-ordre[b.x.niveau]||b.n-a.n;});
   var nbG=arr.filter(function(g){return g.x.niveau==='grave';}).length, nbS=arr.filter(function(g){return g.x.niveau==='surveiller';}).length;
-  var etat = nbG? ['#ef5350','🔴 À traiter maintenant'] : nbS? ['#ff9800','🟠 À surveiller'] : ['#66bb6a','🟢 Tout va bien'];
+  var etat = nbG? ['#ef5350','🔴 À traiter maintenant'] : nbS? ['#ff9800','🟠 À surveiller'] : incomplet? ['#ff9800','🟠 État inconnu : une partie des erreurs n’a pas pu être lue'] : ['#66bb6a','🟢 Tout va bien'];
   var h='<div class="lx-clair" style="margin-bottom:18px;padding:14px;border-radius:12px;background:var(--bg2);border:1px solid var(--border);border-left:4px solid '+etat[0]+'">';
   h+='<div style="font-weight:800;font-size:15px;color:'+etat[0]+';margin-bottom:4px">'+etat[1]+'</div>';
-  h+='<div style="font-size:12px;color:var(--text3);margin-bottom:10px">Résumé en clair des dernières 24 h'+(arr.length?'':' : aucune erreur.')+'</div>';
+  h+='<div style="font-size:12px;color:var(--text3);margin-bottom:10px">Résumé en clair des dernières 24 h'+(arr.length?'':(incomplet?' : lecture impossible, réessayez.':' : aucune erreur.'))+'</div>';
   var coul={grave:'#ef5350',surveiller:'#ff9800',info:'#9e9e9e'}, lib={grave:'Grave',surveiller:'À surveiller',info:'Sans gravité'};
   // 2026-10-15 : seuls les points utiles (grave / à surveiller) sont listés ; le « sans gravité » est replié
   var _info=arr.filter(function(g){return g.x.niveau==='info';}); arr=arr.filter(function(g){return g.x.niveau!=='info';});
@@ -2726,7 +2726,7 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
   var color1h = total1h>0 ? '#ef5350' : '#9e9e9e';
   var color24h = total24h>0 ? '#ff9800' : '#9e9e9e';
   var h='';
-  try{ h+=_lxMonitoringEnClair(serverErrs, publicErrs, recent); }catch(_e){}
+  try{ h+=_lxMonitoringEnClair(serverErrs, publicErrs, recent, !!(echecs['pages publiques']||echecs['erreurs du serveur'])); }catch(_e){}
   // Queue des demandes envoyées à Claude (visible depuis tel)
   fixQueue = fixQueue || [];
   if(fixQueue.length > 0){
