@@ -3812,7 +3812,7 @@ function openD(id){
   h+='<div class="dp-field"><span class="k">Gratuit\u00e9</span><span class="v"><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="dpFree" '+(s.isFree?'checked':'')+'> <span style="font-weight:700;color:'+(s.isFree?'var(--green)':'var(--text2)')+'">Plan offert'+(s.isFree?' \u2705':'')+'</span></label></span></div>';
   h+='<div style="display:flex;gap:8px;margin-top:8px">';
   h+='<div style="flex:1"><label style="font-size:11px;color:var(--text2);display:block;margin-bottom:3px">Plan offert</label><select id="dpFreePlan" style="width:100%;padding:6px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);color:var(--text);font-size:13px"><option value="essential"'+(s.plan==="essential"?" selected":"")+'>Essentiel</option><option value="pro"'+(s.plan==="pro"?" selected":"")+'>Pro</option></select></div>';
-  h+='<div style="flex:1"><label style="font-size:11px;color:var(--text2);display:block;margin-bottom:3px">Dur\u00e9e</label><select id="dpFreeDur" style="width:100%;padding:6px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);color:var(--text);font-size:13px"><option value="unlimited"'+((!s.freeUntil)?" selected":"")+'>Illimit\u00e9e</option><option value="1m">1 mois</option><option value="3m">3 mois</option><option value="6m">6 mois</option><option value="1y">1 an</option></select></div>';
+  h+='<div style="flex:1"><label style="font-size:11px;color:var(--text2);display:block;margin-bottom:3px">Dur\u00e9e</label><select id="dpFreeDur" style="width:100%;padding:6px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);color:var(--text);font-size:13px">'+(s.isFree&&s.freeUntil?(lxOffreEnCours(s)?'<option value="garder" selected>Garder la date actuelle ('+saEsc(fmtD(s.freeUntil))+')</option>':'<option value="" selected>Terminée le '+saEsc(fmtD(s.freeUntil))+' : choisir une durée</option>'):'')+'<option value="unlimited"'+(s.isFree&&s.freeUntil?"":" selected")+'>Illimit\u00e9e</option><option value="1m">1 mois</option><option value="3m">3 mois</option><option value="6m">6 mois</option><option value="1y">1 an</option></select></div>';
   h+='</div>';
   h+='<button class="dp-btn success" style="margin-top:8px;width:100%" data-lx-click="saveFreePlan(&#39;'+s.id+'&#39;)">💾 Enregistrer le plan offert</button>';
   h+='</div>';
@@ -6244,8 +6244,11 @@ async function saveFreePlan(id){
   var isFree=document.getElementById("dpFree").checked;
   var plan=document.getElementById("dpFreePlan").value;
   var dur=document.getElementById("dpFreeDur").value;
-  var freeUntil=null;
-  if(isFree&&dur!=="unlimited"){
+  var freeUntil=null, _sD=gSalon(id);
+  if(isFree&&!dur){ (await lxAlert("Choisissez la durée du plan offert.")); return; }
+  if(isFree&&dur==="garder") freeUntil=_sD&&_sD.freeUntil?String(_sD.freeUntil).slice(0,10):null; // 26/12/2026 (revue, n° 8) : la date en cours n'est plus effacée
+  if(isFree&&dur==="garder"&&!freeUntil){ (await lxAlert("Date actuelle introuvable : choisissez une durée.")); return; }
+  if(isFree&&dur!=="unlimited"&&dur!=="garder"){
     var d=new Date();
     if(dur==="1m")d.setMonth(d.getMonth()+1);
     else if(dur==="3m")d.setMonth(d.getMonth()+3);
