@@ -3648,8 +3648,9 @@ function emApercuConfirmer(html, n){
 async function emEnvoyerUn(charge){
   for(var k=0;;k++){
     var r; try{ r=await fetch("/api/email/custom",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+(await lxAdminJeton())},body:JSON.stringify(charge)}); }catch(e){ return {ok:false,raison:"réponse non reçue, à vérifier"}; }
-    if(r.ok) return {ok:true};
-    if(r.status!==429||k>=4){ var j=await r.json().catch(function(){return {};}); return {ok:false,raison:String(j.error||("erreur "+r.status)).slice(0,120)}; }
+    var j=await r.json().catch(function(){return null;});
+    if(r.ok&&j&&j.success===true) return {ok:true}; // 27/12/2026 (M2) : le serveur répond 200 avec success:false quand l'envoi est refusé
+    if(r.status!==429||k>=4) return {ok:false,raison:String((j&&j.error)||(r.ok?"envoi non confirmé par le serveur, à vérifier":"erreur "+r.status)).slice(0,120)};
     await new Promise(function(f){ setTimeout(f,21000); });
   }
 }
@@ -3661,16 +3662,16 @@ async function asGroupe(action){
     var corps=mod?((await lxConfirm("Envoyer le modèle « "+mod.nom+" » tel quel ?\n\n"+mod.corps.slice(0,400)))?mod.corps:null):(await lxSaisie("Message ({nom} = nom de l’établissement, {prenom} = prénom du gérant).\nMise en forme, une par ligne : « - » liste · « ! » encadré · « @ » pastille sous le titre · [Texte du bouton](https://…) · **gras**.\nLa signature « Alexandre, fondateur de Luxyra » est ajoutée automatiquement.","",{multiligne:true,titre:"Message"})); if(!corps) return;
     var _ex=L[0]||{}, _txEx=corps.replace(/\{nom\}/g,_ex.nom||"").replace(/\{prenom\}/g,_ex.gerantPrenom||"");
     if(!(await emApercuConfirmer(saMailLuxyra(sujet,_txEx), L.length))) return;
-    var ok=0, ko=0, koN=[];
+    var ok=0, ko=0, koN=[], okN=[];
     for(var i=0;i<L.length;i++){ var s=L[i]; if(!s.email){ko++;koN.push((s.nom||s.id)+" (pas d'e-mail)");continue;}
       var txt=corps.replace(/\{nom\}/g,s.nom).replace(/\{prenom\}/g,s.gerantPrenom||"");
       var env=await emEnvoyerUn({to:s.email,toName:s.nom,salonName:"Luxyra",salonEmail:"support@luxyra.fr",subject:sujet,htmlContent:saMailLuxyra(sujet,txt),textContent:saMailTexte(txt)});
-      if(env.ok) ok++; else { ko++; koN.push((s.nom||s.id)+" ("+env.raison+")"); }
+      if(env.ok){ ok++; okN.push(s.nom||s.id); } else { ko++; koN.push((s.nom||s.id)+" ("+env.raison+")"); }
       // 26/12/2026 (revue, n° 10) : l'historique ne dit « e-mail » que si l'envoi a été accepté
       try{ await _sb.from("admin_notes_salons").insert({salon_id:s.id,type:env.ok?"email":"autre",note:(env.ok?"Email groupé : ":"E-mail NON envoyé ("+env.raison+") : ")+sujet,auteur:"admin"}); }catch(e){}
       if(i<L.length-1) await new Promise(function(r){setTimeout(r,3200);}); // 19 envois par minute au plus
     }
-    await lxJournal("EMAIL_GROUPE",{cible:"salons:"+L.length,details:{sujet:sujet,envoyes:ok,echecs:ko,salons:L.map(function(x){return x.nom;}).slice(0,50)}});
+    await lxJournal("EMAIL_GROUPE",{cible:"salons:"+L.length,details:{sujet:sujet,envoyes:ok,echecs:ko,salons:okN.slice(0,50),non_envoyes:koN.slice(0,30)}}); // 27/12/2026 (M2) : « salons » = réellement envoyés
     (await lxAlert("✉️ "+ok+" envoyé(s)"+(ko?", "+ko+" échec(s)\n\n❌ "+koN.slice(0,30).join(", "):""))); return;
   }
   if(action==="sms"){
