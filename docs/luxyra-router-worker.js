@@ -3549,9 +3549,10 @@ async function handleAdminStripe(request, env) {
       if (salon.stripe_subscription_id) {
         const s = await stripeAPI(env, `subscriptions/${salon.stripe_subscription_id}?expand[]=discounts`, null, "GET");
         if (s && s.id) {
-          const remises = (Array.isArray(s.discounts) ? s.discounts : []).filter((d) => d && typeof d === "object").map((d) => ({ nom: d.coupon?.name || d.source?.coupon?.name || "", pct: d.coupon?.percent_off || d.source?.coupon?.percent_off || null, montant: d.coupon?.amount_off ? saEur(d.coupon.amount_off) : null, fin: d.end ? new Date(d.end * 1000).toISOString().slice(0, 10) : null }));
+          const _remIll = await saRemisesCompleter(env, [s]);
+          const remises = saRemises(s).map((d) => ({ nom: saCouponDe(d)?.name || "", pct: saCouponDe(d)?.percent_off || null, montant: saCouponDe(d)?.amount_off ? saEur(saCouponDe(d).amount_off) : null, fin: d.end ? new Date(d.end * 1000).toISOString().slice(0, 10) : null }));
           res.abonnement = {
-            id: s.id, statut: s.status, forfait: saPlanDuPrix(s.items?.data?.[0]?.price?.id), mensuel: saEur(saMontantMensuel(s)),
+            id: s.id, statut: s.status, forfait: saPlanDuPrix(s.items?.data?.[0]?.price?.id), mensuel: _remIll ? null : saEur(saMontantMensuel(s)), pause: saPauseDe(s),
             fin_periode: s.current_period_end ? new Date(s.current_period_end * 1000).toISOString().slice(0, 10) : (s.items?.data?.[0]?.current_period_end ? new Date(s.items.data[0].current_period_end * 1000).toISOString().slice(0, 10) : null),
             annule_fin_periode: !!s.cancel_at_period_end, essai_jusqu: s.trial_end ? new Date(s.trial_end * 1000).toISOString().slice(0, 10) : null, remises,
           };
@@ -3618,16 +3619,63 @@ async function handleAdminStripe(request, env) {
       await saLog(env, op === "reprendre" ? "STRIPE_REPRISE" : "STRIPE_ANNULATION_FIN_PERIODE", salon.id, `par ${admin}${motif ? " — " + motif : ""}`);
       return jsonResponse({ ok: true });
     }
+    // 27/12/2026 (M3, M4) : état du prélèvement (pause) et factures déjà émises, non payées — lecture seule
+    if (op === "etat_facturation") {
+      if (!subId) return jsonResponse({ ok: true, sans_abonnement: true, pause: null, factures_ouvertes: [] });
+      const s = await stripeAPI(env, `subscriptions/${encodeURIComponent(subId)}`, null, "GET");
+      if (!s?.id) return jsonResponse({ error: "Stripe : " + (s?.error?.message || "abonnement illisible") }, 502);
+      const inv = await stripeAPI(env, `invoices?subscription=${encodeURIComponent(subId)}&status=open&limit=20`, null, "GET");
+      if (!inv || !Array.isArray(inv.data)) return jsonResponse({ error: "Stripe : factures en cours illisibles" }, 502);
+      return jsonResponse({ ok: true, statut: s.status, pause: saPauseDe(s), factures_ouvertes: inv.data.filter((i) => i && i.id).map((i) => ({ id: i.id, numero: i.number || i.id, montant: saEur(i.amount_remaining != null ? i.amount_remaining : i.amount_due) })) });
+    }
+    // 27/12/2026 (M4) : annule des factures d'abonnement émises et non payées (définitif chez Stripe). Jamais un paiement en cours ou inconnu.
+    if (op === "annuler_impayees") {
+      const ids = (Array.isArray(b.factures) ? b.factures : []).map(String).filter((x) => /^in_[A-Za-z0-9_]+$/.test(x)).slice(0, 20);
+      if (!subId || !ids.length) return jsonResponse({ error: "Aucune facture à annuler" }, 400);
+      const annulees = [], echecs = [];
+      for (const id of ids) {
+        let f = await stripeAPI(env, `invoices/${id}?expand[]=payments`, null, "GET").catch(() => null);
+        if (!f?.id) f = await stripeAPI(env, `invoices/${id}`, null, "GET").catch(() => null);
+        const num = f?.number || id, _id = (v) => (typeof v === "string" ? v : (v && v.id) || null);
+        const lien = _id(f?.subscription) || _id(f?.parent?.subscription_details?.subscription);
+        let refus = !f?.id ? "facture illisible" : (lien !== subId || _id(f.customer) !== salon.stripe_customer_id) ? "facture d'un autre abonnement" : f.status !== "open" ? "facture qui n'est plus en attente de paiement" : "";
+        if (!refus) {
+          const pis = [...new Set([_id(f.payment_intent)].concat((f.payments?.data || []).map((p) => _id(p.payment?.payment_intent))).filter(Boolean))];
+          if (!pis.length && Number(f.attempt_count) > 0) refus = "paiement non identifié, à vérifier dans Stripe";
+          for (const pi of pis) {
+            const x = await stripeAPI(env, `payment_intents/${encodeURIComponent(pi)}`, null, "GET").catch(() => null);
+            if (!x?.id) refus = "paiement illisible"; else if (["processing", "succeeded", "requires_capture"].includes(x.status)) refus = "paiement en cours ou déjà reçu";
+          }
+        }
+        if (!refus) {
+          const v = await stripeAPI(env, `invoices/${id}/void`, {}, "POST", null, "lx-annuler-" + id).catch(() => null);
+          if (v?.status !== "void") refus = v?.error?.message || "annulation non confirmée";
+        }
+        if (refus) echecs.push({ id, numero: num, raison: refus });
+        else { annulees.push({ id, numero: num, montant: saEur(f.amount_remaining != null ? f.amount_remaining : f.amount_due) }); }
+        await saLog(env, refus ? "STRIPE_FACTURE_NON_ANNULEE" : "STRIPE_FACTURE_ANNULEE", salon.id, `${num}${refus ? " : " + refus : ` (${saEur(f.amount_remaining != null ? f.amount_remaining : f.amount_due)} €)`} par ${admin}${motif ? " — " + motif : ""}`);
+      }
+      return jsonResponse({ ok: !echecs.length, annulees, echecs });
+    }
     // Plan offert depuis l'admin : suspendre / reprendre la facturation Stripe (pas de facture pendant l'offre)
-    if (op === "pause_facturation" || op === "reprendre_facturation") {
+    // 27/12/2026 (m5) : la mise en pause rend l'état d'avant ; « restaurer_facturation » le remet à l'identique (mode et date de reprise)
+    if (op === "pause_facturation" || op === "reprendre_facturation" || op === "restaurer_facturation") {
       if (!subId) return jsonResponse({ ok: true, sans_abonnement: true });
-      const params = op === "pause_facturation"
-        ? { "pause_collection[behavior]": "void", ...(b.jusqu_au && /^\d{4}-\d{2}-\d{2}$/.test(String(b.jusqu_au)) ? { "pause_collection[resumes_at]": String(Math.floor(new Date(b.jusqu_au + "T00:00:00Z").getTime() / 1000)) } : {}) }
-        : { pause_collection: "" };
+      let avant = null, params = { pause_collection: "" };
+      if (op === "pause_facturation") {
+        const s0 = await stripeAPI(env, `subscriptions/${encodeURIComponent(subId)}`, null, "GET");
+        if (!s0?.id) return jsonResponse({ error: "Stripe : " + (s0?.error?.message || "abonnement illisible") }, 502);
+        avant = saPauseDe(s0);
+        params = { "pause_collection[behavior]": "void", ...(b.jusqu_au && /^\d{4}-\d{2}-\d{2}$/.test(String(b.jusqu_au)) ? { "pause_collection[resumes_at]": String(Math.floor(new Date(b.jusqu_au + "T00:00:00Z").getTime() / 1000)) } : {}) };
+      } else if (op === "restaurer_facturation" && b.avant) {
+        const m = String(b.avant.mode || ""), rep = Number(b.avant.reprise) || 0;
+        if (!["void", "keep_as_draft", "mark_uncollectible"].includes(m)) return jsonResponse({ error: "État précédent du prélèvement inconnu" }, 400);
+        if (!rep || rep * 1000 > Date.now()) params = { "pause_collection[behavior]": m, ...(rep ? { "pause_collection[resumes_at]": String(rep) } : {}) };
+      }
       const s = await stripeAPI(env, `subscriptions/${subId}`, params);
       if (!s?.id) return jsonResponse({ error: "Stripe : " + (s?.error?.message || "échec") }, 502);
-      await saLog(env, op === "pause_facturation" ? "STRIPE_FACTURATION_SUSPENDUE" : "STRIPE_FACTURATION_REPRISE", salon.id, `${b.jusqu_au ? "jusqu'au " + b.jusqu_au + " " : ""}par ${admin}${motif ? " — " + motif : ""}`);
-      return jsonResponse({ ok: true });
+      await saLog(env, { pause_facturation: "STRIPE_FACTURATION_SUSPENDUE", reprendre_facturation: "STRIPE_FACTURATION_REPRISE", restaurer_facturation: "STRIPE_FACTURATION_REMISE_COMME_AVANT" }[op], salon.id, `${b.jusqu_au ? "jusqu'au " + b.jusqu_au + " " : ""}par ${admin}${motif ? " — " + motif : ""}`);
+      return jsonResponse({ ok: true, avant });
     }
     if (op === "relancer_facture") {
       const inv = await stripeAPI(env, `invoices/${encodeURIComponent(String(b.facture_id || ""))}`, null, "GET");
