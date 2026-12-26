@@ -3568,7 +3568,7 @@ function asLignes(L){
 function asExport(selection){
   var L=selection?asSelection():asFiltrer();
   var cols=["Nom","Ville","CP","Adresse","Email","Téléphone","SIRET","Forme","Gérant","Forfait","Offert","Statut","Fin essai","Étape","Étiquettes","Rappel","Clients","Collaborateurs","Tickets 30 j","CA 30 j","Dernier ticket","Crédits SMS","Créé le"];
-  var q=function(v){ v=(v==null?"":String(v)); return '"'+v.replace(/"/g,'""')+'"'; };
+  var q=lxCsv;
   var rows=[cols.map(q).join(";")];
   L.forEach(function(s){ var su=asSuivi(s.id), hh=_salonHealthOf(s.id)||{};
     rows.push([s.nom,s.ville,s.cp,s.adresse,s.email,s.tel,s.siret,s.formeJur,(s.gerantPrenom+" "+s.gerantNom).trim(),s.plan,s.isFree?"oui":"",s.status,s.trialEnd?lxJourParis(s.trialEnd):"",ETAPES[su.etape]||su.etape,(su.etiquettes||[]).join(", "),su.rappel_le||"",s.clients,s.collabs,hh.tickets_30d||0,String(hh.ca_30d||0).replace(".",","),hh.last_ticket||"",s.smsCredits,s.created?lxJourParis(s.created):""].map(q).join(";")); });
@@ -3577,6 +3577,9 @@ function asExport(selection){
   // 03/11 (audit RGPD panel, mineur) : export des coordonnées des établissements noté au journal admin
   try{ _sb.rpc("admin_journal",{p_action:"EXPORT_CSV_ETABLISSEMENTS",p_cible:"salons",p_details:L.length+" établissement(s) exporté(s)"+(selection?" (sélection)":"")}); }catch(eJ){}
 }
+// 26/12/2026 (revue, n° 65) : cellule d'un fichier CSV. Une valeur qui commence par = + - @ (ou tabulation, retour) serait exécutée comme
+// une formule par le tableur : elle est précédée d'une apostrophe. Les nombres (« -12,50 ») restent des nombres.
+function lxCsv(v){ v=(v==null?"":String(v)); if(/^\s*[=+\-@\t\r]/.test(v)&&!/^-?\d+([.,]\d+)?$/.test(v)) v="'"+v; return '"'+v.replace(/"/g,'""')+'"'; }
 // 26/12/2026 : e-mails aux établissements dans le style Luxyra (même gabarit que lxMailLayout du worker : en-tête noir et or, logo,
 // mentions de l'expéditeur). Le texte se saisit comme avant ; quatre mises en forme facultatives, une par ligne :
 //   « - » liste à puces · « ! » encadré · « @ » pastille sous le titre · « [Texte du bouton](https://…) » bouton. **gras** partout.
@@ -5944,13 +5947,15 @@ async function saExportFactures(){
   var d=await saApi({op:"factures",mois:m.trim()});
   if(d.error){ (await lxAlert("❌ "+d.error)); return; }
   var L=d.factures||[]; if(!L.length){ (await lxAlert("Aucune facture sur cette période.")); return; }
-  var q=function(v){ v=(v==null?"":String(v)); return '"'+v.replace(/"/g,'""')+'"'; };
+  var q=lxCsv;
   var cols=["Date","Numéro","Établissement","Email","Statut","HT","TVA","TTC","Payé","Remboursé","Lien PDF"];
-  var rows=[cols.map(q).join(";")].concat(L.map(function(f){ return [f.date,f.numero,f.salon,f.email,f.statut,String(f.ht).replace(".",","),String(f.tva).replace(".",","),String(f.ttc).replace(".",","),String(f.paye).replace(".",","),String(f.rembourse).replace(".",","),f.pdf].map(q).join(";"); }));
+  var rows=[cols.map(q).join(";")].concat(L.map(function(f){ return [f.date,f.numero,f.salon,f.email,f.statut,String(f.ht).replace(".",","),String(f.tva).replace(".",","),String(f.ttc).replace(".",","),String(f.paye).replace(".",","),f.rembourse===null?"à vérifier":String(f.rembourse).replace(".",","),f.pdf].map(q).join(";"); }));
   var tot=L.reduce(function(a,f){return a+(Number(f.paye)||0)-(Number(f.rembourse)||0);},0);
-  rows.push(["","","","","TOTAL encaissé net","","","","",String(Math.round(tot*100)/100).replace(".",","),""].map(q).join(";"));
+  var inc=L.filter(function(f){ return f.rembourse===null; }).length; // 26/12/2026 (revue, n° 17) : paiement non retrouvé chez Stripe = signalé, jamais compté pour zéro en silence
+  rows.push(["","","","","TOTAL encaissé net"+(inc?" (hors "+inc+" remboursement(s) à vérifier)":""),"","","","",String(Math.round(tot*100)/100).replace(".",","),""].map(q).join(";"));
   var blob=new Blob(["﻿"+rows.join("\r\n")],{type:"text/csv;charset=utf-8"});
   var a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="luxyra-factures-"+(m.trim()||"12-mois")+".csv"; a.click();
+  if(inc||d.remboursements_incomplets) (await lxAlert("Fichier créé, à compléter à la main :\n\n"+(inc?"• "+inc+" facture(s) dont le paiement n’a pas été retrouvé chez Stripe : colonne « Remboursé » marquée « à vérifier ».\n":"")+(d.remboursements_incomplets?"• Plus de 1 000 remboursements sur la période : la liste peut être incomplète. Exportez mois par mois.":"")));
 }
 
 // --- Recherche globale (Ctrl+K) ---
