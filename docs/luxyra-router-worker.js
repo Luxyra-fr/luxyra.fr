@@ -3244,7 +3244,7 @@ async function handleAdminBrevoEmails(request, env, url) {
 // GITHUB ACTIONS — SAUVEGARDE DE NUIT, TEST DE RESTAURATION, DÉPLOIEMENT DU WORKER (2026-10-15)
 // GET /api/admin/github-actions[?refresh=1] — admin seulement. Jeton GitHub en LECTURE SEULE dans la variable
 // secrète GITHUB_TOKEN_RO (jeton « fine-grained », dépôt Luxyra-fr/luxyra.fr, permission Actions : Read-only).
-// Sans jeton : { connecte: false } (le panneau affiche la marche à suivre). Cache 5 min. Jamais d'écriture.
+// 26/12/2026 (n° 47) : dépôt public, lecture sans jeton ; le jeton est facultatif (quota plus élevé). Jamais d'écriture.
 // ============================================================
 const LX_GH_REPO = "Luxyra-fr/luxyra.fr";
 const LX_GH_WORKFLOWS = [
