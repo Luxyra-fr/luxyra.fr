@@ -1854,7 +1854,7 @@ function chatInstallerClavier(){
     if(!chatEstPage()||window.CHAT_VUE!=='boite') return;
     if(e.ctrlKey||e.metaKey||e.altKey) return;
     var a=document.activeElement; if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
-    if(document.getElementById('kbModal')||document.getElementById('chatRtModal')) return;
+    if(lxCoucheDessus()) return;
     var k=e.key;
     if(k==='j'||k==='k'){
       e.preventDefault();
@@ -4028,13 +4028,24 @@ function toggleDrawerFull(){
   if(btn)btn.textContent=ov.classList.contains("fullscreen")?"⛶":"⛶";
   if(btn)btn.title=ov.classList.contains("fullscreen")?"Réduire":"Plein écran";
 }
-// Escape ferme le drawer ou la modale
+// 26/12/2026 (revue, n° 58) : Échap ferme SEULEMENT la couche du dessus (fenêtre, recherche, puis fiche), partout.
+function lxCoucheDessus(){
+  var L=[].slice.call(document.querySelectorAll('#lxMfa,#lxAdminModal,#lxRech,#lxErrorDetailModal,#kbModal,#chatRtModal,#lxModalArea .mbg,body > .mbg,[data-lx-click^="lxFermerSiFond"],[role="dialog"][aria-label="Aperçu de l’e-mail"],#detailOverlay.open'));
+  L=L.filter(function(x){ return getComputedStyle(x).display!=='none'; }).map(function(x,i){ return {x:x,z:Number(getComputedStyle(x).zIndex)||0,i:i}; });
+  L.sort(function(a,b){ return a.z-b.z||a.i-b.i; }); return L.length?L[L.length-1].x:null;
+}
 document.addEventListener('keydown',function(e){
-  if(e.key==='Escape'){
-    var ov=document.getElementById("detailOverlay");
-    if(ov&&ov.classList.contains("open"))closeDetail();
-  }
-});
+  if(e.key!=='Escape') return;
+  var x=lxCoucheDessus(); if(!x) return;
+  if(x.getAttribute('aria-label')==='Aperçu de l’e-mail') return; // cette fenêtre traite elle-même Échap
+  e.preventDefault(); e.stopImmediatePropagation();
+  if(x.id==='lxMfa') return; // connexion et signature de l'attestation : boutons de la fenêtre seulement, comme avant
+  if(x.id==='lxAdminModal') _lxAdminCloseModal();
+  else if(x.id==='detailOverlay') closeDetail();
+  else if(x.id==='lxErrorDetailModal') lxCloseErrorDetail();
+  else if(x.closest('#lxModalArea')) closeMod();
+  else x.remove();
+},true);
 
 // 03/11/2026 (audit E I2) : deleteSalonCascade / confirmDeleteSalon retirées : la suppression d’un établissement
 // ne se fait plus depuis le navigateur (droit d’exécution de admin_delete_salon_cascade retiré à « authenticated »).
@@ -4468,7 +4479,6 @@ function toast(msg, type){
     setTimeout(function(){ t.style.opacity='0'; setTimeout(function(){ if(t.parentNode) t.parentNode.removeChild(t); },300); }, type==='error'?6000:3200);
   }catch(_){}
 }
-document.addEventListener('keydown',function(e){ if(e.key==='Escape' && document.getElementById('lxAdminModal')) _lxAdminCloseModal(); });
 
 function rMigrations(){
   var h='<div class="topbar" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px"><h1 style="margin:0">Migrations <span>'+MIGRATIONS.length+'</span></h1>';
@@ -6019,9 +6029,8 @@ async function lxRechercher(q){
 }
 document.addEventListener("keydown",function(e){
   if((e.ctrlKey||e.metaKey)&&String(e.key).toLowerCase()==="k"){ e.preventDefault(); lxRechercheOuvrir(); }
-  // lot A E8 : « / » ouvre la recherche (hors champ de saisie)
-  if(e.key==="/"&&!e.ctrlKey&&!e.metaKey&&!e.altKey){ var t=e.target||{}; var tag=String(t.tagName||'').toLowerCase(); if(tag!=='input'&&tag!=='textarea'&&tag!=='select'&&!t.isContentEditable&&!document.getElementById('lxRech')&&!document.getElementById('lxAdminModal')){ e.preventDefault(); lxRechercheOuvrir(); } }
-  if(e.key==="Escape"){ var r=document.getElementById("lxRech"); if(r) r.remove(); }
+  // lot A E8 : « / » ouvre la recherche (hors champ de saisie) ; 26/12/2026 (revue, n° 59) : dans une conversation, il ouvre les réponses types
+  if(e.key==="/"&&!e.ctrlKey&&!e.metaKey&&!e.altKey){ var t=e.target||{}; var tag=String(t.tagName||'').toLowerCase(); if(tag!=='input'&&tag!=='textarea'&&tag!=='select'&&!t.isContentEditable&&!lxCoucheDessus()&&!(chatEstPage()&&window.CHAT_VUE==='boite'&&window.CHAT_ACTIVE)){ e.preventDefault(); lxRechercheOuvrir(); } }
 });
 
 // === SIRET : appliquer les informations officielles à la fiche (2026-10-09) ===
