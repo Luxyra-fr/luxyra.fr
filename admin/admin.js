@@ -4045,23 +4045,40 @@ async function lxFermerSalon(id){
 // 26/12/2026 (revue, n° 6 et 41) : suspendre dit ce qui arrive à l'abonnement et propose de mettre le prélèvement en pause.
 async function lxSuspendre(id){
   var s=gSalon(id); if(!s||!_online) return;
-  var pause=false, suites=["L’établissement n’aura plus accès à l’application."];
+  var pause=false, suites=["L’établissement n’aura plus accès à l’application."], etat=null, ouvertes=[], oc={titre:"Suspendre le compte",ok:"Suspendre",danger:true};
   if(s.stripeSub){
+    etat=await lxPrelevementEtat(id); ouvertes=etat.factures_ouvertes||[];
     var ch=await lxChoix("« "+s.nom+" » a un abonnement en cours. Que faire du prélèvement pendant la suspension ?",[["pause","Suspendre et mettre le prélèvement en pause (conseillé)"],["non","Suspendre seulement : le prélèvement continue"]],{titre:"Suspendre le compte"});
     if(ch===null) return; pause=(ch==="pause");
-    suites.push(pause?"Le prélèvement de l’abonnement est mis en pause : aucune facture jusqu’à la réactivation.":"Le prélèvement de l’abonnement CONTINUE : l’établissement paiera sans avoir accès à l’application.");
+    suites.push(pause?"Le prélèvement est mis en pause : les prochaines factures de l’abonnement sont annulées jusqu’à la réactivation, pas reportées.":"Le prélèvement de l’abonnement CONTINUE : l’établissement paiera sans avoir accès à l’application.");
+    // 27/12/2026 (M4) : la pause ne concerne pas une facture déjà émise, que Stripe continue de présenter
+    var liste=ouvertes.map(function(f){ return f.numero+" ("+saE(f.montant)+")"; }).join(", "), plu=ouvertes.length>1;
+    if(ouvertes.length){
+      suites.push((plu?"Factures déjà émises et impayées : ":"Facture déjà émise et impayée : ")+liste+". "+(pause?"La pause ne "+(plu?"les":"la")+" concerne pas : ":"")+"Stripe continue d’essayer de "+(plu?"les":"la")+" prélever.");
+      oc.option="Annuler aussi "+(plu?"les factures impayées":"la facture impayée")+" en cours : "+liste+". Définitif, la somme ne sera plus réclamée.";
+    } else if(pause) suites.push(etat.error?"Les factures en cours n’ont pas pu être lues. Une facture déjà émise et impayée n’est pas concernée par la pause : Stripe continue d’essayer de la prélever.":"Aucune facture impayée en cours.");
     suites.push("Un paiement reçu ne rouvre pas le compte : seule la réactivation depuis cette fiche le fait.");
   }
-  if(s.status==="trial"&&s.modeCaisse==="test") suites.push("Sa caisse de test passera en caisse réelle, sans retour possible.");
-  if(!(await lxConfirm("Suspendre le compte de « "+s.nom+" » ?\n\n"+suites.join("\n\n"),{titre:"Suspendre le compte",ok:"Suspendre",danger:true}))) return;
-  if(pause){ var p=await saApi({op:"pause_facturation",salon_id:id,jusqu_au:"",motif:"suspension du compte (admin)"}).catch(function(e){ return {error:"service injoignable ("+(e&&e.message||e)+")"}; }); if(p.error){ (await lxAlert("Compte non suspendu : la mise en pause du prélèvement n’est pas confirmée.\n\n"+p.error)); return; } }
+  if(s.status==="trial"&&s.modeCaisse==="test") suites.push("Sa caisse de test passera en caisse réelle, sans retour possible, même si l’essai est rouvert ensuite.");
+  if(!(await lxConfirm("Suspendre le compte de « "+s.nom+" » ?\n\n"+suites.join("\n\n"),oc))) return;
+  var p=null;
+  if(pause){ p=await saApi({op:"pause_facturation",salon_id:id,jusqu_au:"",motif:"suspension du compte (admin)"}).catch(function(e){ return {error:"service injoignable ("+(e&&e.message||e)+")"}; }); if(p.error){ (await lxAlert("Compte non suspendu : la mise en pause du prélèvement n’est pas confirmée.\n\n"+p.error)); lxPrelevementCharger(id); return; } }
   try{ await saMaj("salons",{status:"suspended"},id,["status"],"SUSPEND",s.stripeSub?(pause?"prélèvement mis en pause":"prélèvement maintenu"):""); }
   catch(e){
     var suite="";
-    if(pause){ var ra=await lxFacturationReprendre(s); suite=ra.error?"\n\nLe prélèvement est resté en pause : reprenez-le dans Stripe ("+ra.error+").":"\n\nLe prélèvement a été remis comme avant."; }
-    (await lxAlert("Compte non suspendu : "+(e&&e.message||e)+suite)); return;
+    if(pause){ // 27/12/2026 (m5) : remis exactement comme avant (une pause déjà en place reste en place, avec sa date)
+      var ra=await saApi({op:"restaurer_facturation",salon_id:id,avant:p.avant||null,motif:"suspension non enregistrée (admin)"}).catch(function(er){ return {error:"service injoignable ("+(er&&er.message||er)+")"}; });
+      suite=ra.error?"\n\nLe prélèvement n’a pas pu être remis comme avant ("+ra.error+"). Vérifiez-le sur la fiche.":p.avant?"\n\nLe prélèvement était déjà en pause"+(p.avant.reprise_le?" jusqu’au "+fmtD(p.avant.reprise_le):"")+" : cette pause est rétablie.":"\n\nLe prélèvement a été remis comme avant : il continue.";
+    }
+    (await lxAlert("Compte non suspendu : "+(e&&e.message||e)+suite)); lxPrelevementCharger(id); return;
   }
-  (await lxAlert("Compte suspendu."+(s.stripeSub?(pause?" Prélèvement en pause.":" Le prélèvement continue."):"")));
+  var fact="";
+  if(oc.coche&&ouvertes.length){
+    var an=await saApi({op:"annuler_impayees",salon_id:id,factures:ouvertes.map(function(f){return f.id;}),motif:"suspension du compte (admin)"}).catch(function(e){ return {error:"service injoignable ("+(e&&e.message||e)+")"}; });
+    if(an.error) fact="\n\nFacture impayée NON annulée : "+an.error;
+    else fact=((an.annulees||[]).length?"\n\nFacture annulée : "+an.annulees.map(function(f){return f.numero;}).join(", ")+".":"")+((an.echecs||[]).length?"\n\nFacture NON annulée : "+an.echecs.map(function(f){return f.numero+" ("+f.raison+")";}).join(", ")+".":"");
+  }
+  (await lxAlert("Compte suspendu."+(s.stripeSub?(pause?" Prélèvement en pause.":" Le prélèvement continue."):"")+fact));
   await loadData(); render(); openD(id);
 }
 // 27/12/2026 (M3, M4) : état du prélèvement relu chez Stripe : {pause, factures_ouvertes, statut} ou {error}
@@ -4407,10 +4424,12 @@ function lxAdminConfirm(message, opts){
       + '<button id="'+noId+'" style="flex:1;padding:12px;font-family:Georgia,serif;font-size:13px;letter-spacing:1.5px;text-transform:uppercase;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);color:#fff;border-radius:8px;cursor:pointer">Annuler</button>'
       + '<button id="'+okId+'" style="flex:'+(opts.okFlex||"2")+';padding:12px;font-family:Georgia,serif;font-size:13px;letter-spacing:1.5px;text-transform:uppercase;background:'+okBg+';border:none;border-radius:8px;cursor:pointer;font-weight:700">'+(opts.okLabel||"Confirmer")+'</button>'
       + '</div>';
+    // 27/12/2026 (M4) : option facultative, décochée ; lue dans opts.coche après « Confirmer »
+    if(opts.option) body+='<label style="display:flex;gap:10px;align-items:flex-start;text-align:left;font-size:13px;line-height:1.5;color:#f0e6c8;margin:12px 0 4px;padding:10px 12px;border:1px solid rgba(212,168,67,.35);border-radius:8px;cursor:pointer"><input type="checkbox" id="'+okId+'_c" style="margin-top:3px;flex:none"><span>'+escHtml(opts.option)+'</span></label>';
     _lxAdminOpenModal(_lxAdminShellHtml({surtitle:opts.surtitle||"Confirmation requise",title:opts.title||"Action",body:body,footer:footer,color:color}));
     setTimeout(function(){
       var ok=document.getElementById(okId), no=document.getElementById(noId);
-      if(ok)ok.onclick=function(){window._lxDlgAnnule=null;_lxAdminCloseModal();resolve(true);};
+      if(ok)ok.onclick=function(){var c=document.getElementById(okId+"_c");opts.coche=!!(c&&c.checked);window._lxDlgAnnule=null;_lxAdminCloseModal();resolve(true);};
       if(no)no.onclick=function(){window._lxDlgAnnule=null;_lxAdminCloseModal();resolve(false);};
     },10);
     window._lxDlgAnnule=function(){resolve(false);};
@@ -4424,7 +4443,7 @@ window.lxAdminConfirm = lxAdminConfirm;
 // lxConfirm(msg[, {ok, titre, danger}]) -> Promise<boolean>   (fond / Échap = false)
 // lxChoix(msg, [[valeur, libellé], …][, {titre}]) -> Promise<valeur|null>   (remplace les prompt() numériques)
 function lxAlert(msg, o){ o=o||{}; return lxAdminAlert(String(msg==null?'':msg),{title:o.titre||'Information',surtitle:o.surtitre||'Luxyra Admin',color:o.couleur}); }
-function lxConfirm(msg, o){ o=o||{}; return lxAdminConfirm(String(msg==null?'':msg),{title:o.titre||'Confirmation',okLabel:o.ok||'Confirmer',danger:!!o.danger,surtitle:o.surtitre}); }
+function lxConfirm(msg, o){ o=o||{}; var p={title:o.titre||'Confirmation',okLabel:o.ok||'Confirmer',danger:!!o.danger,surtitle:o.surtitre,option:o.option}; return lxAdminConfirm(String(msg==null?'':msg),p).then(function(v){ o.coche=!!(v&&p.coche); return v; }); }
 function lxChoix(msg, choix, o){
   o=o||{};
   return new Promise(function(resolve){
