@@ -3275,7 +3275,7 @@ function lxCohortesHtml(o){
     ['m1','m3','m6'].forEach(function(k){
       if(r[k]===null||r[k]===undefined||!n){ h+='<td style="text-align:center;padding:8px;color:var(--text3)">—</td>'; return; }
       T[k][0]+=Number(r[k]); T[k][1]+=n; var p=Math.round(Number(r[k])*100/n);
-      h+='<td style="text-align:center;padding:8px"><div title="'+saEsc(r[k])+' sur '+n+'" style="display:inline-block;padding:6px 12px;border-radius:6px;font-family:var(--mono);font-size:12px;'+heat(p)+'">'+p+' %</div></td>';
+      h+='<td style="text-align:center;padding:8px"><div title="'+saEsc(r[k])+' sur '+n+'" style="display:inline-block;padding:6px 12px;border-radius:6px;font-family:var(--mono);font-size:12px;white-space:nowrap;'+heat(p)+'">'+p+' %</div></td>';
     });
     h+='</tr>';
   });
@@ -4672,7 +4672,7 @@ function lxRevenuBloc(){
     var pct=R.total>0?Math.round(rev/R.total*100):0;
     h+='<div class="chart-bar-row"><div class="chart-bar-label">'+saEsc(p.nom)+' ('+saEsc(p.prix)+'€)</div><div class="chart-bar-track"><div class="chart-bar-fill" style="width:'+pct+'%;background:'+p.couleur+'">'+fmtM(rev)+'</div></div><div class="chart-bar-val">'+pct+'%</div></div>';
   });
-  if(reste>0.005) h+='<div style="font-size:12px;color:var(--text2);margin-top:6px">Abonnements sans établissement reconnu : '+fmtM(reste)+'</div>';
+  if(reste>0.05) h+='<div style="font-size:12px;color:var(--text2);margin-top:6px">Abonnements sans établissement reconnu : '+fmtM(reste)+'</div>';
   return h+'</div>';
 }
 function lxRevenuRendu(){ var z=document.getElementById('lxRevenuZone'); if(z) z.innerHTML=lxRevenuBloc(); }
