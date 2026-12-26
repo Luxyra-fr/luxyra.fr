@@ -3267,7 +3267,7 @@ function lxCohortesHtml(o){
   var rows=o.lignes; if(!rows.length) return '<div class="card" style="text-align:center;padding:40px;color:var(--text3)">Aucune inscription à analyser.</div>';
   function heat(p){if(p>=70)return 'background:rgba(212,175,55,.45);color:var(--gold)';if(p>=40)return 'background:rgba(212,175,55,.25)';if(p>=15)return 'background:rgba(212,175,55,.12)';return 'background:var(--bg3);color:var(--text3)';}
   var th=function(t,a){ return '<th style="text-align:'+a+';padding:10px 8px;color:var(--text3);font-weight:600">'+t+'</th>'; };
-  var h='<div class="card" style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="border-bottom:1px solid var(--border)">'+th('Mois d’inscription','left')+th('Inscrits','right')+th('Après 1 mois','center')+th('Après 3 mois','center')+th('Après 6 mois','center')+'</tr></thead><tbody>';
+  var h='<div class="card" style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="border-bottom:1px solid var(--border)">'+th('Mois','left')+th('Inscrits','right')+th('1 mois','center')+th('3 mois','center')+th('6 mois','center')+'</tr></thead><tbody>';
   var T={n:0,m1:[0,0],m3:[0,0],m6:[0,0]};
   rows.forEach(function(r){
     var n=Number(r.inscrits)||0; T.n+=n;
@@ -3280,7 +3280,7 @@ function lxCohortesHtml(o){
     h+='</tr>';
   });
   h+='<tr style="border-top:2px solid var(--gold);background:var(--bg3)"><td style="padding:12px 8px;font-weight:800;color:var(--gold)">TOTAL</td><td style="text-align:right;padding:12px 8px;font-family:var(--mono);font-weight:800;color:var(--gold)">'+T.n+'</td>'+['m1','m3','m6'].map(function(k){ return '<td style="text-align:center;padding:12px 8px;font-family:var(--mono);font-weight:800;color:var(--gold)">'+(T[k][1]?Math.round(T[k][0]*100/T[k][1])+' %':'—')+'</td>'; }).join('')+'</tr></tbody></table></div>';
-  return h+'<div style="font-size:11px;color:var(--text3);margin-top:8px;padding:0 4px">Compté sur les relevés faits le 1er de chaque mois : « Après 1 mois » = abonné payant à la fin du mois suivant l’inscription. « — » : période pas encore atteinte, ou mois sans relevé (avant mai 2026). Le total ne porte que sur les mois mesurés. Comptes de test exclus.</div>';
+  return h+'<div style="font-size:11px;color:var(--text3);margin-top:8px;padding:0 4px">Compté sur les relevés faits le 1er de chaque mois : « 1 mois » = abonné payant à la fin du mois suivant l’inscription. « — » : période pas encore atteinte, ou mois sans relevé (avant mai 2026). Le total ne porte que sur les mois mesurés. Comptes de test exclus.</div>';
 }
 
 async function loadClotures(){
