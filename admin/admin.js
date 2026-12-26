@@ -3922,7 +3922,7 @@ document.addEventListener('keydown',function(e){
 async function lxFermerSalon(id){
   var s=gSalon(id); if(!s||!_online) return;
   if(s.fermeLe){ (await lxAlert("Déjà fermé le "+new Date(s.fermeLe).toLocaleDateString("fr-FR"))); return; }
-  if(!(await lxConfirm("🔒 FERMER DÉFINITIVEMENT « "+s.nom+" » ?\n\n• Page publique et présence dans la recherche retirées\n• Réservations en ligne à venir annulées (sans message aux clients)\n• Fiches clients anonymisées\n• Accès de l'équipe coupés ; le gérant garde l'accès en lecture seule (Mode archives)\n\nCONSERVÉ 6 ANS : tickets, clôtures, signatures, journal, archives, factures.\n\nAction irréversible. Continuer ?"))) return;
+  if(!(await lxConfirm("🔒 FERMER DÉFINITIVEMENT « "+s.nom+" » ?\n\n• Page publique et présence dans la recherche retirées\n• Réservations en ligne à venir annulées (sans message aux clients)\n• Fiches clients anonymisées\n• Accès de l'équipe coupés ; le gérant garde l'accès en lecture seule (Mode archives)\n\nCONSERVÉ 6 ANS : tickets, clôtures, signatures, journal, archives, factures.\n\nAction irréversible. Continuer ?",{titre:"Fermer définitivement",ok:"Fermer définitivement",danger:true}))) return;
   var motif=(await lxSaisie("Motif de la fermeture (obligatoire) :\nex. « cessation d'activité », « compte de démonstration »"));
   if(!motif||motif.trim().length<3){ (await lxAlert("Motif obligatoire : fermeture annulée.")); return; }
   var word=(await lxSaisie("Pour confirmer, tapez exactement le nom de l'établissement :\n\n"+s.nom));
@@ -3936,12 +3936,61 @@ async function lxFermerSalon(id){
 }
 
 
+// 26/12/2026 (revue, n° 6 et 41) : suspendre dit ce qui arrive à l'abonnement et propose de mettre le prélèvement en pause.
+async function lxSuspendre(id){
+  var s=gSalon(id); if(!s||!_online) return;
+  var pause=false, suites=["L’établissement n’aura plus accès à l’application."];
+  if(s.stripeSub){
+    var ch=await lxChoix("« "+s.nom+" » a un abonnement en cours. Que faire du prélèvement pendant la suspension ?",[["pause","Suspendre et mettre le prélèvement en pause (conseillé)"],["non","Suspendre seulement : le prélèvement continue"]],{titre:"Suspendre le compte"});
+    if(ch===null) return; pause=(ch==="pause");
+    suites.push(pause?"Le prélèvement de l’abonnement est mis en pause : aucune facture jusqu’à la réactivation.":"Le prélèvement de l’abonnement CONTINUE : l’établissement paiera sans avoir accès à l’application.");
+    suites.push("Un paiement reçu ne rouvre pas le compte : seule la réactivation depuis cette fiche le fait.");
+  }
+  if(s.status==="trial"&&s.modeCaisse==="test") suites.push("Sa caisse de test passera en caisse réelle, sans retour possible.");
+  if(!(await lxConfirm("Suspendre le compte de « "+s.nom+" » ?\n\n"+suites.join("\n\n"),{titre:"Suspendre le compte",ok:"Suspendre",danger:true}))) return;
+  if(pause){ var p=await saApi({op:"pause_facturation",salon_id:id,jusqu_au:"",motif:"suspension du compte (admin)"}).catch(function(e){ return {error:"service injoignable ("+(e&&e.message||e)+")"}; }); if(p.error){ (await lxAlert("Compte non suspendu : la mise en pause du prélèvement n’est pas confirmée.\n\n"+p.error)); return; } }
+  try{ await saMaj("salons",{status:"suspended"},id,["status"],"SUSPEND",s.stripeSub?(pause?"prélèvement mis en pause":"prélèvement maintenu"):""); }
+  catch(e){
+    var suite="";
+    if(pause){ var ra=await lxFacturationReprendre(s); suite=ra.error?"\n\nLe prélèvement est resté en pause : reprenez-le dans Stripe ("+ra.error+").":"\n\nLe prélèvement a été remis comme avant."; }
+    (await lxAlert("Compte non suspendu : "+(e&&e.message||e)+suite)); return;
+  }
+  (await lxAlert("Compte suspendu."+(s.stripeSub?(pause?" Prélèvement en pause.":" Le prélèvement continue."):"")));
+  await loadData(); render(); openD(id);
+}
+// Remet la facturation dans son état normal : en pause jusqu'à la fin d'un plan offert en cours, sinon active.
+function lxFacturationReprendre(s){
+  return saApi(lxOffreEnCours(s)?{op:"pause_facturation",salon_id:s.id,jusqu_au:s.freeUntil?String(s.freeUntil).slice(0,10):"",motif:"réactivation du compte, plan offert en cours (admin)"}:{op:"reprendre_facturation",salon_id:s.id,motif:"réactivation du compte (admin)"}).catch(function(e){ return {error:"service injoignable ("+(e&&e.message||e)+")"}; });
+}
+// 26/12/2026 (revue, n° 7) : réactiver ne donne plus un compte gratuit sans limite à un ancien essai sans abonnement.
+async function lxReactiver(id){
+  var s=gSalon(id); if(!s||!_online) return;
+  var patch={status:"active"}, note="", fin=null;
+  if(s.stripeSub){
+    if(!(await lxConfirm("Réactiver le compte de « "+s.nom+" » ?\n\nL’accès à l’application est rendu. "+(lxOffreEnCours(s)?"Son plan offert reste en place"+(s.freeUntil?" jusqu’au "+fmtD(s.freeUntil):"")+" : pas de prélèvement d’ici là.":"Si le prélèvement de l’abonnement était en pause, il reprend."),{titre:"Réactiver le compte",ok:"Réactiver"}))) return;
+  } else if(lxOffreEnCours(s)){
+    if(!(await lxConfirm("Réactiver le compte de « "+s.nom+" » ?\n\nPlan offert "+(s.freeUntil?"jusqu’au "+fmtD(s.freeUntil):"sans limite de durée")+", sans abonnement.",{titre:"Réactiver le compte",ok:"Réactiver"}))) return;
+  } else {
+    var ch=[]; if(s.trialEnd&&new Date(s.trialEnd)>new Date()) ch.push(["reste","Reprendre l’essai jusqu’au "+fmtD(s.trialEnd)]);
+    ch.push([7,"Rouvrir l’essai pour 7 jours"],[14,"Rouvrir l’essai pour 14 jours"],[30,"Rouvrir l’essai pour 30 jours"],["offert","Offrir un forfait (durée à choisir dans l’onglet Abonnement)"]);
+    var v=await lxChoix("« "+s.nom+" » n’a pas d’abonnement"+(s.trialEnd&&new Date(s.trialEnd)<new Date()?" et son essai est terminé depuis le "+fmtD(s.trialEnd):"")+".\n\nComment lui rendre l’accès ?",ch,{titre:"Réactiver le compte"});
+    if(v===null) return;
+    if(v==="offert"){ window._asOngletCourant="abonnement"; openD(id); var cx=document.getElementById("dpFree"); if(cx){ cx.checked=true; cx.scrollIntoView({block:"center"}); } toast("Choisissez le forfait et la durée, puis enregistrez."); return; }
+    fin=v==="reste"?new Date(s.trialEnd):new Date(Date.now()+Number(v)*864e5);
+    if(!(await lxConfirm("Rouvrir l’essai de « "+s.nom+" » jusqu’au "+fin.toLocaleDateString("fr-FR")+" ?\n\nL’accès est rendu jusqu’à cette date. Ensuite, un abonnement sera nécessaire.",{titre:"Réactiver le compte",ok:"Rouvrir l’essai"}))) return;
+    patch={status:"trial",trial_end:fin.toISOString()}; note="essai rouvert jusqu’au "+fin.toLocaleDateString("fr-FR");
+  }
+  try{ await saMaj("salons",patch,id,["status"],"REACTIVATE",note); }catch(e){ (await lxAlert("Compte non réactivé : "+(e&&e.message||e))); return; }
+  var suite="";
+  if(s.stripeSub){ var rf=await lxFacturationReprendre(s); if(rf.error) suite="\n\nAttention : la reprise du prélèvement n’est pas confirmée ("+rf.error+"). Vérifiez l’abonnement dans la page Stripe."; }
+  (await lxAlert((fin?"Essai rouvert jusqu’au "+fin.toLocaleDateString("fr-FR")+".":"Compte réactivé.")+suite));
+  await loadData(); render(); openD(id);
+}
+
 async function actS(id,act){
   var s=gSalon(id);if(!s||!_online)return;
   try{
-  if(act==="suspend"){await saMaj("salons",{status:"suspended"},id,["status"],"SUSPEND");(await lxAlert("⛔ Établissement suspendu"));}
-  else if(act==="reactivate"){await saMaj("salons",{status:"active"},id,["status"],"REACTIVATE");(await lxAlert("✅ Établissement réactivé"));}
-  else if(act==="extend"){ return asAction(id,"essai7"); } // 2026-10-31 : une seule règle (max(aujourd'hui, fin d'essai) + 7 j) avec confirmation
+  if(act==="extend"){ return asAction(id,"essai7"); } // 2026-10-31 : une seule règle (max(aujourd'hui, fin d'essai) + 7 j) avec confirmation
   else if(act==="plan"&&s.stripeSub){ // 2026-10-09 : abonné Stripe -> le changement passe par Stripe (prix + prorata), sinon la facture ne suivait pas
     var np2=s.plan==="essential"?"pro":"essential"; if(!(await lxConfirm("Changer le forfait de "+s.nom+" en "+np2.toUpperCase()+" ? Stripe facturera la différence au prorata."))) return;
     var d2=await saApi({op:"changer_forfait",salon_id:id,plan:np2,motif:"bouton forfait admin"}); (await lxAlert(d2.error?"❌ "+d2.error:"📦 Forfait changé (Stripe + application)")); if(typeof loadData==="function") loadData(); return;
@@ -5709,10 +5758,10 @@ async function asAction(id,v){
   if(!v) return; var s=gSalon(id); if(!s) return;
   if(/^essai\d+$/.test(v)){ var j=parseInt(v.slice(5),10); if(!(await lxConfirm("Prolonger l'essai de "+s.nom+" de "+j+" jours ?"))) return; var d=new Date(Math.max(Date.now(), new Date(s.trialEnd||Date.now()).getTime())); d.setDate(d.getDate()+j);
     var _avT=s.trialEnd||null; var _rt=await _sb.rpc("admin_salon_maj",{p_id:id,p_patch:{trial_end:d.toISOString()},p_action:"TRIAL_EXTEND",p_details:"+"+j+" j"}); if(_rt.error||!_rt.data){ (await lxAlert("❌ Essai non prolongé : "+((_rt.error&&_rt.error.message)||"aucune ligne (droits ?)"))); return; } s.trialEnd=d.toISOString(); if(window._currentSub==="impayes"){ (await lxAlert("⏰ Essai prolongé jusqu'au "+d.toLocaleDateString("fr-FR"))); render(); return; } try{ await _sb.from("admin_notes_salons").insert({salon_id:id,type:"autre",note:"Essai prolongé de "+j+" j (jusqu'au "+d.toLocaleDateString("fr-FR")+")",auteur:"admin"}); }catch(e){} (await lxAlert("⏰ Essai prolongé jusqu'au "+d.toLocaleDateString("fr-FR"))); openD(id); return; }
-  if(v==="suspend"&&!(await lxConfirm("Suspendre le compte de « "+s.nom+" » ? L’établissement n'aura plus accès à l'application."))) return;
-  if(v==="reactivate"&&!(await lxConfirm("Réactiver le compte de « "+s.nom+" » ?"))) return;
+  if(v==="suspend") return lxSuspendre(id);
+  if(v==="reactivate") return lxReactiver(id);
   if(v==="reset"&&!(await lxConfirm("Envoyer à « "+s.nom+" » ("+s.email+") un lien pour choisir un nouveau mot de passe ?"))) return;
-  if(v==="plan"||v==="suspend"||v==="reactivate"||v==="reset"||v==="delete"){ return actS(id,v); }
+  if(v==="plan"||v==="reset"||v==="delete"){ return actS(id,v); }
   if(v==="fermer") return lxFermerSalon(id);
   if(v==="mois") return lxOfferMonths(id);
   if(v==="sms") return addSmsCreditsCustom(id);
