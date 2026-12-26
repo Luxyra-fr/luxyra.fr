@@ -1696,6 +1696,7 @@ async function sendChatMsg(){
   if(!i||!conv||!c) return;
   var msg=i.value.trim();
   if(!msg&&!CHAT_FICHIERS.length) return;
+  if(window._lxEnvoiSupport) return; window._lxEnvoiSupport=true; // 26/12/2026 (revue, n° 13) : un seul envoi à la fois, souris ou clavier
   var btn=document.getElementById('chatSendBtn'); if(btn) btn.disabled=true;
   try{
     if(CHAT_NOTE_MODE){
@@ -1718,7 +1719,7 @@ async function sendChatMsg(){
     chatRenderThread();
     loadChatConvs().then(function(){ chatRenderHead(); chatRenderListe(); });
   }catch(e){ (await lxAlert('Erreur envoi : '+(e&&e.message||e))); }
-  finally{ if(btn) btn.disabled=false; }
+  finally{ window._lxEnvoiSupport=false; if(btn) btn.disabled=false; }
 }
 // ---- Saisie : réponses types (« / »), variables, raccourcis, indicateur de saisie ----
 function chatAjusterHauteur(t){ if(!t) return; t.style.height='auto'; t.style.height=Math.min(180,t.scrollHeight+2)+'px'; }
@@ -5834,7 +5835,9 @@ async function asChargerSupport(id, convChoisie){
 }
 async function asRepondreSupport(id,conv){
   var t=document.getElementById("asSupRep-"+id); var msg=(t&&t.value||"").trim(); if(!msg) return;
-  var r=await _sb.from("support_messages").insert({salon_id:id,conversation_id:conv,sender:"admin",message:msg,read_by_admin:true,read_by_client:false});
+  if(window._lxEnvoiSupport) return; window._lxEnvoiSupport=true; // 26/12/2026 (revue, n° 13) : un seul envoi à la fois
+  var r; try{ r=await _sb.from("support_messages").insert({salon_id:id,conversation_id:conv,sender:"admin",message:msg,read_by_admin:true,read_by_client:false}); if(!r.error) t.value=""; }
+  catch(e){ r={error:{message:"envoi non confirmé, vérifiez la conversation avant de recommencer"}}; } finally{ window._lxEnvoiSupport=false; }
   if(r.error){ (await lxAlert("❌ "+r.error.message)); return; }
   try{ lxJournal("SUPPORT_REPONSE",{salon:id,cible:"support_conversations:"+conv,details:"Réponse envoyée (fiche établissement)"}); }catch(_){}
   // 2026-10-15 : statut « en attente du pro » et compteur posés par les déclencheurs ; une réponse humaine coupe le bot
