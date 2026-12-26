@@ -3662,9 +3662,10 @@ async function handleAdminStripe(request, env) {
     if (op === "pause_facturation" || op === "reprendre_facturation" || op === "restaurer_facturation") {
       if (!subId) return jsonResponse({ ok: true, sans_abonnement: true });
       let avant = null, params = { pause_collection: "" };
+      const s0 = await stripeAPI(env, `subscriptions/${encodeURIComponent(subId)}`, null, "GET");
+      if (!s0?.id) return jsonResponse({ error: "Stripe : " + (s0?.error?.message || "abonnement illisible") }, 502);
+      if (s0.status === "canceled") return jsonResponse({ ok: true, sans_abonnement: true }); // terminé : plus rien à mettre en pause (un plan peut être offert)
       if (op === "pause_facturation") {
-        const s0 = await stripeAPI(env, `subscriptions/${encodeURIComponent(subId)}`, null, "GET");
-        if (!s0?.id) return jsonResponse({ error: "Stripe : " + (s0?.error?.message || "abonnement illisible") }, 502);
         avant = saPauseDe(s0);
         params = { "pause_collection[behavior]": "void", ...(b.jusqu_au && /^\d{4}-\d{2}-\d{2}$/.test(String(b.jusqu_au)) ? { "pause_collection[resumes_at]": String(Math.floor(new Date(b.jusqu_au + "T00:00:00Z").getTime() / 1000)) } : {}) };
       } else if (op === "restaurer_facturation" && b.avant) {

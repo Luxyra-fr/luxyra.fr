@@ -930,14 +930,15 @@ function mrrOf(s){
 // 26/12/2026 (revue, n° 18) : revenu mensuel = abonnements facturables en cours, remises déduites, calculé par le serveur sur les
 // abonnements Stripe. Une seule valeur pour les trois écrans. (mrrOf / mrrTotal restent le tarif de la fiche, avant remise.)
 window._REVENU=null; // {t, d} ou {t, err}
-function lxRevenuPoser(d,err){ window._REVENU=d?{t:Date.now(),d:d}:{t:Date.now(),err:err||'indisponible'}; }
+window._PAUSES=null; // prélèvements en pause relevés chez Stripe (27/12/2026, M3)
+function lxRevenuPoser(d,err){ if(d&&Array.isArray(d.pauses)) window._PAUSES=d.pauses; if(d&&d.erreur){ err=d.erreur; d=null; } window._REVENU=d?{t:Date.now(),d:d}:{t:Date.now(),err:err||'indisponible'}; }
 async function lxRevenuCharger(relire){
   if(!relire&&window._REVENU&&window._REVENU.d&&Date.now()-window._REVENU.t<5*60000) return;
   if(window._REVENUload) return window._REVENUload;
   window._REVENUload=(async function(){ try{ var d=await saApi({op:"revenu"}); lxRevenuPoser(d&&d.revenu,d&&d.error); }catch(e){ lxRevenuPoser(null,'service injoignable'); } window._REVENUload=null; })();
   return window._REVENUload;
 }
-function lxRevenu(){ var r=window._REVENU; if(r&&r.d) return {ok:true,total:Number(r.d.total)||0,avant_remise:Number(r.d.avant_remise)||0,abonnements:Number(r.d.abonnements)||0,impayes:Number(r.d.impayes)||0,mois_offerts:Number(r.d.mois_offerts)||0,en_pause:Number(r.d.en_pause)||0,par:r.d.par_etablissement||{}}; return {ok:false,charge:!r,message:r?'Relevé des abonnements indisponible : chiffre non affiché plutôt que faux':'Lecture des abonnements en cours'}; }
+function lxRevenu(){ var r=window._REVENU; if(r&&r.d) return {ok:true,total:Number(r.d.total)||0,avant_remise:Number(r.d.avant_remise)||0,abonnements:Number(r.d.abonnements)||0,impayes:Number(r.d.impayes)||0,mois_offerts:Number(r.d.mois_offerts)||0,en_pause:Number(r.d.en_pause)||0,par:r.d.par_etablissement||{}}; return {ok:false,charge:!r,message:r?'Relevé des abonnements indisponible : chiffre non affiché plutôt que faux'+(/illisible/.test(r.err||'')?' ('+r.err+')':''):'Lecture des abonnements en cours'}; }
 function mrrTotal(){var t=0;SALONS.forEach(function(s){t+=mrrOf(s);});return t;}
 // Historique MRR RÉEL — alimenté par la table mrr_snapshots (cron mensuel), pas de fabrication.
 // window._mrrHist est rempli par loadMrrHistory() qui lit get_mrr_history().
@@ -1197,6 +1198,9 @@ function lxTdbRendu(){
   var stLib={trial:'essai',suspended:'compte suspendu',cancelled:'résilié',expired:'expiré'};
   if(nAtt){ var _nomsA=se.attente.map(function(id){ return chatNomSalon((chatConv(id)||{}).salon_id); }).filter(function(x,k,t){ return t.indexOf(x)===k; });
     T.unshift(_ligne('var(--orange)', nAtt+' conversation'+(nAtt>1?'s attendent':' attend')+' votre réponse', saEsc(_nomsA.slice(0,3).join(', ')+(_nomsA.length>3?' et '+(_nomsA.length-3)+' de plus':'')), 'Répondre', 'lxSupportOuvrir(\'ouverts\')', true)); }
+  lxPausesSansOffre().forEach(function(x){
+    T.push(_ligne('var(--orange)', saEsc(x.s.nom)+' — accès ouvert, prélèvement en pause', 'Aucun plan offert en cours : son abonnement n’est pas facturé'+(x.p.reprise_le?' jusqu’au '+fmtD(x.p.reprise_le):'')+'.', 'Ouvrir la fiche', 'lxFicheAbonnement(\''+saJs(x.s.id)+'\')'));
+  });
   // 26/12/2026 (revue, n° 44) : tous les essais terminés comptent dans le total ; au-delà de 8, « Voir les autres »
   var ncV=nc.filter(function(x){ return (asSuivi(x.id)||{}).etape!=='perdu'; }), ncC=(window._tdbNcTous||ncV.length<=8)?0:ncV.length-8; // classé « Perdu » dans le suivi : plus à traiter
   ncV.slice(0,ncC?8:ncV.length).forEach(function(x){
@@ -1268,6 +1272,9 @@ function lxTdbRendu(){
   h+='<details class="card lx-replie"'+(ouvert?' open':'')+' data-lx-toggle="lxTdbPlusMemo(this.open)"><summary style="cursor:pointer;font-weight:700;min-height:40px;display:flex;align-items:center">Détail des indicateurs</summary><div style="margin-top:10px">'+r+'</div></details>';
   el.innerHTML=h;
 }
+// 27/12/2026 (M3) : établissements qui ont l'accès alors que leur prélèvement est en pause, sans plan offert en cours
+function lxPausesSansOffre(){ return (window._PAUSES||[]).map(function(p){ return {p:p,s:gSalon(p.salon_id)}; }).filter(function(x){ return x.s&&!x.s.fermeLe&&["active","past_due","trial"].indexOf(x.s.status)>=0&&!lxOffreEnCours(x.s); }); }
+function lxFicheAbonnement(id){ window._asOngletCourant="abonnement"; openD(id); }
 function lxTdbNcTous(){ window._tdbNcTous=true; lxTdbRendu(); }
 function lxSupportOuvrir(f){ if(!CHAT_FILTRES.some(function(x){return x[0]===f;})) return; window.CHAT_VUE='boite'; window.CHAT_FILTER=f; CHAT_RECH=null; nav('communication','chat'); }
 function lxAlerteOuvrir(i){
@@ -3799,6 +3806,8 @@ function openD(id){
     +'<button data-lx-click="closeDetail()" style="flex-shrink:0;background:transparent;border:1px solid var(--border);color:var(--text);width:40px;height:40px;border-radius:10px;cursor:pointer;font-size:20px;display:flex;align-items:center;justify-content:center" title="Fermer" aria-label="Fermer la fiche">✕</button></div>'
     +'<div style="margin-top:8px">'+asMenuActions(s)+'</div></div>';
   h+='<div class="dp-stats"><div class="dp-stat"><div class="n" style="color:var(--blue)">'+((_salonHealthOf(s.id)||{}).clients!=null?_salonHealthOf(s.id).clients:s.clients)+'</div><div class="l">Clients</div></div><div class="dp-stat"><div class="n" style="color:var(--gold)">'+((_salonHealthOf(s.id)||{}).collaborateurs!=null?_salonHealthOf(s.id).collaborateurs:s.collabs)+'</div><div class="l">Collabs</div></div><div class="dp-stat"><div class="n">'+verifB(s.verif)+'</div><div class="l">Vérification</div></div></div>';
+  // 27/12/2026 (M3) : prélèvement en pause, visible sur tous les onglets tant que la pause existe
+  if(s.stripeSub&&!s.fermeLe){ h+='<div id="lxPrel-'+s.id+'"></div>'; setTimeout(function(){ lxPrelevementCharger(s.id); },20); }
   // 2026-10-09 : fiche à onglets
   var _ot=window._asOngletCourant||"identite";
   h+='<div style="display:flex;gap:4px;flex-wrap:wrap;margin:6px 0 12px">'+[["identite","🏢 Identité"],["abonnement","💳 Abonnement"],["suivi","🧭 Suivi"],["activite","📈 Activité"],["support","💬 Support"],["technique","⚙️ Technique & SMS"]].map(function(t){return '<button class="tf-btn dpTabBtn'+(_ot===t[0]?' active':'')+'" data-t="'+t[0]+'" data-lx-click="asOnglet(\''+saJs(t[0])+'\')">'+t[1]+'</button>';}).join("")+'</div>';
@@ -4055,6 +4064,26 @@ async function lxSuspendre(id){
   (await lxAlert("Compte suspendu."+(s.stripeSub?(pause?" Prélèvement en pause.":" Le prélèvement continue."):"")));
   await loadData(); render(); openD(id);
 }
+// 27/12/2026 (M3, M4) : état du prélèvement relu chez Stripe : {pause, factures_ouvertes, statut} ou {error}
+function lxPrelevementEtat(id){ return saApi({op:"etat_facturation",salon_id:id}).catch(function(e){ return {error:"service injoignable ("+(e&&e.message||e)+")"}; }); }
+async function lxPrelevementCharger(id){
+  var d=await lxPrelevementEtat(id), el=document.getElementById("lxPrel-"+id), s=gSalon(id); if(!el||!s) return;
+  var bloc=function(titre,texte,bouton){ return '<div class="dp-section" role="status" style="background:var(--orange-bg);border-radius:10px;padding:12px"><div style="font-weight:700;color:var(--orange)">'+titre+'</div><div style="font-size:12.5px;color:var(--text2);margin-top:4px">'+texte+'</div>'+(bouton||'')+'</div>'; };
+  if(d.error){ el.innerHTML=bloc("État du prélèvement non lu",saEsc(d.error),'<button class="dp-btn" style="margin-top:8px" data-lx-click="lxPrelevementCharger(\''+saJs(id)+'\')">Réessayer</button>'); return; }
+  if(d.statut==="canceled"){ el.innerHTML=bloc("Abonnement résilié","Il n’y a plus de prélèvement chez Stripe."); return; }
+  if(!d.pause){ el.innerHTML=""; return; }
+  var offre=lxOffreEnCours(s), fin=d.pause.reprise_le?" Reprise automatique le "+fmtD(d.pause.reprise_le)+".":"";
+  el.innerHTML=bloc("Prélèvement en pause",
+    (offre?"Plan offert en cours"+(s.freeUntil?" jusqu’au "+fmtD(s.freeUntil):"")+" : l’abonnement n’est pas facturé.":s.status==="suspended"?"Compte suspendu : l’abonnement n’est pas facturé.":"Cet établissement a l’accès, mais son abonnement n’est pas facturé.")+fin,
+    offre?"":'<button class="dp-btn success" style="margin-top:8px" data-lx-click="lxPrelevementReprendre(\''+saJs(id)+'\')">Reprendre le prélèvement</button>');
+}
+async function lxPrelevementReprendre(id){
+  var s=gSalon(id); if(!s||!_online) return;
+  if(!(await lxConfirm("Reprendre le prélèvement de l’abonnement de « "+s.nom+" » ?\n\nLes prochaines factures seront émises et prélevées normalement. Celles de la période de pause ne sont pas rattrapées."+(s.status==="suspended"?"\n\nLe compte est suspendu : l’établissement paiera sans avoir accès à l’application.":""),{titre:"Reprendre le prélèvement",ok:"Reprendre"}))) return;
+  var d=await saApi({op:"reprendre_facturation",salon_id:id,motif:"bouton « Reprendre le prélèvement » de la fiche"}).catch(function(e){ return {error:"service injoignable ("+(e&&e.message||e)+")"}; });
+  (await lxAlert(d.error?"Le prélèvement n’a pas repris : "+d.error:"Prélèvement repris."));
+  lxPrelevementCharger(id); lxRevenuCharger(true).then(lxTdbRendu);
+}
 // Remet la facturation dans son état normal : en pause jusqu'à la fin d'un plan offert en cours, sinon active.
 function lxFacturationReprendre(s){
   return saApi(lxOffreEnCours(s)?{op:"pause_facturation",salon_id:s.id,jusqu_au:s.freeUntil?String(s.freeUntil).slice(0,10):"",motif:"réactivation du compte, plan offert en cours (admin)"}:{op:"reprendre_facturation",salon_id:s.id,motif:"réactivation du compte (admin)"}).catch(function(e){ return {error:"service injoignable ("+(e&&e.message||e)+")"}; });
@@ -4064,6 +4093,9 @@ async function lxReactiver(id){
   var s=gSalon(id); if(!s||!_online) return;
   var patch={status:"active"}, note="", fin=null;
   if(s.stripeSub){
+    // 27/12/2026 (M1) : abonnement terminé chez Stripe : réactiver donnerait un accès gratuit sans limite
+    var ep=await lxPrelevementEtat(id);
+    if(ep.statut==="canceled"&&!lxOffreEnCours(s)){ (await lxAlert("L’abonnement de « "+s.nom+" » est résilié chez Stripe : le réactiver donnerait un accès gratuit sans limite.\n\nPour lui rendre l’accès, offrez un forfait avec une durée (onglet Abonnement). Il pourra ensuite se réabonner.")); lxFicheAbonnement(id); return; }
     if(!(await lxConfirm("Réactiver le compte de « "+s.nom+" » ?\n\nL’accès à l’application est rendu. "+(lxOffreEnCours(s)?"Son plan offert reste en place"+(s.freeUntil?" jusqu’au "+fmtD(s.freeUntil):"")+" : pas de prélèvement d’ici là.":"Si le prélèvement de l’abonnement était en pause, il reprend."),{titre:"Réactiver le compte",ok:"Réactiver"}))) return;
   } else if(lxOffreEnCours(s)){
     if(!(await lxConfirm("Réactiver le compte de « "+s.nom+" » ?\n\nPlan offert "+(s.freeUntil?"jusqu’au "+fmtD(s.freeUntil):"sans limite de durée")+", sans abonnement.",{titre:"Réactiver le compte",ok:"Réactiver"}))) return;
@@ -4079,7 +4111,7 @@ async function lxReactiver(id){
   }
   try{ await saMaj("salons",patch,id,["status"],"REACTIVATE",note); }catch(e){ (await lxAlert("Compte non réactivé : "+(e&&e.message||e))); return; }
   var suite="";
-  if(s.stripeSub){ var rf=await lxFacturationReprendre(s); if(rf.error) suite="\n\nAttention : la reprise du prélèvement n’est pas confirmée ("+rf.error+"). Vérifiez l’abonnement dans la page Stripe."; }
+  if(s.stripeSub){ var rf=await lxFacturationReprendre(s); if(rf.error) suite="\n\nAttention : la reprise du prélèvement n’est pas confirmée ("+rf.error+"). S’il est resté en pause, la fiche et la page « Aujourd’hui » le signalent, avec le bouton « Reprendre le prélèvement »."; lxRevenuCharger(true).then(lxTdbRendu); }
   (await lxAlert((fin?"Essai rouvert jusqu’au "+fin.toLocaleDateString("fr-FR")+".":"Compte réactivé.")+suite));
   await loadData(); render(); openD(id);
 }
@@ -6191,7 +6223,7 @@ async function saChargerOverview(){
   var a=d.abonnements||{}, f=a.par_forfait||{}; if(d.revenu) lxRevenuPoser(d.revenu); // 26/12/2026 (n° 18) : même relevé pour les trois écrans
   var h='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><div style="font-size:12px;color:var(--text2)">Stripe en mode <b style="color:'+(d.mode==="live"?"var(--green)":"var(--orange)")+'">'+(d.mode==="live"?"RÉEL":"TEST")+'</b></div><div style="display:flex;gap:6px"><button class="tb-btn" data-lx-click="saExportFactures()">⬇️ Export factures (CSV)</button><button class="tb-btn" data-lx-click="saChargerOverview()">↻ Actualiser</button></div></div>';
   h+='<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px">';
-  h+=saCarte("Revenu mensuel",saE(a.mrr),"abonnements facturés, remises déduites"+(d.revenu?" · "+saE(d.revenu.avant_remise)+" avant remise":""),"var(--gold)");
+  h+=a.mrr==null?saCarte("Revenu mensuel","—",saEsc("chiffre non affiché plutôt que faux"+(d.revenu&&d.revenu.erreur?" : "+d.revenu.erreur:""))):saCarte("Revenu mensuel",saE(a.mrr),"abonnements facturés, remises déduites"+(d.revenu?" · "+saE(d.revenu.avant_remise)+" avant remise":""),"var(--gold)");
   h+=saCarte("Abonnés actifs",a.actifs||0,"Essentiel "+(f.essentiel||0)+" · Pro "+(f.pro||0)+" · Fondateur "+(f.pro_fondateur||0));
   h+=saCarte("Ce mois-ci","+"+(a.nouveaux_mois||0)+" / −"+(a.departs_mois||0),"nouveaux / départs");
   h+=saCarte("Impayés",a.impayes||0,(a.fin_de_periode||0)+" résiliation(s) programmée(s)",(a.impayes?"var(--red)":null));
@@ -6245,7 +6277,8 @@ async function saChargerSalon(id){
   var h='';
   var ab=d.abonnement;
   if(ab){
-    h+='<div class="dp-field"><span class="k">Abonnement</span><span class="v"><b>'+saEsc(SA_FORFAIT[ab.forfait]||ab.forfait)+'</b> · '+saE(ab.mensuel)+'/mois · '+saEsc(ab.statut)+'</span></div>';
+    if(ab.pause) h+='<div class="dp-field"><span class="k">Prélèvement</span><span class="v" style="color:var(--orange);font-weight:700">En pause'+(ab.pause.reprise_le?' jusqu\'au '+saD(ab.pause.reprise_le):'')+'</span></div>';
+    h+='<div class="dp-field"><span class="k">Abonnement</span><span class="v"><b>'+saEsc(SA_FORFAIT[ab.forfait]||ab.forfait)+'</b> · '+(ab.mensuel===null?'montant non lu (remise illisible)':saE(ab.mensuel)+'/mois')+' · '+saEsc(ab.statut)+'</span></div>';
     h+='<div class="dp-field"><span class="k">Prochaine échéance</span><span class="v">'+saD(ab.fin_periode)+(ab.annule_fin_periode?' <b style="color:var(--red)">(résiliation programmée)</b>':'')+'</span></div>';
     if(ab.essai_jusqu) h+='<div class="dp-field"><span class="k">Offert jusqu\'au</span><span class="v">'+saD(ab.essai_jusqu)+'</span></div>';
     (ab.remises||[]).forEach(function(r){ h+='<div class="dp-field"><span class="k">Remise</span><span class="v">'+saEsc(r.nom)+(r.fin?' (jusqu\'au '+saD(r.fin)+')':'')+'</span></div>'; });
@@ -6475,9 +6508,9 @@ function lxOuvrirLien(u){ if(/^(mailto|tel):/i.test(String(u||''))) window.open(
 // event.stopPropagation() et return false. Tout le reste est refusé (et signalé en console).
 var LX_ACTIONS=Object.create(null);
 // liste blanche générée à partir des attributs data-lx-* du panneau (lot B) ; toute nouvelle action doit y être ajoutée
-['addModal','addSmsCredits','addSmsCreditsCustom','annAction','asAction','asAjouterEtiquette','asAjouterNote','asChargerSupport','asExport','asGroupe','asOnglet','asRepondreSupport','asRetirerEtiquette','asSauverRappel','asSel','asSelTout','asSet','asVoirApp','brevoCharger','brevoSauverReglages','chatAcChoisir','chatChangerStatut','chatColler','chatMode','chatOuvrirPiece','chatRTypesEditer','chatRTypesSupprimer','chatReactiverBot','chatRevueAjouterKb','chatRevueCharger','chatSurSaisie','chatTouchesSaisie','chatVue','chatIa','chatIaGarder','chatIaReprendre','chatIaUtiliser','closeDetail','closeMod','createFromDem','delDem','delMig','doAdminLogout','doAdminLogoutPartout','doLogin','doSaveLegal','editLegal','editUserId','emBasculer','emEditer','emSauver','emSupprimer','kbEditer','loadAppConfigEditor','loadSystemHealth','lxARCharger','lxARDetail','lxARTraiter','lxAlerteOuvrir','lxTdbNcTous','lxSupportOuvrir','lxRevenuRelire','lxAnaCacheClear','lxAppliquerSiret','lxAsActionMenu','lxAsFiltres','lxAsRech','lxAsSelVider','lxAttEdOuvrir','lxAttEdVoir','lxAttRelanceBasculer','lxAutoFixPgrst','lxBandeauReplier','lxBasculerSuivant','lxBonsCharger','lxCdAccord','lxCdAnnuler','lxCdEnvoyer','lxCdOuvrir','lxCdPlus','lxChatCtx','lxChatFermer','lxChatFichiers','lxChatFiltre','lxChatOuvrirBoite','lxChatPlus','lxChatRechEffacer','lxChatRechEntree','lxChatRecharger','lxChatRetirerFichier','lxChatSalonRech','lxCloseErrorDetail','lxClotJour','lxClotPlus','lxClotSalon','lxContratHash','lxCopier','lxDesinsCharger','lxEmailStatsCharger','lxExportNf525','lxFermerSiFond','lxJF','lxJournalCharger','lxJournalPlus','lxLienCopier','lxLienMail','lxLienMaj','lxMarkResolvedManual','lxMfaActiver','lxMfaBandeauReplier','lxMfaFermer','lxModeAvanceBasculer','lxOfferMonths','lxOuvrirDoc','lxOuvrirLien','lxPoserRendre','lxPushDisable','lxPushEnable','lxPushPlusTard','lxPushTest','lxPushToggleEtRendre','lxRaccourci','lxRechAller','lxRechSalon','lxRechercheOuvrir','lxRequestClaudeFix','lxRetentionLancer','lxRetirerId','lxRetirerProche','lxRgpdCharger','lxSaAction','lxSauvCharger','lxScDrag','lxScDragEnd','lxScDrop','lxScMove','lxScSurvol','lxSelectionner','lxSetGroupedPeriod','lxShowErrorDetail','lxSidebarBascule','lxSmsSimul','lxSnoozeSignature','lxSuiviEtape','lxSuiviRappelEffacer','lxTdbCharger','lxTdbPlusMemo','lxTdbRessayer','lxTestMigrationPush','lxToggle1000','lxVerifierSiret','nav','openChatConv','openD','rMonitoringRefresh','resetDocs','resetSmsCredits','resolveChatConv','saChargerOverview','saChargerSalon','saExportFactures','saForfait','saLienInscription','saRelancer','saRembourser','saRemise','saveAppConfig','saveFreePlan','saveNotes','sendChatMsg','showMigrationMessage','showSalonContrat','admConditionsParticulieres','smsAjuster','smsBloquer','smsHistorique','smsSauverReglages','toggleDocLock','toggleDrawerFull','updDem','updMig','verifSalon','lxAller'].forEach(function(k){ LX_ACTIONS[k]=1; });
+['addModal','addSmsCredits','addSmsCreditsCustom','annAction','asAction','asAjouterEtiquette','asAjouterNote','asChargerSupport','asExport','asGroupe','asOnglet','asRepondreSupport','asRetirerEtiquette','asSauverRappel','asSel','asSelTout','asSet','asVoirApp','brevoCharger','brevoSauverReglages','chatAcChoisir','chatChangerStatut','chatColler','chatMode','chatOuvrirPiece','chatRTypesEditer','chatRTypesSupprimer','chatReactiverBot','chatRevueAjouterKb','chatRevueCharger','chatSurSaisie','chatTouchesSaisie','chatVue','chatIa','chatIaGarder','chatIaReprendre','chatIaUtiliser','closeDetail','closeMod','createFromDem','delDem','delMig','doAdminLogout','doAdminLogoutPartout','doLogin','doSaveLegal','editLegal','editUserId','emBasculer','emEditer','emSauver','emSupprimer','kbEditer','loadAppConfigEditor','loadSystemHealth','lxARCharger','lxARDetail','lxARTraiter','lxAlerteOuvrir','lxTdbNcTous','lxFicheAbonnement','lxPrelevementCharger','lxPrelevementReprendre','lxSupportOuvrir','lxRevenuRelire','lxAnaCacheClear','lxAppliquerSiret','lxAsActionMenu','lxAsFiltres','lxAsRech','lxAsSelVider','lxAttEdOuvrir','lxAttEdVoir','lxAttRelanceBasculer','lxAutoFixPgrst','lxBandeauReplier','lxBasculerSuivant','lxBonsCharger','lxCdAccord','lxCdAnnuler','lxCdEnvoyer','lxCdOuvrir','lxCdPlus','lxChatCtx','lxChatFermer','lxChatFichiers','lxChatFiltre','lxChatOuvrirBoite','lxChatPlus','lxChatRechEffacer','lxChatRechEntree','lxChatRecharger','lxChatRetirerFichier','lxChatSalonRech','lxCloseErrorDetail','lxClotJour','lxClotPlus','lxClotSalon','lxContratHash','lxCopier','lxDesinsCharger','lxEmailStatsCharger','lxExportNf525','lxFermerSiFond','lxJF','lxJournalCharger','lxJournalPlus','lxLienCopier','lxLienMail','lxLienMaj','lxMarkResolvedManual','lxMfaActiver','lxMfaBandeauReplier','lxMfaFermer','lxModeAvanceBasculer','lxOfferMonths','lxOuvrirDoc','lxOuvrirLien','lxPoserRendre','lxPushDisable','lxPushEnable','lxPushPlusTard','lxPushTest','lxPushToggleEtRendre','lxRaccourci','lxRechAller','lxRechSalon','lxRechercheOuvrir','lxRequestClaudeFix','lxRetentionLancer','lxRetirerId','lxRetirerProche','lxRgpdCharger','lxSaAction','lxSauvCharger','lxScDrag','lxScDragEnd','lxScDrop','lxScMove','lxScSurvol','lxSelectionner','lxSetGroupedPeriod','lxShowErrorDetail','lxSidebarBascule','lxSmsSimul','lxSnoozeSignature','lxSuiviEtape','lxSuiviRappelEffacer','lxTdbCharger','lxTdbPlusMemo','lxTdbRessayer','lxTestMigrationPush','lxToggle1000','lxVerifierSiret','nav','openChatConv','openD','rMonitoringRefresh','resetDocs','resetSmsCredits','resolveChatConv','saChargerOverview','saChargerSalon','saExportFactures','saForfait','saLienInscription','saRelancer','saRembourser','saRemise','saveAppConfig','saveFreePlan','saveNotes','sendChatMsg','showMigrationMessage','showSalonContrat','admConditionsParticulieres','smsAjuster','smsBloquer','smsHistorique','smsSauverReglages','toggleDocLock','toggleDrawerFull','updDem','updMig','verifSalon','lxAller'].forEach(function(k){ LX_ACTIONS[k]=1; });
 var LX_SEULES=Object.create(null);
-['asAction','saRembourser','resetSmsCredits','lxSaAction','saveFreePlan','saRemise','saForfait','lxRetentionLancer','emSupprimer','delDem','delMig','lxExportNf525','doAdminLogoutPartout','smsAjuster','smsBloquer','addSmsCredits','addSmsCreditsCustom','lxOfferMonths','verifSalon','toggleDocLock','resetDocs','lxAppliquerSiret','doSaveLegal','editUserId','lxAsActionMenu','asGroupe','saExportFactures','lxMarkResolvedManual','lxARTraiter','chatRTypesSupprimer','kbEditer','saveAppConfig','annAction','updDem','updMig','createFromDem','asVoirApp'].forEach(function(k){ LX_SEULES[k]=1; });
+['asAction','lxPrelevementReprendre','saRembourser','resetSmsCredits','lxSaAction','saveFreePlan','saRemise','saForfait','lxRetentionLancer','emSupprimer','delDem','delMig','lxExportNf525','doAdminLogoutPartout','smsAjuster','smsBloquer','addSmsCredits','addSmsCreditsCustom','lxOfferMonths','verifSalon','toggleDocLock','resetDocs','lxAppliquerSiret','doSaveLegal','editUserId','lxAsActionMenu','asGroupe','saExportFactures','lxMarkResolvedManual','lxARTraiter','chatRTypesSupprimer','kbEditer','saveAppConfig','annAction','updDem','updMig','createFromDem','asVoirApp'].forEach(function(k){ LX_SEULES[k]=1; });
 // ===== 03/11/2026 — 📈 Audience & clients (mesure d'audience sans cookie + comptes clients) =====
 // Données : RPC admin_audience / admin_comptes_clients / admin_compte_client_email (is_admin + 2FA côté serveur).
 // Statistiques globales uniquement (aucune ligne par visite) ; e-mail complet d'un client affiché au clic, tracé au journal.
