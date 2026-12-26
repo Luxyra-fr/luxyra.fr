@@ -3404,10 +3404,25 @@ async function handleAdminStripe(request, env) {
       } else if (!mois) {
         fin = Math.floor(Date.now() / 1000); debut = fin - 366 * 86400;
       } else return jsonResponse({ error: "Format attendu : AAAA-MM" }, 400);
-      const [inv, salons] = await Promise.all([
-        saListe(env, `invoices?created[gte]=${debut}&created[lt]=${fin}`, 1000),
+      // 26/12/2026 (n° 17) : les remboursements faits par « Rembourser » n'ont pas d'avoir Stripe : ils sont lus sur les paiements liés
+      // (depuis le début de la période jusqu'à aujourd'hui). « expand payments » : liaison facture -> paiement des versions récentes de Stripe.
+      const _qInv = `invoices?created[gte]=${debut}&created[lt]=${fin}`;
+      const [inv, salons, remb] = await Promise.all([
+        saListe(env, _qInv + "&expand[]=data.payments", 1000).catch(() => saListe(env, _qInv, 1000)),
         saSalons(env),
+        saListe(env, `refunds?created[gte]=${debut}`, 1000),
       ]);
+      const _idDe = (v) => (typeof v === "string" ? v : (v && v.id) || null);
+      const parPaiement = {};
+      remb.forEach((x) => { if (x.status === "failed" || x.status === "canceled") return; const k = _idDe(x.payment_intent) || _idDe(x.charge); if (k) parPaiement[k] = (parPaiement[k] || 0) + (Number(x.amount) || 0); });
+      const _rembourse = (f) => {
+        const cles = new Set();
+        const pi = _idDe(f.payment_intent), ch = _idDe(f.charge); if (pi) cles.add(pi); if (ch) cles.add(ch);
+        (f.payments?.data || []).forEach((p) => { const a = _idDe(p.payment?.payment_intent), c = _idDe(p.payment?.charge); if (a) cles.add(a); if (c) cles.add(c); });
+        if (!cles.size && Number(f.amount_paid) > 0) return null; // paiement introuvable : « à vérifier », jamais un zéro inventé
+        let t = 0; cles.forEach((k) => { t += parPaiement[k] || 0; });
+        return Math.max(t, Number(f.post_payment_credit_notes_amount) || 0); // un avoir remboursé figure aussi dans les remboursements : jamais compté deux fois
+      };
       const parCust = {}; (salons || []).forEach((s) => { if (s.stripe_customer_id) parCust[s.stripe_customer_id] = s; });
       const e2 = (c) => Math.round((Number(c) || 0)) / 100;
       const factures = inv.filter((f) => f.status !== "draft").map((f) => {
@@ -3421,12 +3436,12 @@ async function handleAdminStripe(request, env) {
           email: f.customer_email || "",
           statut: ({ paid: "payée", open: "à payer", void: "annulée", uncollectible: "irrécouvrable" })[f.status] || f.status,
           ht: e2(ttc - tva), tva: e2(tva), ttc: e2(ttc),
-          paye: e2(f.amount_paid), rembourse: e2(f.post_payment_credit_notes_amount || 0),
+          paye: e2(f.amount_paid), rembourse: ((v) => (v === null ? null : e2(v)))(_rembourse(f)),
           pdf: f.invoice_pdf || f.hosted_invoice_url || "",
         };
       }).sort((x, y) => (x.date < y.date ? -1 : 1));
       await saLog(env, "STRIPE_EXPORT_FACTURES", null, `${mois || "12 derniers mois"} — ${factures.length} facture(s) par ${admin}`);
-      return jsonResponse({ ok: true, factures });
+      return jsonResponse({ ok: true, factures, remboursements_incomplets: remb.length >= 1000 });
     }
 
     // Les autres opérations portent sur UN salon
