@@ -5089,8 +5089,8 @@ function rSettings(){
   // le push admin fonctionne : send-push / notify_admins vers les appareils de push_subscriptions, 2 enregistrés).
   h+='<div class="settings-card" style="grid-column:1/-1"><h3>🔔 Notifications de l’admin</h3>'
     +'<div style="font-size:12px;color:var(--text2);line-height:1.6;margin-bottom:10px">'
-    +'<b>Notifications push</b> (même admin fermée) : envoyées par la fonction serveur <code>send-push</code> — appelée par <code>notify_admins()</code> (litiges Stripe, SMS, parrainage, purges RGPD…) et par le chat support — à chaque appareil enregistré ci-dessous. '
-    +'Choisissez par appareil les types reçus. <b>En secours</b>, tant que l’admin est ouverte, les erreurs s’affichent aussi en notification locale (bouton du Monitoring).</div>'
+    +'Chaque appareil enregistré ci-dessous est prévenu même quand le panneau est fermé : messages au support, inscriptions, paiements, migrations et alertes. Choisissez pour chacun les types reçus. '
+    +'Un appareil non enregistré ne reçoit rien.</div>'
     +'<div id="pushDevicesBox" style="font-size:13px;color:var(--text3)">Chargement des appareils…</div>'
     +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="tb-btn primary" data-lx-click="lxPushEnable()">📲 Activer cet appareil</button><button class="tb-btn" data-lx-click="lxPushTest()">🔔 Envoyer une notification de test</button><button class="tb-btn" data-lx-click="lxPushDisable()">✖ Désactiver cet appareil</button></div>'
     +'</div>';
