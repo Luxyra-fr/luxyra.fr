@@ -3328,8 +3328,7 @@ async function handleAdminStripe(request, env) {
       try { const r0 = await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/app_secrets?select=value&key=eq.stripe_webhook_connect_dernier`, { headers: _sbHeaders(env) }); const a0 = r0.ok ? await r0.json() : []; dernierConnect = (a0[0] && a0[0].value) || null; } catch (_) {}
       const parCust = {}; const parConnect = {};
       (salons || []).forEach((s) => { if (s.stripe_customer_id) parCust[s.stripe_customer_id] = s; if (s.stripe_connect_id) parConnect[s.stripe_connect_id] = s; });
-      const debutMois = new Date(); debutMois.setUTCDate(1); debutMois.setUTCHours(0, 0, 0, 0);
-      const t0 = Math.floor(debutMois.getTime() / 1000);
+      const t0 = lxDebutMoisParis(lxParisAujourdhui().slice(0, 7)); // 26/12/2026 (n° 50) : mois de Paris
       const compte = { essentiel: 0, pro: 0, pro_fondateur: 0, autre: 0 };
       let actifs = 0, impayes = 0, nouveaux = 0, departs = 0, finPeriode = 0;
       for (const s of subs) {
@@ -3373,7 +3372,7 @@ async function handleAdminStripe(request, env) {
       const sessions = await saListe(env, `checkout/sessions?status=complete&created[gte]=${debut}`, 3000);
       const parMois = {}; let nb = 0, eur = 0, sms = 0;
       sessions.filter((x) => x.metadata && x.metadata.type === "sms_pack" && x.payment_status === "paid").forEach((x) => {
-        const m = new Date(x.created * 1000).toISOString().slice(0, 7);
+        const m = lxParisAujourdhui(new Date(x.created * 1000)).slice(0, 7);
         const e = (Number(x.amount_total) || 0) / 100, q = parseInt(x.metadata.sms_qty || "0", 10) || 0;
         parMois[m] = parMois[m] || { nb: 0, eur: 0, sms: 0 };
         parMois[m].nb++; parMois[m].eur = Math.round((parMois[m].eur + e) * 100) / 100; parMois[m].sms += q;
@@ -3384,7 +3383,7 @@ async function handleAdminStripe(request, env) {
         const q = encodeURIComponent(`metadata['type']:'sms_recharge_auto' AND status:'succeeded' AND created>${debut}`);
         const ra = await stripeAPI(env, `payment_intents/search?query=${q}&limit=100`, null, "GET");
         (ra && Array.isArray(ra.data) ? ra.data : []).forEach((x) => {
-          const m = new Date(x.created * 1000).toISOString().slice(0, 7);
+          const m = lxParisAujourdhui(new Date(x.created * 1000)).slice(0, 7);
           const e = (Number(x.amount_received || x.amount) || 0) / 100, qn = parseInt((x.metadata && x.metadata.sms_qty) || "0", 10) || 0;
           parMois[m] = parMois[m] || { nb: 0, eur: 0, sms: 0 };
           parMois[m].nb++; parMois[m].eur = Math.round((parMois[m].eur + e) * 100) / 100; parMois[m].sms += qn;
@@ -3400,7 +3399,7 @@ async function handleAdminStripe(request, env) {
       let debut, fin;
       if (/^\d{4}-\d{2}$/.test(mois)) {
         const [y, m] = mois.split("-").map(Number);
-        debut = Math.floor(Date.UTC(y, m - 1, 1) / 1000); fin = Math.floor(Date.UTC(y, m, 1) / 1000);
+        debut = lxDebutMoisParis(mois); fin = lxDebutMoisParis(m === 12 ? (y + 1) + "-01" : y + "-" + String(m + 1).padStart(2, "0")); // 26/12/2026 (n° 50) : mois de Paris
       } else if (!mois) {
         fin = Math.floor(Date.now() / 1000); debut = fin - 366 * 86400;
       } else return jsonResponse({ error: "Format attendu : AAAA-MM" }, 400);
@@ -3430,7 +3429,7 @@ async function handleAdminStripe(request, env) {
         const tva = lt ? lt.reduce((a, t) => a + (Number(t.amount) || 0), 0) : (Number(f.tax) || 0);
         const ttc = Number(f.total) || 0;
         return {
-          date: new Date((f.status_transitions?.finalized_at || f.created) * 1000).toISOString().slice(0, 10),
+          date: lxParisAujourdhui(new Date((f.status_transitions?.finalized_at || f.created) * 1000)),
           numero: f.number || f.id,
           salon: parCust[f.customer]?.nom || f.customer_name || "",
           email: f.customer_email || "",
@@ -7996,6 +7995,8 @@ function lxParisVersDate(dateStr, heureStr) {
   return new Date(t);
 }
 // 2026-10-14 : date du jour à Paris (YYYY-MM-DD).
+// 26/12/2026 (n° 50) : début d'un mois (AAAA-MM) à l'heure de Paris, en secondes
+function lxDebutMoisParis(mois) { return Math.floor(lxParisVersDate(mois + "-01", "00:00").getTime() / 1000); }
 function lxParisAujourdhui(d) {
   try { return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(d || new Date()); }
   catch (_) { return (d || new Date()).toISOString().slice(0, 10); }
