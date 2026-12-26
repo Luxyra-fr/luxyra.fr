@@ -2881,6 +2881,12 @@ async function saSalons(env) {
   const r = await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/salons?select=id,nom,plan,status,is_free,is_founder,stripe_customer_id,stripe_subscription_id,stripe_connect_id,stripe_connect_status`, { headers: _sbHeaders(env) });
   return r.ok ? await r.json() : [];
 }
+async function saSalonsLus(env) { // 27/12/2026 (m3) : null si la liste n'a pas pu être lue (saSalons rend une liste vide)
+  try {
+    const r = await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/salons?select=id,nom,plan,status,is_free,is_founder,stripe_customer_id,stripe_subscription_id,stripe_connect_id,stripe_connect_status`, { headers: _sbHeaders(env) });
+    const j = r.ok ? await r.json() : null; return Array.isArray(j) ? j : null;
+  } catch (_) { return null; }
+}
 async function saLog(env, action, salonId, details) {
   try {
     await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/admin_log`, { method: "POST", headers: _sbHeaders(env, { Prefer: "return=minimal" }), body: JSON.stringify({ action, salon_id: salonId || null, details: String(details || "").slice(0, 1000) }) });
@@ -2889,6 +2895,37 @@ async function saLog(env, action, salonId, details) {
 // 26/12/2026 (revue du panneau, n° 6) : compte suspendu PAR L'ADMINISTRATION (date posée par admin_salon_maj). Un paiement ne le
 // réactive pas. Colonne vide ou absente (suspension automatique pour impayé, base pas encore à jour) : comportement inchangé.
 function lxSuspenduParAdmin(salon) { return !!(salon && salon.status === "suspended" && salon.suspension_admin_le); }
+// 27/12/2026 (M5) : selon la version de Stripe, la remise est dans « discount » ou « discounts » (la même, à ne compter qu'une fois), et son
+// coupon dans « coupon » ou « source.coupon », développé ou réduit à son identifiant.
+function saRemises(sub) {
+  const l = Array.isArray(sub.discounts) ? sub.discounts.filter((d) => d && typeof d === "object") : [];
+  return l.length ? l : (sub.discount && typeof sub.discount === "object" ? [sub.discount] : []);
+}
+function saCouponDe(d) { const c = d.coupon || d.source?.coupon; return c && typeof c === "object" ? c : null; }
+// Complète les coupons réduits à leur identifiant (relus chez Stripe). Rend le nombre d'abonnements dont une remise reste illisible.
+async function saRemisesCompleter(env, subs) {
+  const coupons = {}; let illisibles = 0;
+  for (const s of (subs || [])) {
+    if (!["active", "past_due", "trialing", "unpaid"].includes(s.status)) continue;
+    let ok = true;
+    if (Array.isArray(s.discounts) && s.discounts.some((d) => typeof d === "string")) {
+      const x = await stripeAPI(env, `subscriptions/${encodeURIComponent(s.id)}?expand[]=discounts`, null, "GET").catch(() => null);
+      if (x && x.id === s.id && Array.isArray(x.discounts) && !x.discounts.some((d) => typeof d === "string")) s.discounts = x.discounts; else ok = false;
+    }
+    for (const d of saRemises(s)) {
+      if (d.end && d.end * 1000 < Date.now()) continue;
+      const ref = d.coupon || d.source?.coupon;
+      if (typeof ref === "string") {
+        if (!(ref in coupons)) { const c = await stripeAPI(env, `coupons/${encodeURIComponent(ref)}`, null, "GET").catch(() => null); coupons[ref] = c && !c.error ? c : null; }
+        if (coupons[ref]) d.coupon = coupons[ref];
+      }
+      const c = saCouponDe(d);
+      if (!c || !(Number(c.percent_off) > 0 || Number(c.amount_off) > 0)) ok = false;
+    }
+    if (!ok) illisibles++;
+  }
+  return illisibles;
+}
 function saMontantMensuel(sub) {
   let t = 0;
   for (const it of (sub.items?.data || [])) {
@@ -2897,9 +2934,8 @@ function saMontantMensuel(sub) {
     if (p.recurring?.interval === "year") m = m / 12;
     t += m;
   }
-  const remises = [].concat(sub.discount ? [sub.discount] : [], Array.isArray(sub.discounts) ? sub.discounts.filter((d) => d && typeof d === "object") : []);
-  for (const d of remises) {
-    const c = d.coupon || d.source?.coupon || {};
+  for (const d of saRemises(sub)) {
+    const c = saCouponDe(d) || {};
     if (d.end && d.end * 1000 < Date.now()) continue;
     if (c.percent_off) t = t * (1 - c.percent_off / 100);
     else if (c.amount_off) t = Math.max(0, t - c.amount_off);
@@ -2915,8 +2951,13 @@ function lxRevenuMensuel(subs, salons) {
   const parId = {}, parCust = {};
   (salons || []).forEach((s) => { parId[s.id] = s; if (s.stripe_customer_id) parCust[s.stripe_customer_id] = s; });
   const c2 = (v) => Math.round(v);
-  const r = { total: 0, avant_remise: 0, abonnements: 0, impayes: 0, mois_offerts: 0, en_pause: 0, par_etablissement: {} };
+  const r = { total: 0, avant_remise: 0, abonnements: 0, impayes: 0, mois_offerts: 0, en_pause: 0, par_etablissement: {}, pauses: [] };
   for (const s of (subs || [])) {
+    // 27/12/2026 (M3) : prélèvements en pause, pour l'alerte du tableau de bord (le panneau écarte suspendus, fermés et offres en cours)
+    if (s.pause_collection && ["active", "past_due", "trialing", "unpaid"].includes(s.status)) {
+      const p = parId[s.metadata?.salon_id] || parCust[typeof s.customer === "string" ? s.customer : s.customer?.id];
+      if (p && (!p.stripe_subscription_id || p.stripe_subscription_id === s.id)) r.pauses.push({ salon_id: p.id, ...saPauseDe(s) });
+    }
     if (s.status === "trialing") { r.mois_offerts++; continue; }
     if (s.status !== "active" && s.status !== "past_due") continue;
     if (s.pause_collection) { r.en_pause++; continue; }
@@ -2929,6 +2970,20 @@ function lxRevenuMensuel(subs, salons) {
   }
   r.total = saEur(r.total); r.avant_remise = saEur(r.avant_remise); r.impayes = saEur(r.impayes);
   return r;
+}
+
+// 27/12/2026 (m3, M5) : liste des établissements ou remise illisible -> pas de chiffre plutôt qu'un chiffre faux
+async function lxRevenuCalculer(env, subs, salons) {
+  let erreur = "";
+  if (!salons) erreur = "liste des établissements illisible, revenu mensuel non calculé";
+  else { const n = await saRemisesCompleter(env, subs); if (n) erreur = `remise illisible chez Stripe pour ${n} abonnement(s), revenu mensuel non calculé`; }
+  const r = lxRevenuMensuel(subs, salons || []);
+  return erreur ? { total: null, avant_remise: null, abonnements: null, impayes: null, erreur, pauses: r.pauses } : r;
+}
+// État de la pause d'un abonnement (null si le prélèvement est actif)
+function saPauseDe(sub) {
+  const p = sub && sub.pause_collection; if (!p) return null;
+  return { mode: p.behavior || "void", reprise: Number(p.resumes_at) || null, reprise_le: p.resumes_at ? new Date(p.resumes_at * 1000).toISOString().slice(0, 10) : null };
 }
 
 // ============================================================
@@ -3327,8 +3382,9 @@ async function handleAdminStripe(request, env) {
 
     // 26/12/2026 (n° 18) : revenu mensuel seul (lecture seule), pour « Aujourd'hui » et « Revenus »
     if (op === "revenu") {
-      const [subsR, salonsR] = await Promise.all([saListe(env, "subscriptions?status=all&expand[]=data.discounts", 1000), saSalons(env)]);
-      return jsonResponse({ ok: true, revenu: lxRevenuMensuel(subsR, salonsR), releve_le: new Date().toISOString() });
+      const [subsR, salonsR] = await Promise.all([saListe(env, "subscriptions?status=all&expand[]=data.discounts", 1000), saSalonsLus(env)]);
+      const revenu = await lxRevenuCalculer(env, subsR, salonsR);
+      return jsonResponse({ ok: !revenu.erreur, revenu, releve_le: new Date().toISOString() });
     }
 
     if (op === "overview") {
@@ -3338,7 +3394,7 @@ async function handleAdminStripe(request, env) {
         stripeAPI(env, "payouts?limit=12", null, "GET"),
         stripeAPI(env, "disputes?limit=50", null, "GET"),
         stripeAPI(env, "invoices?status=open&limit=50", null, "GET"),
-        saSalons(env),
+        saSalonsLus(env),
         stripeAPI(env, "webhook_endpoints?limit=50", null, "GET"),
         lxChargesDirectes(env),
       ]);
@@ -3360,7 +3416,7 @@ async function handleAdminStripe(request, env) {
         const pid = s.items?.data?.[0]?.price?.id;
         compte[saPlanDuPrix(pid)]++;
       }
-      const revenu = lxRevenuMensuel(subs, salons);
+      const revenu = await lxRevenuCalculer(env, subs, salons);
       const eur = (arr) => (arr || []).filter((x) => x.currency === "eur").reduce((a, x) => a + x.amount, 0);
       const litiges = (disputes?.data || []).filter((d) => ["needs_response", "warning_needs_response", "under_review", "warning_under_review"].includes(d.status)).map((d) => ({
         id: d.id, montant: saEur(d.amount), raison: d.reason, statut: d.status,
