@@ -1254,7 +1254,7 @@ function lxTdbRendu(){
   var svVal, svSous, svCol;
   if(sv && !sv.erreur){ svVal=sv.ok?'✅ OK':'❌ Échec'; svCol=sv.ok?'var(--green)':'var(--red)'; svSous=sv.dernier_termine?'dernière : '+saEsc(new Date(sv.dernier_termine.debut).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))+(sv.en_retard?' (en retard)':''):'aucune exécution'; }
   else if(sv && sv.erreur){ svVal='⚠️ ?'; svCol='var(--orange)'; svSous=saEsc(sv.erreur); }
-  else { svVal='GitHub non connecté'; svCol='var(--text3)'; svSous='tâches de nuit de la base : '+(nuit.ok===true?'<span style="color:var(--green)">OK</span>':(nuit.ok===false?'<span style="color:var(--orange)">à vérifier</span>':'?')); }
+  else { svVal=gh.error?'Indisponible':'Lecture en cours'; svCol='var(--text3)'; svSous='tâches de nuit de la base : '+(nuit.ok===true?'<span style="color:var(--green)">OK</span>':(nuit.ok===false?'<span style="color:var(--orange)">à vérifier</span>':'?')); }
   r+=_tdbCarte({label:'Sauvegarde de nuit',valeur:svVal,petit:true,couleur:svCol,icone:'💾',page:'qualite/sauvegardes',sous:svSous});
   r+=_tdbCarte({label:'Crédits Brevo',valeur:bv.error?'?':(cr==null?'?':saEsc(Number(cr).toLocaleString('fr-FR'))),couleur:smsFr!=null&&smsFr<C.seuil?'var(--red)':'var(--text)',icone:'📱',page:'diffusion/sms',
     sous:bv.error?saEsc(bv.error):(smsFr!=null?'≈ '+saEsc(smsFr.toLocaleString('fr-FR'))+' SMS France (estimation)':'—')});
@@ -5468,12 +5468,6 @@ function rSauvegardes(){
   setTimeout(function(){ lxSauvCharger(false); },20);
   return '<div class="topbar"><h1>Sauvegardes & tâches de nuit</h1><button class="tb-btn" data-lx-click="lxSauvCharger(true)">⟳ Actualiser</button></div><div id="sauvGh"><div class="card" style="color:var(--text3)">Lecture de GitHub…</div></div><div id="sauvCron"><div class="card" style="color:var(--text3)">Lecture des tâches de nuit…</div></div>';
 }
-var LX_GH_AIDE='<ol style="margin:8px 0 0 18px;line-height:1.7;font-size:13px">'+
-  '<li>Sur GitHub (compte qui gère <b>Luxyra-fr/luxyra.fr</b>) : photo de profil → <b>Settings</b> → <b>Developer settings</b> → <b>Personal access tokens</b> → <b>Fine-grained tokens</b> → <b>Generate new token</b>.</li>'+
-  '<li>Nom : « Luxyra admin lecture » · Expiration : 1 an · <b>Resource owner</b> : Luxyra-fr · <b>Repository access</b> : <i>Only select repositories</i> → <b>luxyra.fr</b>.</li>'+
-  '<li><b>Permissions</b> → <i>Repository permissions</i> → <b>Actions : Read-only</b> (laisser tout le reste à « No access »). Puis <b>Generate token</b> et copier le jeton (il commence par <code>github_pat_</code>).</li>'+
-  '<li>Cloudflare : <b>Workers & Pages</b> → <b>luxyra-router</b> → <b>Settings</b> → <b>Variables and Secrets</b> → <b>Add</b> → type <b>Secret</b>, nom <code>GITHUB_TOKEN_RO</code>, valeur = le jeton → <b>Deploy</b>.</li>'+
-  '<li>Revenir ici et cliquer « Actualiser ». Penser à renouveler le jeton avant sa date d\'expiration.</li></ol>';
 // 26/12/2026 : dernier état connu des automatismes GitHub, gardé sur cet appareil. Quand GitHub refuse la lecture (quota, panne),
 // le panneau montre le dernier relevé réussi avec sa date au lieu d'un message d'erreur. Un relevé trop vieux pour l'automatisme
 // (sauvegarde de nuit : plus de 26 h) n'est pas réutilisé : mieux vaut dire « inconnu » qu'afficher un vieux « OK ».
@@ -5501,7 +5495,7 @@ async function lxSauvCharger(forcer){
   d=lxGhDernierConnu(d);
   var h='<div class="card"><h3>💾 Automatismes GitHub (sauvegarde chiffrée vers Google Drive, test de restauration, déploiement)</h3>';
   if(d.error) h+='<div style="color:var(--red)">❌ '+saEsc(d.error)+'</div><div style="font-size:11px;color:var(--text3);margin-top:6px">État GitHub momentanément indisponible. Les échecs de sauvegarde arrivent aussi par e-mail GitHub.</div>';
-  else if(!d.connecte) h+='<div style="padding:10px;border-radius:8px;background:rgba(255,152,0,.08);border:1px solid rgba(255,152,0,.35)"><b style="color:var(--orange)">Non connecté — créer un jeton</b><div style="font-size:12px;color:var(--text2);margin-top:4px">Le worker n\'a pas de jeton GitHub en lecture seule (<code>GITHUB_TOKEN_RO</code>). En attendant, l\'état des tâches de nuit de la base est affiché plus bas ; les échecs de la sauvegarde arrivent par e-mail GitHub.</div>'+LX_GH_AIDE+'</div>';
+  else if(!d.connecte) h+='<div style="color:var(--orange)">État momentanément indisponible. Les échecs de sauvegarde arrivent aussi par e-mail GitHub.</div>';
   else {
     (d.workflows||[]).forEach(function(w){
       var col=w.erreur?'var(--orange)':(w.ok?'var(--green)':'var(--red)');
@@ -5511,7 +5505,7 @@ async function lxSauvCharger(forcer){
       if(w.releve_ancien) h+='<div style="font-size:11px;color:var(--orange);margin-top:3px">État relevé le '+_lxDt(w.releve_ancien,true)+'. GitHub ne répond pas pour le moment'+(w.erreur_lecture?' ('+saEsc(w.erreur_lecture)+')':'')+'.</div>';
       h+='</div>';
     });
-    h+='<div style="font-size:11px;color:var(--text3);margin-top:6px">Lecture seule via un jeton GitHub (relevé '+_lxDt(d.fetchedAt,true)+(d.cached?', cache':'')+').</div>';
+    h+='<div style="font-size:11px;color:var(--text3);margin-top:6px">État lu sur GitHub le '+_lxDt(d.fetchedAt,true)+'.</div>';
   }
   g.innerHTML=h+'</div>';
   var rc=await _sb.rpc('admin_taches_nuit');
