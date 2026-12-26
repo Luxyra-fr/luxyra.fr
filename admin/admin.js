@@ -2564,7 +2564,9 @@ window.lxARTraiter = async function(i){
     if(r.error) throw new Error(r.error.message);
     try{ logAdminAction('A_REPARER_TRAITE', 'monitoring', it.signature, { titre: it.titre, categorie: it.categorie, nombre: it.nombre }); }catch(_){}
     c.items = c.items.filter(function(x){ return x.signature !== it.signature; });
+    try{ if(window._TDB&&window._TDB.a_reparer){ window._TDB.a_reparer.total=c.items.length; window._TDB.a_reparer.graves=c.items.filter(function(x){ return x.niveau==='grave'; }).length; } }catch(_){}
     lxARRendu();
+    try{ lxMenuRendu(); }catch(_){}
   }catch(e){ (await lxAlert('❌ Non enregistré : ' + ((e && e.message) || e))); }
 };
 function _lxNfHtml(){
@@ -2976,7 +2978,7 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
       var msg = saEsc(pe.message || ''); // 2026-10-14 : guillemets aussi (attribut title)
       h+='<tr style="border-top:1px solid var(--border)">'
         +'<td style="padding:8px 12px"><span style="display:inline-block;padding:3px 8px;border-radius:6px;font-size:10px;font-weight:700;background:'+col+'22;color:'+col+';text-transform:uppercase">'+saEsc(pe.source)+'</span></td>'
-        +'<td style="padding:8px 12px;color:var(--text3);font-size:11px">'+pe.type+'</td>'
+        +'<td style="padding:8px 12px;color:var(--text3);font-size:11px">'+saEsc(pe.type)+'</td>'
         +'<td style="padding:8px 12px;color:#ef5350;max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+msg+'">'+msg+'</td>'
         +'<td style="padding:8px 12px;color:var(--text3);font-size:11px;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+saEsc(pe.page||'')+(pe.salon_slug ? ' <span style="color:var(--gold)">['+saEsc(pe.salon_slug)+']</span>' : '')+'</td>'
         +'<td style="padding:8px 12px;color:var(--text3);font-size:11px;text-align:right;white-space:nowrap">'+ago+'</td>'
@@ -3114,7 +3116,7 @@ function rAnalytics(sub){
   h+='<div class="card"><h3>📊 Répartition par métier</h3>';
   Object.keys(byMetier).forEach(function(k){
     var pct=Math.round((byMetier[k]/Math.max(1,SALONS.filter(function(x){return !x.fermeLe;}).length))*100);
-    h+='<div style="margin:10px 0"><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px"><span>'+k+'</span><span style="color:var(--gold);font-family:var(--mono)">'+byMetier[k]+' ('+pct+'%)</span></div><div style="height:8px;background:var(--bg3);border-radius:4px;overflow:hidden"><div style="height:100%;width:'+pct+'%;background:var(--gold)"></div></div></div>';
+    h+='<div style="margin:10px 0"><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px"><span>'+saEsc(k)+'</span><span style="color:var(--gold);font-family:var(--mono)">'+saEsc(byMetier[k])+' ('+saEsc(pct)+'%)</span></div><div style="height:8px;background:var(--bg3);border-radius:4px;overflow:hidden"><div style="height:100%;width:'+pct+'%;background:var(--gold)"></div></div></div>';
   });
   h+='</div>';
   return h;
@@ -6508,7 +6510,10 @@ function lxExecuter(el,ev,code){
 }
 function lxRepartir(ev){
   var at='data-lx-'+ev.type, nd=ev.target;
-  if(ev.type==='toggle'){ if(nd&&nd.nodeType===1&&nd.hasAttribute(at)) lxExecuter(nd,ev,nd.getAttribute(at)); return; }
+  if(ev.type==='toggle'){ // 26/12/2026 (revue, n° 1) : liste fermée ; « toggle » se déclenche sans clic sur <details open>
+    var _tg=nd&&nd.nodeType===1&&nd.hasAttribute(at)?nd.getAttribute(at):null;
+    if(_tg==='lxTdbPlusMemo(this.open)'||_tg==='lxAsFiltres(this.open)') lxExecuter(nd,ev,_tg);
+    return; }
   while(nd&&nd!==document&&nd.nodeType===1){
     if(nd.hasAttribute(at)){ lxExecuter(nd,ev,nd.getAttribute(at)); if(ev._lxStop) break; }
     nd=nd.parentNode;
