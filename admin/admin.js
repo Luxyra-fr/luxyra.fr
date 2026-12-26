@@ -3907,7 +3907,7 @@ function openD(id){
   h+='<div class="dp-field"><span class="k">Gratuit\u00e9</span><span class="v"><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="dpFree" '+(s.isFree?'checked':'')+'> <span style="font-weight:700;color:'+(s.isFree?'var(--green)':'var(--text2)')+'">Plan offert'+(s.isFree?' \u2705':'')+'</span></label></span></div>';
   h+='<div style="display:flex;gap:8px;margin-top:8px">';
   h+='<div style="flex:1"><label style="font-size:11px;color:var(--text2);display:block;margin-bottom:3px">Plan offert</label><select id="dpFreePlan" style="width:100%;padding:6px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);color:var(--text);font-size:13px"><option value="essential"'+(s.plan==="essential"?" selected":"")+'>Essentiel</option><option value="pro"'+(s.plan==="pro"?" selected":"")+'>Pro</option></select></div>';
-  h+='<div style="flex:1"><label style="font-size:11px;color:var(--text2);display:block;margin-bottom:3px">Dur\u00e9e</label><select id="dpFreeDur" style="width:100%;padding:6px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);color:var(--text);font-size:13px">'+(s.isFree&&s.freeUntil?(lxOffreEnCours(s)?'<option value="garder" selected>Garder la date actuelle ('+saEsc(fmtD(s.freeUntil))+')</option>':'<option value="" selected>Terminée le '+saEsc(fmtD(s.freeUntil))+' : choisir une durée</option>'):'')+'<option value="unlimited"'+(s.isFree&&s.freeUntil?"":" selected")+'>Illimit\u00e9e</option><option value="1m">1 mois</option><option value="3m">3 mois</option><option value="6m">6 mois</option><option value="1y">1 an</option></select></div>';
+  h+='<div style="flex:1"><label style="font-size:11px;color:var(--text2);display:block;margin-bottom:3px">Dur\u00e9e</label><select id="dpFreeDur" style="width:100%;padding:6px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);color:var(--text);font-size:13px">'+(s.isFree&&s.freeUntil?(lxOffreEnCours(s)?'<option value="garder" selected>Garder la date actuelle ('+saEsc(fmtD(s.freeUntil))+')</option>':'<option value="" selected>Terminée le '+saEsc(fmtD(s.freeUntil))+' : choisir une durée</option>'):'')+'<option value="unlimited"'+(s.isFree&&s.freeUntil?"":(s.isFree?" selected":""))+'>Illimit\u00e9e</option><option value="1m"'+(s.isFree?"":" selected")+'>1 mois</option><option value="3m">3 mois</option><option value="6m">6 mois</option><option value="1y">1 an</option></select></div>';
   h+='</div>';
   h+='<button class="dp-btn success" style="margin-top:8px;width:100%" data-lx-click="saveFreePlan(&#39;'+s.id+'&#39;)">💾 Enregistrer le plan offert</button>';
   h+='</div>';
@@ -4105,6 +4105,7 @@ async function lxPrelevementReprendre(id){
 function lxFacturationReprendre(s){
   return saApi(lxOffreEnCours(s)?{op:"pause_facturation",salon_id:s.id,jusqu_au:s.freeUntil?String(s.freeUntil).slice(0,10):"",motif:"réactivation du compte, plan offert en cours (admin)"}:{op:"reprendre_facturation",salon_id:s.id,motif:"réactivation du compte (admin)"}).catch(function(e){ return {error:"service injoignable ("+(e&&e.message||e)+")"}; });
 }
+function lxPlusDe90j(d){ return new Date(d).getTime()>Date.now()+90*864e5-60000; } // 27/12/2026 (m7) : au-delà, la base demande un accord explicite
 // 26/12/2026 (revue, n° 7) : réactiver ne donne plus un compte gratuit sans limite à un ancien essai sans abonnement.
 async function lxReactiver(id){
   var s=gSalon(id); if(!s||!_online) return;
@@ -4123,8 +4124,8 @@ async function lxReactiver(id){
     if(v===null) return;
     if(v==="offert"){ window._asOngletCourant="abonnement"; openD(id); var cx=document.getElementById("dpFree"); if(cx){ cx.checked=true; cx.scrollIntoView({block:"center"}); } toast("Choisissez le forfait et la durée, puis enregistrez."); return; }
     fin=v==="reste"?new Date(s.trialEnd):new Date(Date.now()+Number(v)*864e5);
-    if(!(await lxConfirm("Rouvrir l’essai de « "+s.nom+" » jusqu’au "+fin.toLocaleDateString("fr-FR")+" ?\n\nL’accès est rendu jusqu’à cette date. Ensuite, un abonnement sera nécessaire.",{titre:"Réactiver le compte",ok:"Rouvrir l’essai"}))) return;
-    patch={status:"trial",trial_end:fin.toISOString()}; note="essai rouvert jusqu’au "+fin.toLocaleDateString("fr-FR");
+    if(!(await lxConfirm("Rouvrir l’essai de « "+s.nom+" » jusqu’au "+fin.toLocaleDateString("fr-FR")+" ?\n\nL’accès est rendu jusqu’à cette date. Ensuite, un abonnement sera nécessaire."+(lxPlusDe90j(fin)?"\n\nCette date est à plus de 90 jours.":"")+(s.modeCaisse==="reel"?"\n\nSa caisse est une caisse réelle et le reste : elle ne redevient pas une caisse de test.":""),{titre:"Réactiver le compte",ok:"Rouvrir l’essai"}))) return;
+    patch={status:"trial",trial_end:fin.toISOString()}; note="essai rouvert jusqu’au "+fin.toLocaleDateString("fr-FR"); if(lxPlusDe90j(fin)) patch.confirmer_essai_long=true;
   }
   try{ await saMaj("salons",patch,id,["status"],"REACTIVATE",note); }catch(e){ (await lxAlert("Compte non réactivé : "+(e&&e.message||e))); return; }
   var suite="";
@@ -5905,7 +5906,8 @@ function asMenuActions(s){
 async function asAction(id,v){
   if(!v) return; var s=gSalon(id); if(!s) return;
   if(/^essai\d+$/.test(v)){ var j=parseInt(v.slice(5),10); if(!(await lxConfirm("Prolonger l'essai de "+s.nom+" de "+j+" jours ?"))) return; var d=new Date(Math.max(Date.now(), new Date(s.trialEnd||Date.now()).getTime())); d.setDate(d.getDate()+j);
-    var _avT=s.trialEnd||null; var _rt=await _sb.rpc("admin_salon_maj",{p_id:id,p_patch:{trial_end:d.toISOString()},p_action:"TRIAL_EXTEND",p_details:"+"+j+" j"}); if(_rt.error||!_rt.data){ (await lxAlert("❌ Essai non prolongé : "+((_rt.error&&_rt.error.message)||"aucune ligne (droits ?)"))); return; } s.trialEnd=d.toISOString(); lxTdbPerime(); if(window._currentSub==="impayes"){ (await lxAlert("⏰ Essai prolongé jusqu'au "+d.toLocaleDateString("fr-FR"))); render(); return; } try{ await _sb.from("admin_notes_salons").insert({salon_id:id,type:"autre",note:"Essai prolongé de "+j+" j (jusqu'au "+d.toLocaleDateString("fr-FR")+")",auteur:"admin"}); }catch(e){} (await lxAlert("⏰ Essai prolongé jusqu'au "+d.toLocaleDateString("fr-FR"))); openD(id); return; }
+    var _long=lxPlusDe90j(d); if(_long&&!(await lxConfirm("La fin de l’essai serait le "+d.toLocaleDateString("fr-FR")+", à plus de 90 jours. Confirmer cette date ?",{ok:"Confirmer cette date"}))) return;
+    var _avT=s.trialEnd||null; var _rt=await _sb.rpc("admin_salon_maj",{p_id:id,p_patch:_long?{trial_end:d.toISOString(),confirmer_essai_long:true}:{trial_end:d.toISOString()},p_action:"TRIAL_EXTEND",p_details:"+"+j+" j"}); if(_rt.error||!_rt.data){ (await lxAlert("❌ Essai non prolongé : "+((_rt.error&&_rt.error.message)||"aucune ligne (droits ?)"))); return; } s.trialEnd=d.toISOString(); lxTdbPerime(); if(window._currentSub==="impayes"){ (await lxAlert("⏰ Essai prolongé jusqu'au "+d.toLocaleDateString("fr-FR"))); render(); return; } try{ await _sb.from("admin_notes_salons").insert({salon_id:id,type:"autre",note:"Essai prolongé de "+j+" j (jusqu'au "+d.toLocaleDateString("fr-FR")+")",auteur:"admin"}); }catch(e){} (await lxAlert("⏰ Essai prolongé jusqu'au "+d.toLocaleDateString("fr-FR"))); openD(id); return; }
   if(v==="suspend") return lxSuspendre(id);
   if(v==="reactivate") return lxReactiver(id);
   if(v==="reset"&&!(await lxConfirm("Envoyer à « "+s.nom+" » ("+s.email+") un lien pour choisir un nouveau mot de passe ?"))) return;
