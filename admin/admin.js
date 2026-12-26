@@ -6165,6 +6165,12 @@ async function saJournal(salonId, action, details, avant, apres){
 // échappement JavaScript d'abord (\ ' " retours ligne <), puis HTML (le navigateur décode l'attribut avant le JS).
 function saNum(v){ var n=Number(v); return isFinite(n)?String(n):'null'; }
 function saJs(v){ return saEsc(String(v==null?"":v).replace(/\\/g,"\\\\").replace(/'/g,"\\'").replace(/"/g,'\\"').replace(/\r\n|\r|\n|\u2028|\u2029/g," ").replace(/</g,"\\x3c")); }
+// 26/12/2026 (revue, n° 49) : « 2026-12-26T18:05:55.835Z payout.paid » -> « 26/12/2026 à 19:05 (virement versé) », heure de Paris
+var SA_EVENEMENTS={"payout.paid":"virement versé","checkout.session.completed":"paiement terminé","checkout.session.async_payment_succeeded":"paiement confirmé","charge.refunded":"remboursement","charge.dispute.created":"litige ouvert","account.updated":"compte mis à jour","account.application.deauthorized":"compte déconnecté"};
+function saDernierEvenement(v){
+  var p=String(v||"").trim().split(/\s+/), d=new Date(p[0]); if(isNaN(d)) return String(v||"");
+  return d.toLocaleDateString("fr-FR",{timeZone:"Europe/Paris"})+" à "+d.toLocaleTimeString("fr-FR",{timeZone:"Europe/Paris",hour:"2-digit",minute:"2-digit"})+(p[1]?" ("+(SA_EVENEMENTS[p[1]]||"autre évènement")+")":"");
+}
 var SA_FORFAIT={essentiel:"Essentiel",pro:"Pro",pro_fondateur:"Pro Fondateur",autre:"Autre"};
 function saCarte(t,v,sub,c){ return '<div style="background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:14px;min-width:150px;flex:1"><div style="font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:.5px">'+t+'</div><div style="font-size:22px;font-weight:800;margin-top:4px;color:'+(c||'var(--text)')+'">'+v+'</div>'+(sub?'<div style="font-size:11px;color:var(--text2);margin-top:2px">'+sub+'</div>':'')+'</div>'; }
 
@@ -6189,7 +6195,7 @@ async function saChargerOverview(){
   var pc=d.paiements_clientes||{};
   h+='<div class="card" style="margin-bottom:14px;border-left:4px solid '+(pc.charges_directes?'var(--green)':'var(--orange)')+'"><div style="font-weight:800;margin-bottom:6px">💳 Paiements des clients</div>';
   h+='<div style="font-size:13px">'+(pc.charges_directes?'✅ Encaissés <b>directement sur le compte Stripe de chaque établissement</b> (frais et litiges chez l’établissement, rien sur le compte Luxyra).':'⏳ Encore en <b>ancien mode</b> : ils transitent par le compte Luxyra (frais Stripe à la charge de Luxyra). Bascule prévue.')+'</div>';
-  h+='<div style="font-size:12px;color:var(--text2);margin-top:4px">Webhook « comptes connectés » vers luxyra.fr/api/stripe/webhook-connect : '+(pc.webhook_connect?'<b style="color:var(--green)">configuré ✓</b>':'<b style="color:var(--orange)">non trouvé dans la liste Stripe</b>')+(pc.dernier_evenement?' · dernier évènement reçu : <b>'+saEsc(pc.dernier_evenement)+'</b>':' · aucun évènement reçu pour l\'instant')+'</div>';
+  h+='<div style="font-size:12px;color:var(--text2);margin-top:4px">Webhook « comptes connectés » vers luxyra.fr/api/stripe/webhook-connect : '+(pc.webhook_connect?'<b style="color:var(--green)">configuré ✓</b>':'<b style="color:var(--orange)">non trouvé dans la liste Stripe</b>')+(pc.dernier_evenement?' · dernier évènement reçu : <b>'+saEsc(saDernierEvenement(pc.dernier_evenement))+'</b>':' · aucun évènement reçu pour l\'instant')+'</div>';
   if((pc.webhooks||[]).length){ h+='<div style="font-size:11px;color:var(--text2);margin-top:6px">Webhooks vus par Stripe :'; pc.webhooks.forEach(function(w){ h+='<div>• '+saEsc(w.url)+' — '+saEsc(w.statut)+' — '+saEsc(w.evenements)+' évènement(s) : '+saEsc((w.liste||[]).join(", "))+'</div>'; }); h+='</div>'; }
   h+='</div>';
   // Litiges
