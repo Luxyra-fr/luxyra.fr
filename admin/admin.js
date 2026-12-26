@@ -33,7 +33,7 @@ async function lxJournal(action, o){
   var det = o.details==null ? "" : (typeof o.details==="string" ? o.details : JSON.stringify(o.details));
   try{
     var r = await _sb.rpc("admin_journal", { p_action:String(action||"ACTION"), p_salon:o.salon||null, p_cible:o.cible||null, p_details:det.slice(0,4000), p_avant:o.avant==null?null:o.avant, p_apres:o.apres==null?null:o.apres });
-    if(!r.error) return r.data;
+    if(!r.error){ lxTdbPerime(); return r.data; } // 26/12/2026 (revue, n° 22) : toute action notée au journal recalcule tableau et pastilles
     console.warn("[journal]", r.error.message);
   }catch(e){ console.warn("[journal]", e&&e.message); }
   // 2026-10-31 : plus d'insertion directe (journal écrit uniquement par le serveur, inaltérable)
@@ -442,7 +442,7 @@ async function checkSession(){
       var c=await _sb.from("admin_users").select("*").eq("user_id",_uid).single();
       if(c.data && !(await lxMfaGate())) return;
       if(c.data && !(await saVerifAdmin())) return;
-      if(c.data){_online=true;try{ localStorage.setItem("lx_admin_derniere_act", String(Date.now())); }catch(_e){}_lxEcranChargement();await loadPlansFromConfig();await loadData();try{await asChargerSuivi();}catch(_e){}loadDemandes();loadInscriptions();loadMigrations();loadInscriptionsLogForFunnel();await loadShortcuts();await loadChatConvs();subscribeChatRealtime();document.querySelector(".sidebar").style.display="flex";bootRoute();return;}
+      if(c.data){_online=true;try{ localStorage.setItem("lx_admin_derniere_act", String(Date.now())); }catch(_e){}_lxEcranChargement();await loadPlansFromConfig();await loadData();try{await asChargerSuivi();}catch(_e){}loadDemandes();loadInscriptions();loadMigrations();loadInscriptionsLogForFunnel();await loadShortcuts();await loadChatConvs();window._listesT=Date.now();subscribeChatRealtime();document.querySelector(".sidebar").style.display="flex";bootRoute();return;}
     }
   }catch(e){}
   showLogin();
@@ -487,7 +487,7 @@ async function _lxDoLogin(){
   document.querySelector(".sidebar").style.display="flex";
   document.querySelector(".burger").style.display="";
   document.getElementById("mainContent").style.marginLeft="";
-  await loadPlansFromConfig();await loadData();try{await asChargerSuivi();}catch(_e){}loadDemandes();loadInscriptions();loadMigrations();loadInscriptionsLogForFunnel();await loadShortcuts();await loadChatConvs();subscribeChatRealtime();bootRoute();
+  await loadPlansFromConfig();await loadData();try{await asChargerSuivi();}catch(_e){}loadDemandes();loadInscriptions();loadMigrations();loadInscriptionsLogForFunnel();await loadShortcuts();await loadChatConvs();window._listesT=Date.now();subscribeChatRealtime();bootRoute();
 }
 // 2026-10-31 : messages de connexion en français (plus d'erreur Supabase brute en anglais)
 function lxErreurConnexion(e){
@@ -557,6 +557,7 @@ async function loadData(){
   try{
     // 2026-10-14 : lecture par pages de 1000 (la base plafonne une réponse à 1000 lignes)
     var r=await saToutLire(function(a,b){ return _sb.from("salons").select("*").order("created_at",{ascending:true}).order("id").range(a,b); });
+    window._SALONS_OK=!!(r.data&&!r.error); // 26/12/2026 : la liste a été lue en entier (sert au tableau de bord)
     if(r.data){
       SALONS=r.data.map(function(s,i){
         var cfg={};try{cfg=(s.config_json&&typeof s.config_json==="object")?s.config_json:JSON.parse(s.config_json||"{}");}catch(e){}
@@ -602,6 +603,7 @@ async function loadData(){
       var cac=await _sb.rpc("admin_cartes_abo_stats",{p_salon:null}); var cd=(cac&&cac.data)||{};
       window.ADMIN_CARTES_STATS={total:Number(cd.total)||0,eco:Number(cd.eco)||0,ca:Number(cd.ca)||0};
     }catch(e){window.ADMIN_CARTES_STATS={total:0,eco:0,ca:0};}
+    if(window._listesT) lxTdbPerime(); // 26/12/2026 (revue, n° 22) : après une action
   }catch(e){console.error(e);}
 }
 
@@ -921,6 +923,17 @@ function mrrOf(s){
   if(s.plan==='pro'&&s.isFounder){ var c=window._appConfig||{}; return Number(c.plan_pro_founder_eur!=null?c.plan_pro_founder_eur:14.99); }
   return gPlan(s.plan).prix||0;
 }
+// 26/12/2026 (revue, n° 18) : revenu mensuel = abonnements facturables en cours, remises déduites, calculé par le serveur sur les
+// abonnements Stripe. Une seule valeur pour les trois écrans. (mrrOf / mrrTotal restent le tarif de la fiche, avant remise.)
+window._REVENU=null; // {t, d} ou {t, err}
+function lxRevenuPoser(d,err){ window._REVENU=d?{t:Date.now(),d:d}:{t:Date.now(),err:err||'indisponible'}; }
+async function lxRevenuCharger(relire){
+  if(!relire&&window._REVENU&&window._REVENU.d&&Date.now()-window._REVENU.t<5*60000) return;
+  if(window._REVENUload) return window._REVENUload;
+  window._REVENUload=(async function(){ try{ var d=await saApi({op:"revenu"}); lxRevenuPoser(d&&d.revenu,d&&d.error); }catch(e){ lxRevenuPoser(null,'service injoignable'); } window._REVENUload=null; })();
+  return window._REVENUload;
+}
+function lxRevenu(){ var r=window._REVENU; if(r&&r.d) return {ok:true,total:Number(r.d.total)||0,avant_remise:Number(r.d.avant_remise)||0,abonnements:Number(r.d.abonnements)||0,impayes:Number(r.d.impayes)||0,mois_offerts:Number(r.d.mois_offerts)||0,en_pause:Number(r.d.en_pause)||0,par:r.d.par_etablissement||{}}; return {ok:false,charge:!r,message:r?'Relevé des abonnements indisponible : chiffre non affiché plutôt que faux':'Lecture des abonnements en cours'}; }
 function mrrTotal(){var t=0;SALONS.forEach(function(s){t+=mrrOf(s);});return t;}
 // Historique MRR RÉEL — alimenté par la table mrr_snapshots (cron mensuel), pas de fabrication.
 // window._mrrHist est rempli par loadMrrHistory() qui lit get_mrr_history().
@@ -1051,21 +1064,75 @@ function lxTdbLocal(){
       actifs:SALONS.filter(function(s){return s.status==='active'&&['payant','offert','autre'].indexOf(lxCategorie(s))>=0;}).length, tests:SALONS.filter(function(s){return lxCategorie(s)==='test';}).length, offerts:SALONS.filter(lxEstOffert).length},
     essais_7j:e7, impayes:imp, support:{non_lus:window.ADMIN_UNREAD_CHAT||0,plus_ancien:null}, bot:null, a_reparer:null, nf525:null, nuit:null, alertes:[], compteurs:{}};
 }
+// 26/12/2026 (revue, n° 2, 16, 22, 23) : la base d'abord (chiffres affichés dès qu'elle a répondu), puis chaque service extérieur
+// complète son bloc à son arrivée : un bloc lent ou en erreur n'empêche plus les autres.
+// force : true = bouton « Actualiser » (relit aussi les listes et les services) ; 'fond' = après une action (tableau et pastilles).
 async function lxTdbCharger(force){
   if(!_sb||!_online) return;
   if(!force && window._TDB && (Date.now()-window._TDBt)<60000){ lxTdbRendu(); return; }
-  if(window._TDBload) return; window._TDBload=true;
+  if(window._TDBload){ if(force) window._TDBencore=(window._TDBencore===true||force===true)?true:force; return; }
+  window._TDBload=true;
   try{
-    var tok=await lxAdminJeton();
-    var jsonGet=function(u){ return fetch(u,{headers:{"Authorization":"Bearer "+tok}}).then(function(r){ return r.json().catch(function(){return {error:"Réponse illisible ("+r.status+")"};}).then(function(j){ if(!r.ok&&!j.error) j.error="Erreur "+r.status; return j; }); }).catch(function(e){ return {error:"Worker injoignable : "+(e&&e.message||e)}; }); };
-    var res=await Promise.all([ _sb.rpc('admin_tableau_de_bord'), jsonGet("/api/admin/brevo"+(force?"?refresh=1":"")), jsonGet("/api/admin/github-actions"+(force?"?refresh=1":"")) ]);
-    if(res[0].error){ window._TDBerr=res[0].error.message||"erreur"; window._TDB=lxTdbLocal(); }
-    else { window._TDBerr=null; window._TDB=res[0].data||{}; }
-    window._TDBbrevo=res[1]; window._brevoDernier=res[1]; window._TDBgh=lxGhDernierConnu(res[2]); window._TDBt=Date.now();
-    try{ var rc=await _sb.from('support_conversations').select('id',{count:'exact',head:true}).neq('status','resolved').eq('unread_count_admin',0).lt('last_message_at',new Date(Date.now()-3*864e5).toISOString()); window._TDBclasser=rc.error?0:(rc.count||0); }catch(eC){ window._TDBclasser=0; }
-  }catch(e){ window._TDBerr=String(e&&e.message||e); window._TDB=lxTdbLocal(); }
+    if(force===true) await lxListesRelire();
+    var res=await _sb.rpc('admin_tableau_de_bord');
+    if(res.error){ window._TDBerr=res.error.message||"erreur"; window._TDB=lxTdbLocal(); }
+    else { window._TDBerr=null; window._TDB=res.data||{}; }
+    window._TDBt=Date.now();
+    window._TDBsup=await lxSupportEtat();
+  }catch(e){ window._TDBerr=String(e&&e.message||e); window._TDB=lxTdbLocal(); window._TDBt=Date.now(); }
   window._TDBload=false;
   lxTdbRendu(); lxMenuRendu();
+  if(force!=='fond') lxTdbServices(force===true);
+  if(force===true||!window._SALON_HEALTH) lxLoadSalonHealth().then(lxTdbRendu); // n° 16 : encaissé et santé, sans passer par Établissements
+  if(window._TDBencore){ var f=window._TDBencore; window._TDBencore=null; lxTdbCharger(f); }
+}
+async function lxTdbServices(relire){
+  var tok=await lxAdminJeton();
+  var jsonGet=function(u){ return fetch(u+(relire?"?refresh=1":""),{headers:{"Authorization":"Bearer "+tok}}).then(function(r){ return r.json().catch(function(){return {error:"Réponse illisible ("+r.status+")"};}).then(function(j){ if(!r.ok&&!j.error) j.error="Erreur "+r.status; return j; }); }).catch(function(){ return {error:"Service momentanément indisponible"}; }); };
+  jsonGet("/api/admin/brevo").then(function(j){ window._TDBbrevo=j; window._brevoDernier=j; lxTdbRendu(); });
+  jsonGet("/api/admin/github-actions").then(function(j){ window._TDBgh=lxGhDernierConnu(j); lxTdbRendu(); });
+  lxRevenuCharger(relire).then(lxTdbRendu);
+}
+// 26/12/2026 (revue, n° 22) : après une action, le tableau et les pastilles sont recalculés par le serveur (source unique).
+function lxTdbPerime(){
+  if(!_online||window._listesEnCours) return;
+  window._TDBt=0; clearTimeout(window._TDBminuteur); window._TDBminuteur=setTimeout(function(){ lxTdbCharger('fond'); },400);
+}
+// 26/12/2026 (revue, n° 23) : listes lues à la connexion, relues par « Actualiser » et au retour sur l'onglet (au plus toutes les 5 min)
+async function lxListesRelire(){
+  if(window._listesEnCours) return; window._listesEnCours=true;
+  try{ await Promise.all([loadData(),asChargerSuivi(),loadDemandes(),loadInscriptions(),loadMigrations(),loadChatConvs()]); window._listesT=Date.now(); }
+  finally{ window._listesEnCours=false; }
+  lxMenuRendu();
+}
+document.addEventListener('visibilitychange',function(){
+  if(document.visibilityState!=='visible'||!_online||!window._listesT||Date.now()-window._listesT<5*60000) return;
+  lxListesRelire().then(function(){
+    var p=window._currentTab+'/'+(window._currentSub||''), a=document.activeElement, saisie=a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
+    if(p==='salons/liste') asRafraichir();
+    else if(['salons/inscriptions','salons/demandes','salons/migrations','salons/fermetures','revenus/impayes'].indexOf(p)>=0&&!saisie&&!lxCoucheDessus()) render();
+    window._TDBt=0; lxTdbCharger(false);
+  });
+});
+// Conversations non résolues : lesquelles attendent une réponse, lesquelles peuvent être classées (n° 5 et 21).
+// Jugé sur les messages eux-mêmes : le statut « En attente du pro » peut être posé à la main, sans réponse.
+async function lxSupportEtat(){
+  try{
+    var L=(window.CHAT_CONVS||[]).filter(function(c){ return c.status!=='resolved'; }), der={}, bot={};
+    for(var i=0;i<L.length;i+=50){
+      var ids=L.slice(i,i+50).map(function(c){return c.id;});
+      var r=await saToutLire(function(a,b){ return _sb.from('support_messages').select('id,conversation_id,sender,created_at').in('conversation_id',ids).order('created_at',{ascending:false}).order('id',{ascending:false}).range(a,b); });
+      if(r.error) throw new Error(r.error.message);
+      (r.data||[]).forEach(function(m){ var o=m.sender==='bot'?bot:der; if(!o[m.conversation_id]) o[m.conversation_id]=m; });
+    }
+    var att=[], cl=[], j3=Date.now()-3*864e5;
+    L.forEach(function(c){
+      var d=der[c.id], b=bot[c.id]; if(!d) return;
+      if(d.sender==='client'){ if(c.bot_active===false||c.escalade_bot||!b||new Date(b.created_at)<new Date(d.created_at)) att.push(c.id); }
+      else if(!(c.unread_count_admin>0)&&new Date(d.created_at).getTime()<j3) cl.push(c.id);
+    });
+    return {attente:att, classer:cl};
+  }catch(e){ console.warn('[support] état',e&&e.message); return null; }
 }
 function _tdbCarte(o){
   // o: {label, valeur, sous, couleur, page, extra, icone, liste}
@@ -1084,10 +1151,14 @@ function lxTdbRendu(){
   if(!d){ el.innerHTML='<div class="card" style="text-align:center;color:var(--text3)">Chargement du tableau de bord…</div>'; return; }
   var nom=function(id){ var s=gSalon(id); return s?s.nom:'?'; };
   var h='';
-  // 2026-10-31 (lot A, F6) : sans calcul serveur, AUCUN chiffre partiel : « — » et Réessayer (les alertes locales restent)
-  if(window._TDBerr){ el.innerHTML='<div class="card" style="border-left:4px solid var(--orange)"><div style="font-weight:700;margin-bottom:6px">Tableau de bord indisponible pour le moment</div><div style="font-size:12px;color:var(--text2);margin-bottom:10px">Le calcul du serveur n\'a pas répondu ('+saEsc(window._TDBerr)+'). Les chiffres ne sont pas affichés plutôt que d\'être faux.</div><div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px">'+['Revenu mensuel','Payants','Essais','Impayés'].map(function(t){return '<div class="kpi" style="min-width:120px"><div class="kpi-label">'+t+'</div><div class="kpi-value">—</div></div>';}).join('')+'</div><button class="tb-btn primary" data-lx-click="lxTdbRessayer()">Réessayer</button></div>'; return; }
+  // 2026-10-31 (lot A, F6) : sans calcul serveur ni liste des établissements, AUCUN chiffre : « — » et Réessayer
+  // 26/12/2026 (revue, n° 2) : si la liste a été lue, ce qu'elle permet de compter est affiché, le reste est dit « non vérifié »
+  if(window._TDBerr && window._SALONS_OK) h+='<div class="card" role="alert" style="border-left:4px solid var(--orange);margin-bottom:14px"><div style="font-weight:700;margin-bottom:6px">Tableau de bord incomplet</div><div style="font-size:12px;color:var(--text2);margin-bottom:10px">Le calcul du serveur n\'a pas répondu ('+saEsc(window._TDBerr)+'). Seuls les points lus dans la liste des établissements sont affichés.</div><button class="tb-btn primary" data-lx-click="lxTdbRessayer()">Réessayer</button></div>';
+  else if(window._TDBerr){ el.innerHTML='<div class="card" style="border-left:4px solid var(--orange)"><div style="font-weight:700;margin-bottom:6px">Tableau de bord indisponible pour le moment</div><div style="font-size:12px;color:var(--text2);margin-bottom:10px">Le calcul du serveur n\'a pas répondu ('+saEsc(window._TDBerr)+'). Les chiffres ne sont pas affichés plutôt que d\'être faux.</div><div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px">'+['Revenu mensuel','Payants','Essais','Impayés'].map(function(t){return '<div class="kpi" style="min-width:120px"><div class="kpi-label">'+t+'</div><div class="kpi-value">—</div></div>';}).join('')+'</div><button class="tb-btn primary" data-lx-click="lxTdbRessayer()">Réessayer</button></div>'; return; }
 
   // Données partagées
+  var LIB_BLOCS={revenu:'revenu au tarif',abonnes:'nombre d’établissements',releve:'relevé mensuel',essais:'essais qui finissent',essais_termines:'essais terminés',impayes:'impayés',assistance:'assistance',compteurs:'demandes, migrations et rappels'}, blocs=(d.blocs_en_erreur||[]).map(function(x){ return LIB_BLOCS[x.bloc]||x.bloc; });
+  if(blocs.length) h+='<div class="card" role="alert" style="border-left:4px solid var(--orange);margin-bottom:14px;font-size:13px"><b>Lecture impossible</b> : '+saEsc(blocs.join(', '))+'. Le reste du tableau est à jour. <button class="tb-btn" data-lx-click="lxTdbRessayer()">Réessayer</button></div>';
   var m=d.mrr||{}, v=m.variation, ab=d.abonnes||{}, e7=d.essais_7j||[], nc=d.essais_non_convertis||[], imp=d.impayes||[];
   var su=d.support||{}, pa=su.plus_ancien, bo=d.bot, ar=d.a_reparer, nf=d.nf525;
   var gh=window._TDBgh||{}, nuit=d.nuit||{};
@@ -1096,7 +1167,8 @@ function lxTdbRendu(){
   var cr=bv.smsCredits, smsFr=cr!=null?Math.floor(cr/C.ratio):null;
 
   // 1) ALERTES DU JOUR (en premier) : serveur + points calculés ici
-  var A=(d.alertes||[]).slice();
+  var A=(d.alertes||[]).slice(), se=window._TDBsup||null;
+  if(se) A=A.filter(function(x){ return x.page!=='communication/chat'; }); // l'assistance a sa propre ligne, en conversations (n° 21)
   var auj=lxJourParis();
   var nouveaux=SALONS.filter(function(s){ return asSuivi(s.id).etape==='nouveau' && !s.fermeLe && !lxEstTestStatut(s) && (Date.now()-new Date(s.created).getTime())<30*864e5; });
   if(nouveaux.length) A.push({niveau:'info',texte:nouveaux.length+' nouvel(aux) établissement(s) à accueillir (étape « Nouveau »)',page:'salons/liste',af:{etape:'nouveau'}});
@@ -1108,7 +1180,7 @@ function lxTdbRendu(){
   var col={grave:'#ef5350',attention:'#ff9800',info:'#64b5f6'}, lib={grave:'GRAVE',attention:'À VOIR',info:'INFO'};
   window._TDBalertes=A;
   // ===== 14/12/2026 : page « Aujourd'hui » (proposition 1 validée) : À traiter (chaque point avec son action), En ordre, Chiffres =====
-  var bsr=bo?(bo.sans_reponse||0):0, sup=(su.non_lus||0)+bsr;
+  var nAtt=se?se.attente.length:null;
   var _pt={grave:'var(--red)',attention:'var(--orange)',info:'var(--text3)'};
   var _ligne=function(coul,titre,sous,bouton,clic,plein){
     return '<div style="display:flex;gap:14px;align-items:center;padding:14px 4px;border-top:1px solid var(--border)">'+
@@ -1119,19 +1191,25 @@ function lxTdbRendu(){
   var T=[];
   A.forEach(function(x,i){ T.push(_ligne(_pt[x.niveau]||_pt.info, saEsc(x.texte), '', 'Ouvrir', 'lxAlerteOuvrir('+saNum(i)+')', x.niveau==='grave')); });
   var stLib={trial:'essai',suspended:'compte suspendu',cancelled:'résilié',expired:'expiré'};
-  nc.slice(0,8).forEach(function(x){
-    var su3=asSuivi(x.id)||{}, perdu=su3.etape==='perdu';
-    if(perdu) return; // classé « Perdu » dans le suivi : plus à traiter
+  if(nAtt){ var _nomsA=se.attente.map(function(id){ return chatNomSalon((chatConv(id)||{}).salon_id); }).filter(function(x,k,t){ return t.indexOf(x)===k; });
+    T.unshift(_ligne('var(--orange)', nAtt+' conversation'+(nAtt>1?'s attendent':' attend')+' votre réponse', saEsc(_nomsA.slice(0,3).join(', ')+(_nomsA.length>3?' et '+(_nomsA.length-3)+' de plus':'')), 'Répondre', 'lxSupportOuvrir(\'ouverts\')', true)); }
+  // 26/12/2026 (revue, n° 44) : tous les essais terminés comptent dans le total ; au-delà de 8, « Voir les autres »
+  var ncV=nc.filter(function(x){ return (asSuivi(x.id)||{}).etape!=='perdu'; }), ncC=(window._tdbNcTous||ncV.length<=8)?0:ncV.length-8; // classé « Perdu » dans le suivi : plus à traiter
+  ncV.slice(0,ncC?8:ncV.length).forEach(function(x){
+    var su3=asSuivi(x.id)||{};
     T.push(_ligne('var(--orange)', saEsc(x.nom)+' — essai terminé sans abonnement', saEsc(stLib[x.statut]||x.statut||'')+' · terminé il y a '+saEsc(x.depuis_jours)+' j'+(su3.rappel_le?' · rappel prévu le '+fmtD(su3.rappel_le):''), 'Ouvrir la fiche', 'openD(\''+saJs(x.id)+'\')'));
   });
-  var cl=window._TDBclasser||0;
-  if(cl>0) T.push(_ligne('var(--text3)', cl+' échange'+(cl>1?'s ont':' a')+' reçu '+(cl>1?'leur':'sa')+' réponse', 'Aucun n\'attend de réponse depuis 3 jours : '+(cl>1?'ils peuvent être classés':'il peut être classé')+'.', 'Voir', 'lxAller(\'communication/chat\')'));
-  h+='<div style="font-size:13.5px;color:var(--text2);margin:-4px 0 16px">'+(T.length?T.length+' point'+(T.length>1?'s demandent':' demande')+' votre attention ; tout le reste est en ordre.':'Rien ne demande votre attention aujourd\'hui.')+'</div>';
-  h+='<div class="card"><h3 style="letter-spacing:1px">À traiter <span style="color:var(--text3);font-weight:500">('+T.length+')</span></h3>'+
-     (T.length?T.join(''):'<div style="padding:14px 4px;color:var(--green);font-weight:600;border-top:1px solid var(--border)">Tout est traité.</div>')+
+  var nT=T.length+ncC;
+  if(ncC) T.push(_ligne('var(--orange)', ncC+' autre'+(ncC>1?'s essais terminés':' essai terminé')+' sans abonnement', '', ncC>1?'Voir les '+ncC+' autres':'Voir l’autre', 'lxTdbNcTous()'));
+  // 26/12/2026 (revue, n° 5) : seulement les conversations dont le dernier message vient de Luxyra, sans suite depuis 3 jours
+  var cl=se?se.classer.length:0;
+  if(cl>0){ nT++; T.push(_ligne('var(--text3)', cl+' échange'+(cl>1?'s ont':' a')+' reçu '+(cl>1?'leur':'sa')+' réponse', 'Sans suite depuis 3 jours : '+(cl>1?'ils peuvent être classés':'il peut être classé')+'.', 'Voir', 'lxSupportOuvrir(\'attente\')')); }
+  h+='<div style="font-size:13.5px;color:var(--text2);margin:-4px 0 16px">'+(nT?nT+' point'+(nT>1?'s demandent':' demande')+' votre attention.':(window._TDBerr||blocs.length?'Aucun point relevé, mais tout n’a pas pu être lu.':'Rien ne demande votre attention aujourd\'hui.'))+'</div>';
+  h+='<div class="card"><h3 style="letter-spacing:1px">À traiter <span style="color:var(--text3);font-weight:500">('+nT+')</span></h3>'+
+     (T.length?T.join(''):'<div style="padding:14px 4px;color:'+(window._TDBerr||blocs.length?'var(--text2)':'var(--green)')+';font-weight:600;border-top:1px solid var(--border)">'+(window._TDBerr||blocs.length?'Aucun point relevé dans ce qui a pu être lu.':'Tout est traité.')+'</div>')+
      '<div style="font-size:11px;color:var(--text3);margin-top:8px">Calculé le '+(d.genere_le?saEsc(new Date(d.genere_le).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})):'—')+'.</div></div>';
 
-  // En ordre : quatre contrôles permanents (un contrôle en défaut apparaît aussi dans « À traiter »)
+  // Contrôles : quatre points permanents, chacun avec son état (un défaut apparaît aussi dans « À traiter »)
   var _etat=function(ok,titre,sous,page){
     var c=ok===true?'var(--green)':(ok===false?'var(--orange)':'var(--text3)');
     return '<button type="button" class="kpi" data-lx-click="lxAller(\''+saJs(page)+'\')" style="cursor:pointer;display:flex;gap:10px;align-items:center;text-align:left" title="Ouvrir : '+saEsc(titre)+'">'+
@@ -1139,23 +1217,25 @@ function lxTdbRendu(){
   };
   var nfOk=nf&&nf.verdict?nf.verdict==='ok':null;
   var svOk=(sv&&!sv.erreur)?!!sv.ok:(nuit.ok===true?true:(nuit.ok===false?false:null));
-  h+='<div style="font-size:11px;letter-spacing:2px;color:var(--text3);font-weight:600;margin:22px 0 10px">EN ORDRE</div><div class="kpi-row">';
+  h+='<div style="font-size:11px;letter-spacing:2px;color:var(--text3);font-weight:600;margin:22px 0 10px">CONTRÔLES</div><div class="kpi-row">';
   h+=_etat(nfOk,'Conformité de la caisse',nfOk===true?'Contrôles de la nuit conformes':(nfOk===false?saEsc((nf&&nf.problemes)||'')+' point(s) à voir':'non vérifiée'),'qualite/nf525');
   h+=_etat(svOk,'Sauvegardes',(sv&&sv.dernier_termine)?'Dernière : '+saEsc(new Date(sv.dernier_termine.debut).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})):(svOk===true?'Tâches de nuit conformes':(svOk===false?'à vérifier':'non vérifiées')),'qualite/sauvegardes');
-  h+=_etat(imp.length===0,'Paiements',imp.length?imp.length+' impayé(s)':'Aucun impayé','revenus/impayes');
-  h+=_etat(sup===0,'Assistance',sup?sup+' demande(s) en attente':'Aucune demande en attente','communication/chat');
+  var impLu=d.impayes!=null;
+  h+=_etat(impLu?imp.length===0:null,'Paiements',!impLu?'non vérifiés':(imp.length?imp.length+' impayé'+(imp.length>1?'s':''):'Aucun impayé'),'revenus/impayes');
+  h+=_etat(nAtt===null?null:nAtt===0,'Assistance',nAtt===null?'non vérifiée':(nAtt?nAtt+' conversation'+(nAtt>1?'s':'')+' en attente':'Aucune conversation en attente'),'communication/chat');
   h+='</div>';
 
   // Chiffres
   var i7=(d.inscrits_7j!=null?d.inscrits_7j:SALONS.filter(function(s){return !/^\s*(salon|luxyra)\s+d[eé]mo/i.test(s.nom||'')&&(Date.now()-new Date(s.created).getTime())<7*864e5;}).length);
-  var ca30=null; if(window._SALON_HEALTH){ ca30=0; SALONS.forEach(function(s){ if(lxCategorie(s)==='test') return; var hh=_salonHealthOf(s.id); if(hh&&hh.ca_30d) ca30+=Number(hh.ca_30d)||0; }); }
+  var ca30=null, ca30Inc=false; if(window._SALON_HEALTH){ ca30=0; SALONS.forEach(function(s){ if(lxCategorie(s)==='test') return; var hh=_salonHealthOf(s.id); if(!hh) return; if(hh.ca_30d_reel===undefined) ca30Inc=true; else ca30+=Number(hh.ca_30d_reel)||0; }); if(ca30Inc) ca30=null; } // 26/12/2026 (revue, n° 15) : caisse réelle seulement
   h+='<div style="font-size:11px;letter-spacing:2px;color:var(--text3);font-weight:600;margin:22px 0 10px">CHIFFRES</div><div class="kpi-row">';
-  h+=_tdbCarte({label:'Revenu mensuel',valeur:fmtM(m.total||0),couleur:'var(--gold)',page:'revenus/mrr',
-    sous:saEsc(ab.payants||0)+' abonnement(s) payant(s)'+(ab.offerts?' · '+saEsc(ab.offerts)+' offert(s)':'')+(v==null?'':' · '+(v>=0?'+':'')+fmtM(v)+' depuis le '+fmtD(m.ref_mois))});
-  h+=_tdbCarte({label:'Établissements actifs',valeur:saEsc(ab.actifs!=null?ab.actifs:(ab.payants||0)),page:'salons/liste',
+  var rv=lxRevenu(); // 26/12/2026 (revue, n° 18) : même chiffre sur « Aujourd'hui », « Revenus » et « Stripe »
+  h+=_tdbCarte({label:'Revenu mensuel',valeur:rv.ok?fmtM(rv.total):'—',couleur:'var(--gold)',page:'revenus/mrr',
+    sous:rv.ok?saEsc(rv.abonnements)+' abonnement'+(rv.abonnements>1?'s facturés':' facturé')+', remises déduites'+(rv.avant_remise!==rv.total?' · '+fmtM(rv.avant_remise)+' avant remise':'')+(ab.offerts?' · '+saEsc(ab.offerts)+' offert'+(ab.offerts>1?'s':''):''):saEsc(rv.message)});
+  h+=_tdbCarte({label:'Établissements actifs',valeur:saEsc(ab.actifs!=null?ab.actifs:(ab.payants!=null?ab.payants:'—')),page:'salons/liste',
     sous:saEsc(i7)+' inscription(s) sur 7 jours'+(ab.tests?' · comptes de test exclus':'')});
-  h+=_tdbCarte({label:'Encaissé par vos clients (30 j)',valeur:ca30==null?'—':fmtM(ca30),page:'qualite/clotures',sous:'chiffre d\'affaires passé en caisse'});
-  h+=_tdbCarte({label:'Essais',valeur:saEsc(ab.essais||0),couleur:e7.length?'var(--orange)':'var(--text)',page:'revenus/impayes',
+  h+=_tdbCarte({label:'Encaissé par vos clients (30 j)',valeur:ca30==null?'—':fmtM(ca30),page:'qualite/clotures',sous:'caisse réelle, essais et tests exclus'});
+  h+=_tdbCarte({label:'Essais',valeur:saEsc(ab.essais!=null?ab.essais:'—'),couleur:e7.length?'var(--orange)':'var(--text)',page:'revenus/impayes',
     sous:saEsc(e7.length)+' se termine(nt) sous 7 jours'});
   h+='</div>';
 
@@ -1184,6 +1264,8 @@ function lxTdbRendu(){
   h+='<details class="card lx-replie"'+(ouvert?' open':'')+' data-lx-toggle="lxTdbPlusMemo(this.open)"><summary style="cursor:pointer;font-weight:700;min-height:40px;display:flex;align-items:center">Détail des indicateurs</summary><div style="margin-top:10px">'+r+'</div></details>';
   el.innerHTML=h;
 }
+function lxTdbNcTous(){ window._tdbNcTous=true; lxTdbRendu(); }
+function lxSupportOuvrir(f){ if(!CHAT_FILTRES.some(function(x){return x[0]===f;})) return; window.CHAT_VUE='boite'; window.CHAT_FILTER=f; CHAT_RECH=null; nav('communication','chat'); }
 function lxAlerteOuvrir(i){
   var a=(window._TDBalertes||[])[i]; if(!a) return;
   if(String(a.page||'').indexOf('salons/liste')===0) window._AF=Object.assign(asFiltresVides(),a.af||{});
@@ -2595,7 +2677,7 @@ window.lxARTraiter = async function(i){
     if(r.error) throw new Error(r.error.message);
     try{ logAdminAction('A_REPARER_TRAITE', 'monitoring', it.signature, { titre: it.titre, categorie: it.categorie, nombre: it.nombre }); }catch(_){}
     c.items = c.items.filter(function(x){ return x.signature !== it.signature; });
-    try{ if(window._TDB&&window._TDB.a_reparer){ window._TDB.a_reparer.total=c.items.length; window._TDB.a_reparer.graves=c.items.filter(function(x){ return x.niveau==='grave'; }).length; } }catch(_){}
+    try{ if(window._TDB&&window._TDB.a_reparer){ window._TDB.a_reparer.total=c.items.length; window._TDB.a_reparer.graves=c.items.filter(function(x){ return x.niveau==='grave'; }).length; var _g=window._TDB.a_reparer.graves; window._TDB.alertes=(window._TDB.alertes||[]).filter(function(a){ return a.page!=='qualite/areparer'||_g>0; }).map(function(a){ return a.page==='qualite/areparer'?Object.assign({},a,{texte:_g+(_g>1?' problèmes graves':' problème grave')+' à réparer'}):a; }); } }catch(_){}
     lxARRendu();
     try{ lxMenuRendu(); }catch(_){}
   }catch(e){ (await lxAlert('❌ Non enregistré : ' + ((e && e.message) || e))); }
@@ -3659,7 +3741,7 @@ async function asSauverSuivi(id,patch){
   var cur=asSuivi(id); var row=Object.assign({salon_id:id,etape:cur.etape||"nouveau",etiquettes:cur.etiquettes||[],rappel_le:cur.rappel_le||null,rappel_note:cur.rappel_note||null},patch,{maj_le:new Date().toISOString(),maj_par:"admin"});
   var r=await _sb.from("admin_suivi_salons").upsert(row,{onConflict:"salon_id"}).select().single();
   if(r.error){ (await lxAlert("❌ "+r.error.message)); return; }
-  window._SUIVI[id]=r.data;
+  window._SUIVI[id]=r.data; lxTdbPerime();
 }
 
 // --- Fiche : onglet Suivi commercial ---
@@ -5799,7 +5881,7 @@ function asMenuActions(s){
 async function asAction(id,v){
   if(!v) return; var s=gSalon(id); if(!s) return;
   if(/^essai\d+$/.test(v)){ var j=parseInt(v.slice(5),10); if(!(await lxConfirm("Prolonger l'essai de "+s.nom+" de "+j+" jours ?"))) return; var d=new Date(Math.max(Date.now(), new Date(s.trialEnd||Date.now()).getTime())); d.setDate(d.getDate()+j);
-    var _avT=s.trialEnd||null; var _rt=await _sb.rpc("admin_salon_maj",{p_id:id,p_patch:{trial_end:d.toISOString()},p_action:"TRIAL_EXTEND",p_details:"+"+j+" j"}); if(_rt.error||!_rt.data){ (await lxAlert("❌ Essai non prolongé : "+((_rt.error&&_rt.error.message)||"aucune ligne (droits ?)"))); return; } s.trialEnd=d.toISOString(); if(window._currentSub==="impayes"){ (await lxAlert("⏰ Essai prolongé jusqu'au "+d.toLocaleDateString("fr-FR"))); render(); return; } try{ await _sb.from("admin_notes_salons").insert({salon_id:id,type:"autre",note:"Essai prolongé de "+j+" j (jusqu'au "+d.toLocaleDateString("fr-FR")+")",auteur:"admin"}); }catch(e){} (await lxAlert("⏰ Essai prolongé jusqu'au "+d.toLocaleDateString("fr-FR"))); openD(id); return; }
+    var _avT=s.trialEnd||null; var _rt=await _sb.rpc("admin_salon_maj",{p_id:id,p_patch:{trial_end:d.toISOString()},p_action:"TRIAL_EXTEND",p_details:"+"+j+" j"}); if(_rt.error||!_rt.data){ (await lxAlert("❌ Essai non prolongé : "+((_rt.error&&_rt.error.message)||"aucune ligne (droits ?)"))); return; } s.trialEnd=d.toISOString(); lxTdbPerime(); if(window._currentSub==="impayes"){ (await lxAlert("⏰ Essai prolongé jusqu'au "+d.toLocaleDateString("fr-FR"))); render(); return; } try{ await _sb.from("admin_notes_salons").insert({salon_id:id,type:"autre",note:"Essai prolongé de "+j+" j (jusqu'au "+d.toLocaleDateString("fr-FR")+")",auteur:"admin"}); }catch(e){} (await lxAlert("⏰ Essai prolongé jusqu'au "+d.toLocaleDateString("fr-FR"))); openD(id); return; }
   if(v==="suspend") return lxSuspendre(id);
   if(v==="reactivate") return lxReactiver(id);
   if(v==="reset"&&!(await lxConfirm("Envoyer à « "+s.nom+" » ("+s.email+") un lien pour choisir un nouveau mot de passe ?"))) return;
@@ -6317,6 +6399,7 @@ async function saveFreePlan(id){
   if(_rf.error||!_rf.data){ (await lxAlert("❌ Plan offert non enregistré : "+((_rf.error&&_rf.error.message)||"aucune ligne (droits ? double authentification ?)"))); return; }
   var s=gSalon(id);
   if(s){s.isFree=isFree;s.freeUntil=freeUntil;s.plan=isFree?plan:s.plan;s.status=isFree?"active":s.status;}
+  lxTdbPerime();
   (await lxAlert("\u2705 "+(isFree?"Plan "+plan+" offert"+(freeUntil?" jusqu\u2019au "+fmtD(freeUntil):" (illimit\u00e9)"):"Plan gratuit d\u00e9sactiv\u00e9")));
   openD(id);
 }
@@ -6412,7 +6495,7 @@ function lxOuvrirLien(u){ if(/^(mailto|tel):/i.test(String(u||''))) window.open(
 // event.stopPropagation() et return false. Tout le reste est refusé (et signalé en console).
 var LX_ACTIONS=Object.create(null);
 // liste blanche générée à partir des attributs data-lx-* du panneau (lot B) ; toute nouvelle action doit y être ajoutée
-['addModal','addSmsCredits','addSmsCreditsCustom','annAction','asAction','asAjouterEtiquette','asAjouterNote','asChargerSupport','asExport','asGroupe','asOnglet','asRepondreSupport','asRetirerEtiquette','asSauverRappel','asSel','asSelTout','asSet','asVoirApp','brevoCharger','brevoSauverReglages','chatAcChoisir','chatChangerStatut','chatColler','chatMode','chatOuvrirPiece','chatRTypesEditer','chatRTypesSupprimer','chatReactiverBot','chatRevueAjouterKb','chatRevueCharger','chatSurSaisie','chatTouchesSaisie','chatVue','chatIa','chatIaGarder','chatIaReprendre','chatIaUtiliser','closeDetail','closeMod','createFromDem','delDem','delMig','doAdminLogout','doAdminLogoutPartout','doLogin','doSaveLegal','editLegal','editUserId','emBasculer','emEditer','emSauver','emSupprimer','kbEditer','loadAppConfigEditor','loadSystemHealth','lxARCharger','lxARDetail','lxARTraiter','lxAlerteOuvrir','lxAnaCacheClear','lxAppliquerSiret','lxAsActionMenu','lxAsFiltres','lxAsRech','lxAsSelVider','lxAttEdOuvrir','lxAttEdVoir','lxAttRelanceBasculer','lxAutoFixPgrst','lxBandeauReplier','lxBasculerSuivant','lxBonsCharger','lxCdAccord','lxCdAnnuler','lxCdEnvoyer','lxCdOuvrir','lxCdPlus','lxChatCtx','lxChatFermer','lxChatFichiers','lxChatFiltre','lxChatOuvrirBoite','lxChatPlus','lxChatRechEffacer','lxChatRechEntree','lxChatRecharger','lxChatRetirerFichier','lxChatSalonRech','lxCloseErrorDetail','lxClotJour','lxClotPlus','lxClotSalon','lxContratHash','lxCopier','lxDesinsCharger','lxEmailStatsCharger','lxExportNf525','lxFermerSiFond','lxJF','lxJournalCharger','lxJournalPlus','lxLienCopier','lxLienMail','lxLienMaj','lxMarkResolvedManual','lxMfaActiver','lxMfaBandeauReplier','lxMfaFermer','lxModeAvanceBasculer','lxOfferMonths','lxOuvrirDoc','lxOuvrirLien','lxPoserRendre','lxPushDisable','lxPushEnable','lxPushPlusTard','lxPushTest','lxPushToggleEtRendre','lxRaccourci','lxRechAller','lxRechSalon','lxRechercheOuvrir','lxRequestClaudeFix','lxRetentionLancer','lxRetirerId','lxRetirerProche','lxRgpdCharger','lxSaAction','lxSauvCharger','lxScDrag','lxScDragEnd','lxScDrop','lxScMove','lxScSurvol','lxSelectionner','lxSetGroupedPeriod','lxShowErrorDetail','lxSidebarBascule','lxSmsSimul','lxSnoozeSignature','lxSuiviEtape','lxSuiviRappelEffacer','lxTdbCharger','lxTdbPlusMemo','lxTdbRessayer','lxTestMigrationPush','lxToggle1000','lxVerifierSiret','nav','openChatConv','openD','rMonitoringRefresh','resetDocs','resetSmsCredits','resolveChatConv','saChargerOverview','saChargerSalon','saExportFactures','saForfait','saLienInscription','saRelancer','saRembourser','saRemise','saveAppConfig','saveFreePlan','saveNotes','sendChatMsg','showMigrationMessage','showSalonContrat','admConditionsParticulieres','smsAjuster','smsBloquer','smsHistorique','smsSauverReglages','toggleDocLock','toggleDrawerFull','updDem','updMig','verifSalon','lxAller'].forEach(function(k){ LX_ACTIONS[k]=1; });
+['addModal','addSmsCredits','addSmsCreditsCustom','annAction','asAction','asAjouterEtiquette','asAjouterNote','asChargerSupport','asExport','asGroupe','asOnglet','asRepondreSupport','asRetirerEtiquette','asSauverRappel','asSel','asSelTout','asSet','asVoirApp','brevoCharger','brevoSauverReglages','chatAcChoisir','chatChangerStatut','chatColler','chatMode','chatOuvrirPiece','chatRTypesEditer','chatRTypesSupprimer','chatReactiverBot','chatRevueAjouterKb','chatRevueCharger','chatSurSaisie','chatTouchesSaisie','chatVue','chatIa','chatIaGarder','chatIaReprendre','chatIaUtiliser','closeDetail','closeMod','createFromDem','delDem','delMig','doAdminLogout','doAdminLogoutPartout','doLogin','doSaveLegal','editLegal','editUserId','emBasculer','emEditer','emSauver','emSupprimer','kbEditer','loadAppConfigEditor','loadSystemHealth','lxARCharger','lxARDetail','lxARTraiter','lxAlerteOuvrir','lxTdbNcTous','lxSupportOuvrir','lxRevenuRelire','lxAnaCacheClear','lxAppliquerSiret','lxAsActionMenu','lxAsFiltres','lxAsRech','lxAsSelVider','lxAttEdOuvrir','lxAttEdVoir','lxAttRelanceBasculer','lxAutoFixPgrst','lxBandeauReplier','lxBasculerSuivant','lxBonsCharger','lxCdAccord','lxCdAnnuler','lxCdEnvoyer','lxCdOuvrir','lxCdPlus','lxChatCtx','lxChatFermer','lxChatFichiers','lxChatFiltre','lxChatOuvrirBoite','lxChatPlus','lxChatRechEffacer','lxChatRechEntree','lxChatRecharger','lxChatRetirerFichier','lxChatSalonRech','lxCloseErrorDetail','lxClotJour','lxClotPlus','lxClotSalon','lxContratHash','lxCopier','lxDesinsCharger','lxEmailStatsCharger','lxExportNf525','lxFermerSiFond','lxJF','lxJournalCharger','lxJournalPlus','lxLienCopier','lxLienMail','lxLienMaj','lxMarkResolvedManual','lxMfaActiver','lxMfaBandeauReplier','lxMfaFermer','lxModeAvanceBasculer','lxOfferMonths','lxOuvrirDoc','lxOuvrirLien','lxPoserRendre','lxPushDisable','lxPushEnable','lxPushPlusTard','lxPushTest','lxPushToggleEtRendre','lxRaccourci','lxRechAller','lxRechSalon','lxRechercheOuvrir','lxRequestClaudeFix','lxRetentionLancer','lxRetirerId','lxRetirerProche','lxRgpdCharger','lxSaAction','lxSauvCharger','lxScDrag','lxScDragEnd','lxScDrop','lxScMove','lxScSurvol','lxSelectionner','lxSetGroupedPeriod','lxShowErrorDetail','lxSidebarBascule','lxSmsSimul','lxSnoozeSignature','lxSuiviEtape','lxSuiviRappelEffacer','lxTdbCharger','lxTdbPlusMemo','lxTdbRessayer','lxTestMigrationPush','lxToggle1000','lxVerifierSiret','nav','openChatConv','openD','rMonitoringRefresh','resetDocs','resetSmsCredits','resolveChatConv','saChargerOverview','saChargerSalon','saExportFactures','saForfait','saLienInscription','saRelancer','saRembourser','saRemise','saveAppConfig','saveFreePlan','saveNotes','sendChatMsg','showMigrationMessage','showSalonContrat','admConditionsParticulieres','smsAjuster','smsBloquer','smsHistorique','smsSauverReglages','toggleDocLock','toggleDrawerFull','updDem','updMig','verifSalon','lxAller'].forEach(function(k){ LX_ACTIONS[k]=1; });
 var LX_SEULES=Object.create(null);
 ['asAction','saRembourser','resetSmsCredits','lxSaAction','saveFreePlan','saRemise','saForfait','lxRetentionLancer','emSupprimer','delDem','delMig','lxExportNf525','doAdminLogoutPartout','smsAjuster','smsBloquer','addSmsCredits','addSmsCreditsCustom','lxOfferMonths','verifSalon','toggleDocLock','resetDocs','lxAppliquerSiret','doSaveLegal','editUserId','lxAsActionMenu','asGroupe','saExportFactures','lxMarkResolvedManual','lxARTraiter','chatRTypesSupprimer','kbEditer','saveAppConfig','annAction','updDem','updMig','createFromDem','asVoirApp'].forEach(function(k){ LX_SEULES[k]=1; });
 // ===== 03/11/2026 — 📈 Audience & clients (mesure d'audience sans cookie + comptes clients) =====
