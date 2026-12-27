@@ -1695,7 +1695,7 @@ async function handleOfferMonth(request, env) {
     const { salon_id, months, jwt } = await request.json();
     if (!salon_id || !months) return jsonResponse({ error: "salon_id et months requis" }, 400);
     const n = Math.max(1, Math.min(12, parseInt(months) || 0));
-    if (!n) return jsonResponse({ error: "Nombre de mois invalide (1 a 12)" }, 400);
+    if (!n) return jsonResponse({ error: "Nombre de mois invalide (1 à 12)" }, 400);
     // Verif admin : on rejoue is_admin() dans le contexte du JWT admin du panel
     if (!jwt) return jsonResponse({ error: "Authentification requise" }, 401);
     let isAdmin = false;
@@ -1707,12 +1707,12 @@ async function handleOfferMonth(request, env) {
       });
       isAdmin = (await chk.json()) === true;
     } catch (_) { isAdmin = false; }
-    if (!isAdmin) return jsonResponse({ error: "Acces refuse (admin requis)" }, 403);
+    if (!isAdmin) return jsonResponse({ error: "Accès réservé à l'administrateur" }, 403);
     const salon = await supabaseGet(env, salon_id);
-    if (!salon) return jsonResponse({ error: "Salon introuvable" }, 404);
-    if (!salon.stripe_subscription_id) return jsonResponse({ error: "Ce salon n'a pas d'abonnement Stripe : aucune echeance a decaler (geste reserve aux abonnes payants)." }, 400);
+    if (!salon) return jsonResponse({ error: "Établissement introuvable" }, 404);
+    if (!salon.stripe_subscription_id) return jsonResponse({ error: "Cet établissement n'a pas d'abonnement Stripe : aucune échéance à décaler (geste réservé aux abonnés payants)." }, 400);
     const sub = await stripeAPI(env, `subscriptions/${salon.stripe_subscription_id}`, null, "GET");
-    if (!sub || !sub.id || sub.status === "canceled") return jsonResponse({ error: "Abonnement Stripe introuvable ou annule" }, 400);
+    if (!sub || !sub.id || sub.status === "canceled") return jsonResponse({ error: "Abonnement Stripe introuvable ou annulé" }, 400);
     // Nouvelle echeance = max(fin de periode courante, maintenant) + N mois (calendaire)
     const nowS = Math.floor(Date.now() / 1000);
     const baseS = Math.max(Number(sub.current_period_end) || nowS, nowS);
@@ -1723,18 +1723,18 @@ async function handleOfferMonth(request, env) {
       trial_end: String(newTrialEnd),
       proration_behavior: "none"
     });
-    if (!updated || !updated.id) return jsonResponse({ error: "Erreur Stripe: " + JSON.stringify(updated).slice(0, 300) }, 500);
+    if (!updated || !updated.id) return jsonResponse({ error: "Stripe a refusé de décaler l'échéance. Rien n'a été modifié." }, 500);
     const nextStr = d.toISOString().slice(0, 10);
     try { await supabaseUpdate(env, salon_id, { free_until: nextStr }); } catch (_) {}
     try {
       await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/admin_log`, {
         method: "POST",
         headers: { apikey: env.SUPABASE_SERVICE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_KEY}`, "Content-Type": "application/json", Prefer: "return=minimal" },
-        body: JSON.stringify({ action: "OFFER_MONTHS", salon_id: salon_id, details: "+" + n + " mois offerts — prochaine echeance Stripe repoussee au " + nextStr })
+        body: JSON.stringify({ action: "OFFER_MONTHS", salon_id: salon_id, details: "+" + n + " mois offerts — prochaine échéance Stripe repoussée au " + nextStr })
       });
     } catch (_) {}
     return jsonResponse({ success: true, months: n, next_billing: nextStr });
-  } catch (e) { return jsonResponse({ error: "offer-month error: " + (e && e.message) }, 500); }
+  } catch (e) { return jsonResponse({ error: "L'opération n'a pas abouti : vérifiez l'échéance dans Stripe avant de recommencer." }, 500); }
 }
 
 async function handleSwitchPlan(request, env) {
@@ -3701,8 +3701,9 @@ async function handleAdminStripe(request, env) {
           parMois[m].nb++; parMois[m].eur = Math.round((parMois[m].eur + e) * 100) / 100; parMois[m].sms += qn;
           nb++; eur += e; sms += qn;
         });
-      } catch (_) {}
-      return jsonResponse({ ok: true, par_mois: parMois, total: { nb, eur: Math.round(eur * 100) / 100, sms } });
+        if (ra && ra.has_more) sessions.incomplet = true;
+      } catch (_) { sessions.incomplet = true; }
+      return jsonResponse({ ok: true, incomplet: !!sessions.incomplet, par_mois: parMois, total: { nb, eur: Math.round(eur * 100) / 100, sms } });
     }
 
     // Export des factures Luxyra (abonnements) — lecture seule (2026-10-09)
@@ -3913,6 +3914,50 @@ async function handleAdminStripe(request, env) {
       if (!s?.id) return jsonResponse({ error: "Stripe : " + (s?.error?.message || "échec") }, 502);
       await saLog(env, { pause_facturation: "STRIPE_FACTURATION_SUSPENDUE", reprendre_facturation: "STRIPE_FACTURATION_REPRISE", restaurer_facturation: "STRIPE_FACTURATION_REMISE_COMME_AVANT" }[op], salon.id, `${b.jusqu_au ? "jusqu'au " + b.jusqu_au + " " : ""}par ${admin}${motif ? " — " + motif : ""}`);
       return jsonResponse({ ok: true, avant });
+    }
+    // 28/12/2026 (lot 2, n° 31) : plan offert ou retiré en UNE opération : prélèvement chez Stripe, puis fiche par admin_salon_maj AVEC la session de
+    // l'administrateur (mêmes contrôles, même journal qu'avant). Fiche refusée -> prélèvement remis exactement comme avant.
+    if (op === "plan_offert") {
+      const offert = b.offert === true, plan = String(b.plan || ""), jusque = String(b.jusqu_au || "");
+      if (offert && !["pro", "essential"].includes(plan)) return jsonResponse({ error: "Forfait invalide" }, 400);
+      if (jusque && !/^\d{4}-\d{2}-\d{2}$/.test(jusque)) return jsonResponse({ error: "Date de fin invalide" }, 400);
+      const pauseEn = (p) => (p ? { "pause_collection[behavior]": p.mode, ...(p.reprise && p.reprise * 1000 > Date.now() ? { "pause_collection[resumes_at]": String(p.reprise) } : {}) } : { pause_collection: "" });
+      let avant = null, touche = false;
+      if (subId) {
+        const s0 = await stripeAPI(env, `subscriptions/${encodeURIComponent(subId)}`, null, "GET").catch(() => null);
+        if (!s0?.id) return jsonResponse({ error: "L'abonnement n'a pas pu être lu chez Stripe. Rien n'a été modifié." }, 502);
+        if (s0.status !== "canceled") {
+          avant = saPauseDe(s0);
+          const voulu = offert ? { mode: "void", reprise: jusque ? Math.floor(new Date(jusque + "T00:00:00Z").getTime() / 1000) : null } : null;
+          const s1 = await stripeAPI(env, `subscriptions/${encodeURIComponent(subId)}`, pauseEn(voulu)).catch(() => null);
+          if (!s1?.id) { // refus clair : rien n'a changé ; sans réponse : relu
+            const s2 = s1?.error ? s0 : await stripeAPI(env, `subscriptions/${encodeURIComponent(subId)}`, null, "GET").catch(() => null);
+            if (!s2?.id || JSON.stringify(saPauseDe(s2)) !== JSON.stringify(avant)) return jsonResponse({ error: "Stripe n'a pas confirmé la modification du prélèvement. La fiche n'a pas été modifiée : vérifiez le prélèvement avant de recommencer." }, 502);
+            return jsonResponse({ error: "Stripe a refusé la modification du prélèvement. Rien n'a été modifié." }, 502);
+          }
+          touche = true;
+        }
+      }
+      const patch = offert ? { is_free: true, free_until: jusque || null, plan, status: "active", trial_end: null } : { is_free: false, free_until: null };
+      let refus = "";
+      try {
+        const rr = await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rpc/admin_salon_maj`, { method: "POST", headers: { apikey: env.SUPABASE_ANON_KEY || CONFIG.SUPABASE_ANON_KEY, Authorization: request.headers.get("Authorization") || "", "Content-Type": "application/json" },
+          body: JSON.stringify({ p_id: salon.id, p_patch: patch, p_action: offert ? "PLAN_OFFERT" : "PLAN_OFFERT_RETIRE", p_details: String(b.details || "").slice(0, 300) }) });
+        const jr = await rr.json().catch(() => null);
+        if (!rr.ok || !jr) refus = (rr.status < 500 && jr && jr.message ? String(jr.message).slice(0, 200) : "la base n'a pas répondu correctement");
+      } catch (_) { refus = "la base n'a pas répondu"; }
+      if (refus) { // la fiche fait foi : a-t-elle été écrite malgré l'absence de réponse ?
+        const relue = await lxLireEtablissement(env, salon.id).catch(() => null);
+        const faite = relue && !!relue.is_free === offert && String(relue.free_until || "").slice(0, 10) === (offert ? jusque : "") && (!offert || (relue.plan === plan && relue.status === "active")) && (!!salon.is_free !== offert || String(salon.free_until || "").slice(0, 10) !== jusque || (offert && salon.plan !== plan));
+        if (!faite) {
+          let remis = true;
+          if (touche) { const s3 = await stripeAPI(env, `subscriptions/${encodeURIComponent(subId)}`, pauseEn(avant)).catch(() => null); remis = !!s3?.id; }
+          await saLog(env, "PLAN_OFFERT_NON_ENREGISTRE", salon.id, `${offert ? "offre" : "retrait"} refusé : ${refus}${touche ? (remis ? " ; prélèvement remis comme avant" : " ; PRÉLÈVEMENT NON REMIS COMME AVANT, à vérifier") : ""} par ${admin}`);
+          return jsonResponse({ error: `Plan offert non enregistré : ${refus}.` + (touche ? (remis ? " Le prélèvement a été remis comme avant." : " Attention : le prélèvement n'a pas pu être remis comme avant, vérifiez-le sur la fiche.") : ""), prelevement_remis: remis }, 409);
+        }
+      }
+      if (touche) await saLog(env, offert ? "STRIPE_FACTURATION_SUSPENDUE" : "STRIPE_FACTURATION_REPRISE", salon.id, `${offert && jusque ? "jusqu'au " + jusque + " " : ""}par ${admin} — plan offert`);
+      return jsonResponse({ ok: true });
     }
     if (op === "relancer_facture") {
       const inv = await stripeAPI(env, `invoices/${encodeURIComponent(String(b.facture_id || ""))}`, null, "GET");
