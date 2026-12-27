@@ -2856,7 +2856,7 @@ async function handleClientAvis(request, env) {
 // STRIPE — GESTION DEPUIS LE PANNEAU ADMIN (2026-10-09)
 // ============================================================
 // POST /api/admin/stripe {op, ...}  — réservé au compte admin (support@luxyra.fr, JWT vérifié).
-// Lecture : overview, salon. Actions (toutes journalisées dans admin_log) : coupon, retirer_coupon,
+// Lecture : overview, salon, urssaf. Actions (toutes journalisées dans admin_log) : coupon, retirer_coupon,
 // changer_forfait, annuler_fin_periode, reprendre, relancer_facture, rembourser, lien_inscription.
 function saEur(c) { return Math.round(Number(c || 0)) / 100; }
 function saPlanDuPrix(priceId) {
@@ -3373,6 +3373,121 @@ async function handleAdminGithubActions(request, env, url) {
   }
 }
 
+// 27/12/2026 : page « Déclaration URSSAF » du panneau — encaissements du compte Stripe de Luxyra, mois par mois. LECTURE SEULE.
+// Source : les mouvements du solde (balance_transactions), seule liste où chaque paiement, remboursement (même partiel) et litige est une
+// ligne datée. Montants bruts (« amount », avant frais) en centimes entiers ; mois à l'heure de Paris. Les comptes des établissements ne
+// sont jamais lus ; un paiement de client passé par le compte de Luxyra puis reversé à un établissement (ancien circuit) est écarté et signalé.
+const LX_URSSAF_PREMIERE = 2026, LX_URSSAF_DUREE = 5 * 60000;
+const _lxUrssafCache = new Map(); // année -> { at, data }
+const LX_URSSAF_ENTREES = ["charge", "payment", "payment_unreconciled", "application_fee"];
+const LX_URSSAF_SORTIES = ["refund", "payment_refund", "refund_failure", "payment_failure_refund", "payment_reversal", "application_fee_refund"];
+// Mouvements qui ne sont ni une recette ni un remboursement : virements vers la banque, frais, reversements aux établissements, réserves
+const LX_URSSAF_HORS = ["payout", "payout_cancel", "payout_failure", "payout_minimum_balance_hold", "payout_minimum_balance_release", "stripe_fee", "stripe_fx_fee", "tax_fee",
+  "transfer", "transfer_cancel", "transfer_failure", "transfer_refund", "connect_collection_transfer", "reserve_transaction", "reserved_funds", "reserve_hold", "reserve_release",
+  "payment_network_reserve_hold", "payment_network_reserve_release", "topup", "topup_reversal", "advance", "advance_funding", "balance_transfer_inbound", "balance_transfer_outbound", "fee_credit_funding"];
+// Lecture Stripe avec délai global ; l'erreur levée ne porte que le type et le code (jamais le message de Stripe)
+async function lxUrssafLire(env, chemin, limite) {
+  let minuteur;
+  const trop = new Promise((_, non) => { minuteur = setTimeout(() => non(new Error("urssaf : délai dépassé")), Math.max(1, limite - Date.now())); });
+  let r; try { r = await Promise.race([stripeAPI(env, chemin, null, "GET"), trop]); } finally { clearTimeout(minuteur); }
+  if (!r || r.error) { const e = new Error("urssaf : lecture Stripe refusée (" + [r?.error?.type, r?.error?.code, r?.error?.http_status].filter(Boolean).join(", ") + ")"); e.absent = r?.error?.code === "resource_missing"; throw e; }
+  return r;
+}
+async function lxUrssafListe(env, chemin, limite, pages = 100) { // toutes les pages ; « incomplet » si la limite de sécurité est atteinte
+  const out = []; let apres = null; out.incomplet = false;
+  for (let i = 0; i < pages; i++) {
+    const r = await lxUrssafLire(env, `${chemin}&limit=100${apres ? "&starting_after=" + encodeURIComponent(apres) : ""}`, limite);
+    if (!Array.isArray(r.data)) throw new Error("urssaf : liste illisible");
+    out.push(...r.data);
+    if (!r.has_more) return out;
+    if (!r.data.length) break;
+    apres = r.data[r.data.length - 1].id;
+  }
+  out.incomplet = true; return out;
+}
+async function lxUrssafRelever(env, annee) {
+  const limite = Date.now() + 25000, id = (v) => (typeof v === "string" ? v : (v && v.id) || null);
+  const cles = Array.from({ length: 12 }, (_, i) => `${annee}-${String(i + 1).padStart(2, "0")}`);
+  const bornes = cles.map(lxDebutMoisParis).concat(lxDebutMoisParis(`${annee + 1}-01`)), debut = bornes[0], fin = bornes[12];
+  const qInv = `invoices?created[gte]=${debut - 120 * 86400}&created[lt]=${fin}`;
+  const [solde, mvts, factures, sessions, salons] = await Promise.all([
+    lxUrssafLire(env, "balance", limite),
+    lxUrssafListe(env, `balance_transactions?created[gte]=${debut}&created[lt]=${fin}&expand[]=data.source`, limite),
+    lxUrssafListe(env, qInv + "&expand[]=data.payments", limite).catch(() => lxUrssafListe(env, qInv, limite)), // « payments » : versions récentes de Stripe
+    lxUrssafListe(env, `checkout/sessions?status=complete&created[gte]=${debut - 31 * 86400}&created[lt]=${fin}`, limite),
+    saSalonsLus(env),
+  ]);
+  // --- repères pour reconnaître un paiement
+  const parClient = {}, parId = {}; (salons || []).forEach((s) => { parId[s.id] = s.nom; if (s.stripe_customer_id) parClient[s.stripe_customer_id] = s.nom; });
+  const estAbo = (f) => !!(f && (f.subscription || f.parent?.subscription_details?.subscription || /^subscription/.test(String(f.billing_reason || ""))));
+  const factDe = new Map(), factId = new Map();
+  factures.forEach((f) => { factId.set(f.id, f); [f.payment_intent, f.charge].concat(...(f.payments?.data || []).map((p) => [p.payment?.payment_intent, p.payment?.charge])).forEach((k) => { if (id(k)) factDe.set(id(k), f); }); });
+  const smsDe = new Map(); sessions.forEach((x) => { if (x.metadata?.type === "sms_pack" && id(x.payment_intent)) smsDe.set(id(x.payment_intent), x); });
+  // --- paiements concernés (un remboursement ou un litige renvoie à un paiement parfois plus ancien : relu un par un)
+  const charges = new Map(), manquants = new Set();
+  const refCharge = (t) => { const s = t.source; if (typeof s === "string") return /^(ch|py)_/.test(s) ? s : null; return s ? (s.object === "charge" ? s.id : id(s.charge)) : null; };
+  mvts.forEach((t) => { if (t.source && t.source.object === "charge") charges.set(t.source.id, t.source); });
+  mvts.forEach((t) => { if (!LX_URSSAF_HORS.includes(t.type)) { const c = refCharge(t); if (c && !charges.has(c)) manquants.add(c); } });
+  let relectures = 0, incomplet = mvts.incomplet, classementIncomplet = factures.incomplet || sessions.incomplet;
+  const parLots = async (liste, f) => { for (let i = 0; i < liste.length; i += 10) await Promise.all(liste.slice(i, i + 10).map(f)); };
+  const aRelire = [...manquants].slice(0, 300); if (manquants.size > 300) incomplet = true;
+  await parLots(aRelire, async (c) => { try { charges.set(c, await lxUrssafLire(env, `charges/${encodeURIComponent(c)}`, limite)); } catch (e) { if (!e.absent) throw e; } });
+  // --- nature : SMS (métadonnées du paiement ou de la session d'achat), puis abonnement (facture liée à un abonnement), sinon « autre »
+  const nature = new Map();
+  await parLots([...charges.values()], async (c) => {
+    const pi = id(c.payment_intent); let n = "autre";
+    if (/^sms_(pack|recharge_auto)$/.test(String(c.metadata?.type || "")) || (pi && smsDe.has(pi))) n = "sms";
+    else {
+      let f = factDe.get(c.id) || (pi && factDe.get(pi)) || null; const ref = id(c.invoice);
+      if (!f && ref) f = factId.get(ref) || null;
+      if (!f && (ref || (!("invoice" in c) && pi && c.customer && !lxUrssafClient(c)))) { // facture plus ancienne que la liste, ou lien absent de la réponse
+        if (++relectures > 200) classementIncomplet = true;
+        else try {
+          const lien = ref || id((await lxUrssafLire(env, `invoice_payments?payment[type]=payment_intent&payment[payment_intent]=${encodeURIComponent(pi)}&limit=1`, limite)).data?.[0]?.invoice);
+          if (lien) f = factId.get(lien) || await lxUrssafLire(env, `invoices/${encodeURIComponent(lien)}`, limite);
+        } catch (_) { classementIncomplet = true; }
+      }
+      if (estAbo(f)) n = "abonnement";
+      else if (!f && /^Pack \d+ SMS — Luxyra$/.test(String(c.description || ""))) n = "sms"; // texte écrit par notre serveur à l'achat d'un pack
+    }
+    nature.set(c.id, n);
+  });
+  // --- mois par mois
+  const maintenant = Date.now() / 1000, mois = {};
+  cles.forEach((k, i) => { if (bornes[i] <= maintenant) mois[k] = { abonnements: 0, sms: 0, autres: 0, remboursements: 0, litiges: 0, total: 0, nb: 0, detail: [] }; });
+  const ecartes = { nb: 0, montant: 0 }, attente = { nb: 0, montant: 0 }, ouverts = {}, inconnus = [];
+  for (const t of mvts) {
+    if (LX_URSSAF_HORS.includes(t.type)) continue;
+    const i = bornes.findIndex((b, k) => k < 12 && t.created >= b && t.created < bornes[k + 1]), m = mois[cles[i]], montant = Number(t.amount);
+    const cat = String(t.reporting_category || ""), litige = t.type === "adjustment" && (t.source?.object === "dispute" || /^dispute/.test(cat));
+    if (t.type === "adjustment" && !litige && cat === "fee") continue;
+    const refCh = refCharge(t), c = refCh ? charges.get(refCh) : null;
+    const entree = LX_URSSAF_ENTREES.includes(t.type), sortie = LX_URSSAF_SORTIES.includes(t.type) || (t.type === "adjustment" && cat === "refund_failure");
+    if (!m || !Number.isInteger(montant) || String(t.currency) !== "eur" || !(entree || sortie || litige) || (litige && !t.source?.status)) { inconnus.push({ mois: cles[i] || null, type: String(t.type || ""), montant: Number.isInteger(montant) ? montant : null, devise: String(t.currency || "") }); continue; }
+    if (c && lxUrssafClient(c)) { if (entree) { ecartes.nb++; ecartes.montant += montant; } continue; } // argent d'un établissement
+    if (c && c.status === "failed") continue; // paiement échoué : ni l'entrée provisoire, ni sa reprise
+    if (c && c.status === "pending") { if (entree) { attente.nb++; attente.montant += montant; } continue; }
+    let genre;
+    if (litige) {
+      if (t.source.status !== "lost") { // gagné : la reprise et le retour s'annulent ; en cours : signalé, pas encore déduit
+        if (!/^(won|prevented|warning_closed|charge_refunded)$/.test(t.source.status) && montant < 0) ouverts[cles[i]] = (ouverts[cles[i]] || 0) - montant;
+        continue;
+      }
+      genre = "litige"; m.litiges += montant;
+    } else if (sortie) { genre = "remboursement"; m.remboursements += montant; }
+    else { genre = (c && nature.get(c.id)) || "autre"; m[genre === "abonnement" ? "abonnements" : genre === "sms" ? "sms" : "autres"] += montant; }
+    m.total += montant; m.nb++;
+    const pi = id(c?.payment_intent) || id(t.source?.payment_intent), sm = c?.metadata?.salon_id || smsDe.get(pi)?.metadata?.salon_id;
+    m.detail.push({ le: new Date(t.created * 1000).toISOString(), genre, sur: genre === "remboursement" || genre === "litige" ? (c && nature.get(c.id)) || null : null, montant,
+      qui: parClient[id(c?.customer)] || parId[sm] || c?.billing_details?.name || c?.billing_details?.email || c?.receipt_email || "", libelle: genre === "autre" ? String(c?.description || t.description || "").slice(0, 120) : "",
+      paiement: [pi, c?.id].find((v) => /^(pi|ch|py)_[A-Za-z0-9_]+$/.test(String(v || ""))) || null });
+  }
+  return { mode: solde.livemode === false || mvts.some((t) => t.source?.livemode === false) ? "test" : "live", annee, mois, incomplet, classement_incomplet: classementIncomplet,
+    ecartes, attente, litiges_ouverts: ouverts, non_reconnus: inconnus.slice(0, 50), non_reconnus_nb: inconnus.length, releve_le: new Date().toISOString() };
+}
+// Paiement d'un client d'établissement passé par le compte de Luxyra puis reversé (ancien circuit, avant les paiements directs)
+function lxUrssafClient(c) { return !!(c.transfer_data?.destination || c.destination || c.transfer); }
+
 async function handleAdminStripe(request, env) {
   try {
     const u = await lxAuthUser(request);
@@ -3386,6 +3501,22 @@ async function handleAdminStripe(request, env) {
       const [subsR, salonsR] = await Promise.all([saListe(env, "subscriptions?status=all&expand[]=data.discounts", 1000), saSalonsLus(env)]);
       const revenu = await lxRevenuCalculer(env, subsR, salonsR);
       return jsonResponse({ ok: !revenu.erreur, revenu, releve_le: new Date().toISOString() });
+    }
+
+    // 27/12/2026 : page « Déclaration URSSAF » (lecture seule, gardée 5 min en mémoire ; « actualiser » relit, au plus toutes les 10 s)
+    if (op === "urssaf") {
+      const annee = Number(b.annee), courante = Number(lxParisAujourdhui().slice(0, 4));
+      if (!Number.isInteger(annee) || annee < LX_URSSAF_PREMIERE || annee > courante) return jsonResponse({ error: "Année non disponible" }, 400);
+      const garde = _lxUrssafCache.get(annee);
+      if (garde && Date.now() - garde.at < (b.actualiser === true ? 10000 : LX_URSSAF_DUREE)) return jsonResponse({ ok: true, ...garde.data });
+      try {
+        const data = await lxUrssafRelever(env, annee);
+        if (!data.incomplet && !data.classement_incomplet) _lxUrssafCache.set(annee, { at: Date.now(), data }); else _lxUrssafCache.delete(annee);
+        return jsonResponse({ ok: true, ...data });
+      } catch (e) {
+        try { await reportWorkerError(env, "admin:stripe-urssaf", e, { annee }, "warning"); } catch (_) {}
+        return jsonResponse({ error: "Les encaissements n'ont pas pu être lus chez Stripe. Réessayez dans quelques minutes." }, 502);
+      }
     }
 
     if (op === "overview") {
