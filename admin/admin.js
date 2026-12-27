@@ -5765,7 +5765,7 @@ async function lxUrsReleve(a,forcer,demander,clos,avance){
       }
       if(L) n0=Math.max(1,n/2);
     }
-    if(!L) return {error:'Les encaissements '+lxUrsDe(m,true)+' sont trop nombreux pour être lus par cette page. Aucun montant n’est affiché : relevez le total dans votre compte Stripe avant de déclarer.'};
+    if(!L) return {error:'Les encaissements '+lxUrsDe(m,true)+' sont trop nombreux pour être lus par cette page. Relevez le total dans votre compte Stripe avant de déclarer.'};
     parts[m]=L; if(L.every(function(P){ return P.clos; })) clos[m]=L;
   }
   return lxUrsReunir(a,liste,parts,new Date().toISOString());
