@@ -1081,6 +1081,9 @@ async function lxTdbCharger(force){
   try{
     if(force===true) await lxListesRelire(); else if(force==='fond') await loadChatConvs();
     var res=await _sb.rpc('admin_tableau_de_bord');
+    // 28/12/2026 : le premier calcul après une pause peut dépasser le délai de la base (préparation des contrôles) ; le suivant est rapide.
+    // Deux nouveaux essais avant d'afficher une erreur.
+    for(var essai=0; essai<2 && res.error && (res.error.code==='57014' || /timeout|d[ée]lai/i.test(res.error.message||'')); essai++) res=await _sb.rpc('admin_tableau_de_bord');
     if(res.error){ window._TDBerr=res.error.message||"erreur"; window._TDB=lxTdbLocal(); }
     else { window._TDBerr=null; window._TDB=res.data||{}; }
     window._TDBt=Date.now();
@@ -5615,7 +5618,7 @@ function lxUrsDetailHtml(m){
   return '<div class="card" id="ursDetail"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap"><h3 style="margin:0">Encaissements '+saEsc(lxUrsDe(m,true))+'</h3><button type="button" class="tb-btn" data-lx-click="lxUrsDetail(null)">Fermer</button></div><div style="margin-top:10px">'+
     _lxTable(['Date','Établissement ou client','Nature','Montant',''],L.map(function(o){
       return [_lxDt(o.le,true), saEsc(o.qui||'—'), saEsc((LX_URS_GENRES[o.genre]||o.genre)+(o.sur&&o.sur!=='autre'?' ('+LX_URS_GENRES[o.sur].replace(/^A/,'a')+')':'')+(o.libelle?' : '+o.libelle:'')), '<span style="white-space:nowrap">'+lxUrsE(o.montant)+'</span>',
-        o.paiement?'<a href="https://dashboard.stripe.com/payments/'+encodeURIComponent(o.paiement)+'" target="_blank" rel="noopener" style="white-space:nowrap">Voir dans Stripe</a>':'—'];
+        o.paiement?'<a href="https://dashboard.stripe.com/payments/'+encodeURIComponent(o.paiement)+'" target="_blank" rel="noopener" style="white-space:nowrap;display:inline-block;padding:6px 0">Voir dans Stripe</a>':'—'];
     }),'Aucun encaissement ce mois-ci. Un mois à 0 € se déclare aussi.')+'</div><div style="font-size:13px;margin-top:10px">Total : <b>'+lxUrsE(x.total)+'</b></div></div>';
 }
 function lxUrsRendu(){
@@ -5634,7 +5637,7 @@ function lxUrsRendu(){
   if(U.detail) h+=lxUrsDetailHtml(U.detail);
   el.innerHTML=h;
 }
-function lxUrsDetail(m){ window._URS.detail=m; lxUrsRendu(); var d=document.getElementById('ursDetail'); if(d) d.scrollIntoView({block:'nearest'}); }
+function lxUrsDetail(m){ window._URS.detail=m; lxUrsRendu(); var d=document.getElementById(m?'ursDetail':'ursTable'); if(d){ d.setAttribute('tabindex','-1'); d.style.outline='none'; try{ d.focus({preventScroll:true}); }catch(e){} if(m) d.scrollIntoView({block:'nearest'}); } } // clavier : la position suit l'ouverture et la fermeture
 function lxUrsCopier(){ var m=lxUrsPrec(); if(lxUrsSur(m)) return lxCopier(lxUrsArrondi(lxUrsMois(m).total)); }
 async function lxUrsMarquer(m,declare,le){
   if(window._URS.envoi) return; window._URS.envoi=true;
@@ -5652,7 +5655,7 @@ async function lxUrsDeclarer(m){
 }
 async function lxUrsNoter(m){ // mois plus ancien : la date réelle de la déclaration est demandée
   if(!lxUrsSur(m)) return;
-  var v=await lxSaisie('Déclaration '+lxUrsDe(m,true)+' ('+lxUrsEur(lxUrsArrondi(lxUrsMois(m).total))+').\nDate à laquelle vous l’avez faite (JJ/MM/AAAA) :',lxUrsJour(lxJourParis()),{titre:'Noter la déclaration',ok:'Enregistrer'}); if(v===null) return;
+  var v=await lxSaisie('Déclaration '+lxUrsDe(m,true)+' (montant calculé : '+lxUrsEur(lxUrsArrondi(lxUrsMois(m).total))+').\nDate à laquelle vous l’avez faite (JJ/MM/AAAA) :',lxUrsJour(lxJourParis()),{titre:'Noter la déclaration',ok:'Enregistrer'}); if(v===null) return;
   var p=/^\s*(\d{1,2})\/(\d{1,2})\/(\d{4})\s*$/.exec(v), iso=p?p[3]+'-'+('0'+p[2]).slice(-2)+'-'+('0'+p[1]).slice(-2):'', d=new Date(iso+'T12:00:00Z');
   if(!p||isNaN(d)||lxUrsIso(d)!==iso){ await lxAlert('Date non reconnue. Écrivez-la sous la forme 12/11/2026.'); return; }
   return lxUrsMarquer(m,true,iso);
