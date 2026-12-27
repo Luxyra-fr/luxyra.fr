@@ -1611,6 +1611,9 @@ async function lxWebhookTraiter(request, env) {
           console.log(`[ignored] subscription.deleted pour ${data.id} ≠ sub active ${salon.stripe_subscription_id} du salon ${salonId}`);
           break;
         }
+        // 28/12/2026 (lot 2b) : essai en cours, aucun abonnement enregistré : une souscription jamais payée vient d'expirer ; ni le statut d'essai ni la
+        // caisse test ne changent (quitter le statut « essai » fait passer la caisse en réel)
+        if (salon && salon.status === "trial" && !salon.stripe_subscription_id) break;
         // cancelled_at = ancrage légal des 6 ans de conservation des données comptables.
         // On ne l'écrase pas s'il est déjà défini (ré-résiliation, ou l'utilisateur a
         // résilié via /api/cancel-subscription qui set déjà cancelled_at).
@@ -3466,22 +3469,26 @@ function lxUrssafDate(t, c, facture) {
 // Mouvements CRÉÉS dans [debut, fin[, rangés par mois de création : { "AAAA-MM": { mois, ecartes, attente, … } }. « mois » contient les montants
 // au mois où ils comptent (le plus souvent le même ; le suivant pour un prélèvement bancaire de fin de mois). Un mouvement n'est lu et compté
 // qu'une fois : les morceaux s'additionnent sans double compte.
-async function lxUrssafTranche(env, debut, fin, cles, limite) {
+// 28/12/2026 (lot 2b) : pour un mois ou un morceau de mois (« etroit »), les factures et les sessions d'achat ne sont lues que sur la période (plus 3
+// jours avant : une facture est émise peu avant son paiement) ; ce qui manque est cherché en remontant le temps, puis un par un. Avant, chaque
+// morceau relisait 120 jours de factures : découper ne servait à rien au-delà de 1 000 abonnés environ.
+async function lxUrssafTranche(env, debut, fin, cles, limite, etroit) {
   const id = (v) => (typeof v === "string" ? v : (v && v.id) || null);
   const bornes = cles.map(lxDebutMoisParis).concat(lxDebutMoisParis(lxUrssafSuivant(cles[cles.length - 1])));
-  const qInv = `invoices?created[gte]=${debut - 120 * 86400}&created[lt]=${fin}`;
+  const qInv = `invoices?created[gte]=${debut - (etroit ? 3 : 120) * 86400}&created[lt]=${fin}`;
   const [solde, mvts, factures, sessions, salons] = await Promise.all([
     lxUrssafLire(env, "balance", limite),
     lxUrssafListe(env, `balance_transactions?created[gte]=${debut}&created[lt]=${fin}&expand[]=data.source`, limite),
     lxUrssafListe(env, qInv + "&expand[]=data.payments", limite).catch((e) => { if (e.trop) throw e; return lxUrssafListe(env, qInv, limite); }), // « payments » : versions récentes de Stripe
-    lxUrssafListe(env, `checkout/sessions?status=complete&created[gte]=${debut - 31 * 86400}&created[lt]=${fin}`, limite),
+    lxUrssafListe(env, `checkout/sessions?status=complete&created[gte]=${debut - (etroit ? 3 : 31) * 86400}&created[lt]=${fin}`, limite),
     saSalonsLus(env),
   ]);
   // --- repères pour reconnaître un paiement
   const parClient = {}, parId = {}; (salons || []).forEach((s) => { parId[s.id] = s.nom; if (s.stripe_customer_id) parClient[s.stripe_customer_id] = s.nom; });
   const estAbo = (f) => !!(f && (f.subscription || f.parent?.subscription_details?.subscription || /^subscription/.test(String(f.billing_reason || ""))));
   const factDe = new Map(), factId = new Map();
-  factures.forEach((f) => { factId.set(f.id, f); [f.payment_intent, f.charge].concat(...(f.payments?.data || []).map((p) => [p.payment?.payment_intent, p.payment?.charge])).forEach((k) => { if (id(k)) factDe.set(id(k), f); }); });
+  const indexer = (L) => L.forEach((f) => { factId.set(f.id, f); [f.payment_intent, f.charge].concat(...(f.payments?.data || []).map((p) => [p.payment?.payment_intent, p.payment?.charge])).forEach((k) => { if (id(k)) factDe.set(id(k), f); }); });
+  indexer(factures);
   const smsDe = new Map(); sessions.forEach((x) => { if (x.metadata?.type === "sms_pack" && id(x.payment_intent)) smsDe.set(id(x.payment_intent), x); });
   // --- paiements concernés (un remboursement ou un litige renvoie à un paiement parfois plus ancien : relu un par un)
   const charges = new Map(), manquants = new Set();
@@ -3493,9 +3500,22 @@ async function lxUrssafTranche(env, debut, fin, cles, limite) {
   await parLots([...manquants], async (c) => { try { charges.set(c, await lxUrssafLire(env, `charges/${encodeURIComponent(c)}`, limite)); } catch (e) { if (!e.absent) throw e; } });
   // --- nature : SMS (métadonnées du paiement ou de la session d'achat), puis abonnement (facture liée à un abonnement), sinon « autre »
   const nature = new Map(), factureDe = new Map();
+  const estSms = (c) => /^sms_(pack|recharge_auto)$/.test(String(c.metadata?.type || "")) || smsDe.has(id(c.payment_intent));
+  if (etroit) { // paiements dont la facture est plus ancienne : pages précédentes, tant que c'est moins coûteux que de les chercher un par un
+    const plancher = debut - 120 * 86400, des = (c) => (c.created && c.created < debut ? c.created - 3 * 86400 : plancher); // facture jamais loin avant son paiement, sauf prélèvement réessayé
+    const sansFacture = () => [...charges.values()].filter((c) => !(c.created < plancher) && !estSms(c) && !factDe.has(c.id) && !factDe.has(id(c.payment_intent)) && !factId.has(id(c.invoice)) && (id(c.invoice) || (!("invoice" in c) && c.customer && !lxUrssafClient(c))));
+    const q = `invoices?created[gte]=${Math.max(plancher, Math.min(debut, ...sansFacture().map(des)))}&created[lt]=${debut - 3 * 86400}`; let apres = null;
+    for (let n = 0; n < sansFacture().length; n++) {
+      const lire = (x) => lxUrssafLire(env, `${q}${x}&limit=100${apres ? "&starting_after=" + encodeURIComponent(apres) : ""}`, limite);
+      const p = await lire("&expand[]=data.payments").catch((e) => { if (e.trop) throw e; return lire(""); });
+      if (!Array.isArray(p.data)) throw new Error("urssaf : liste illisible");
+      indexer(p.data); if (!p.has_more || !p.data.length) break;
+      apres = p.data[p.data.length - 1].id;
+    }
+  }
   await parLots([...charges.values()], async (c) => {
     const pi = id(c.payment_intent); let n = "autre";
-    if (/^sms_(pack|recharge_auto)$/.test(String(c.metadata?.type || "")) || (pi && smsDe.has(pi))) n = "sms";
+    if (estSms(c)) n = "sms";
     else {
       let f = factDe.get(c.id) || (pi && factDe.get(pi)) || null; const ref = id(c.invoice);
       if (!f && ref) f = factId.get(ref) || null;
@@ -3545,8 +3565,8 @@ async function lxUrssafTranche(env, debut, fin, cles, limite) {
       qui: parClient[id(c?.customer)] || parId[sm] || c?.billing_details?.name || c?.billing_details?.email || c?.receipt_email || "", libelle: genre === "autre" ? String(c?.description || t.description || "").slice(0, 120) : "",
       paiement: [pi, c?.id].find((v) => /^(pi|ch|py)_[A-Za-z0-9_]+$/.test(String(v || ""))) || null });
   }
-  // mois clos (terminé depuis 3 jours) et sans rien en suspens : il ne changera plus
-  for (const k of cles) { const P = parts[k]; P.clos = Date.now() / 1000 > lxDebutMoisParis(lxUrssafSuivant(k)) + 3 * 86400 && !P.attente.nb && !Object.keys(P.litiges_ouverts).length && !P.non_reconnus.length && !P.classement_incomplet && P.mode === "live"; }
+  // mois clos (terminé depuis 3 jours) et sans rien en suspens : il ne changera plus (liste des établissements illisible : relu, pour retrouver les noms)
+  for (const k of cles) { const P = parts[k]; P.clos = Date.now() / 1000 > lxDebutMoisParis(lxUrssafSuivant(k)) + 3 * 86400 && !P.attente.nb && !Object.keys(P.litiges_ouverts).length && !P.non_reconnus.length && !P.classement_incomplet && P.mode === "live" && !!salons; }
   return parts;
 }
 // Additionne des relevés partiels ; « cles » : mois à présenter (les autres sont ignorés)
@@ -3587,7 +3607,7 @@ async function lxUrssafRelever(env, annee) {
 async function lxUrssafMorceau(env, mois, k, n) {
   if (_lxUrssafClos.has(mois)) return { part: _lxUrssafClos.get(mois), entier: true };
   const a = lxDebutMoisParis(mois), b = lxDebutMoisParis(lxUrssafSuivant(mois)), borne = (i) => a + Math.floor((b - a) * i / n);
-  const p = (await lxUrssafTranche(env, borne(k), borne(k + 1), [mois], { fin: Date.now() + 25000, reste: LX_URSSAF_APPELS }))[mois];
+  const p = (await lxUrssafTranche(env, borne(k), borne(k + 1), [mois], { fin: Date.now() + 25000, reste: LX_URSSAF_APPELS }, true))[mois];
   if (n === 1 && p.clos) _lxUrssafClos.set(mois, p);
   return { part: p, entier: n === 1 };
 }
@@ -5832,8 +5852,8 @@ async function updateSalonPlan(env, salonId, plan, subscriptionId, customerId) {
   // laissé suspendu, alerte pour décider (réactiver ou rembourser)
   const _suspendu = lxSuspenduParAdmin(salon);
   if (_suspendu && salon.stripe_subscription_id !== subscriptionId) await reportWorkerError(env, "worker:stripe-activation", new Error("Abonnement payé par un compte suspendu par l'administration : le réactiver ou le rembourser"), { salon_id: salonId, subscription: subscriptionId, plan }, "critical");
-  // 28/12/2026 (lot 2b) : souscription renvoyée en retard alors que cet abonnement est en impayé : l'accès et la date du premier échec ne bougent pas
-  const _enRetard = !!(salon && ["past_due", "suspended"].includes(salon.status) && _nouveauLu && ["past_due", "unpaid"].includes(String(_nouveau.status)));
+  // 28/12/2026 (lot 2b) : souscription renvoyée en retard alors que cet abonnement est en impayé : ni l'accès, ni la caisse, ni la date du premier échec ne bougent
+  const _enRetard = !!(salon && salon.status !== "active" && _nouveauLu && ["past_due", "unpaid"].includes(String(_nouveau.status)));
   const _act = await supabaseUpdate(env, salonId, {
     plan,
     ...(_suspendu || _enRetard ? {} : { status: "active" }),
@@ -5895,8 +5915,9 @@ async function lxVerdictPaiement(env, salon, subId, factureId) {
   if (salon.status === "active" && !autre) return "a_jour"; // renouvellement normal : aucune lecture en plus
   const id = subId || (salon.status === "cancelled" ? null : salon.stripe_subscription_id);
   const s = id ? await lxLireAbonnement(env, id) : null;
-  if (!s || ["canceled", "incomplete_expired"].includes(String(s.status))) return "termine";
-  if (["past_due", "unpaid"].includes(String(s.status))) {
+  // abonnement du compte introuvable chez Stripe (jamais vu en pratique) : un compte impayé ou suspendu qui vient de payer retrouve l'accès
+  if (!s ? !(id && id === salon.stripe_subscription_id && ["past_due", "suspended"].includes(salon.status)) : ["canceled", "incomplete_expired"].includes(String(s.status))) return "termine";
+  if (s && ["past_due", "unpaid"].includes(String(s.status))) {
     const derniere = s.latest_invoice && typeof s.latest_invoice === "object" ? s.latest_invoice.id : s.latest_invoice;
     // au moindre doute, celui qui a payé retrouve l'accès : seule une facture plus récente ET ouverte le retient
     if (derniere && derniere !== factureId && await lxStatutFacture(env, String(derniere)) === "open") return "reste_du";
@@ -5920,7 +5941,7 @@ async function lxEchecSansEffet(env, salon, subId, factureId) {
   // abonnement différent de celui du compte : sans effet si celui du compte est à jour
   if (salon.stripe_subscription_id && salon.stripe_subscription_id !== subId) {
     const sien = await lxLireAbonnement(env, salon.stripe_subscription_id);
-    if (sien && ["active", "trialing"].includes(String(sien.status))) return "autre abonnement que celui du compte, qui est à jour";
+    if (!sien || ["active", "trialing"].includes(String(sien.status))) return "autre abonnement que celui du compte";
   }
   return "";
 }

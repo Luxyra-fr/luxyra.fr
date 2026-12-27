@@ -205,7 +205,7 @@ var PLANS=[{id:"essential",nom:"Essentiel",prix:14.99,couleur:"var(--blue)"},{id
 // valeur de app_config, comme avant.
 var LX_CFG_PRIVEES=["sms_cost_brevo_eur"];
 window._cfgPrivee=null; // null = pas encore en place dans la base
-async function lxConfigPriveeLire(){ try{ var r=await _sb.rpc("admin_config_privee_lire"); window._cfgPrivee=(!r.error&&r.data&&typeof r.data==="object"&&!Array.isArray(r.data))?r.data:null; }catch(e){ window._cfgPrivee=null; } return window._cfgPrivee; }
+async function lxConfigPriveeLire(){ try{ var r=await lxLireBorne(_sb.rpc("admin_config_privee_lire")); window._cfgPrivee=(!r.error&&r.data&&typeof r.data==="object"&&!Array.isArray(r.data))?r.data:null; }catch(e){ window._cfgPrivee=null; } return window._cfgPrivee; }
 // Écrit des réglages : {error} ou {data:{avant}}. Les réglages réservés vont dans la table fermée ; ils sont écrits en premier (refus = rien d'autre n'est écrit)
 async function lxConfigMaj(cles,auteur){
   var pub=Object.assign({},cles), avant={};
@@ -218,7 +218,8 @@ async function lxConfigMaj(cles,auteur){
 async function loadPlansFromConfig(){
   try{
     if(typeof _sb==="undefined"||!_sb)return;
-    var L=await Promise.all([_sb.from("app_config").select("config").eq("id",1).maybeSingle(),lxConfigPriveeLire()]), r=L[0];
+    var L=await Promise.all([lxLireBorne(_sb.from("app_config").select("config").eq("id",1).maybeSingle()),lxConfigPriveeLire()]), r=L[0];
+    window._LECT.reglages=!!r.error;
     if(r.data&&r.data.config){
       var c=Object.assign({},r.data.config,L[1]||{});
       // Stocke tout l'app_config en global pour que toutes les pages puissent l'utiliser
@@ -280,12 +281,13 @@ function lxMfaFermer(){ var m=document.getElementById("lxMfa"); if(m){ m.remove(
 // Vérification après la connexion : sans droits effectifs, on le dit clairement au lieu d'afficher des listes vides.
 async function saVerifAdmin(){
   try{
-    var r=await _sb.rpc("is_admin");
+    var r=await lxBorner(_sb.rpc("is_admin"),20000,{error:{message:"délai dépassé",sansReponse:true}});
     if(r && r.data===true) return true;
+    if(r && r.error && (r.error.sansReponse||/failed to fetch|network|load failed/i.test(String(r.error.message||"")))){ lxEcranPanne(); return false; } // 28/12/2026 (lot 2b) : base muette : dit, session gardée, aucun accès ouvert
     // 2026-10-31 : sans double authentification, aucun droit admin -> écran d'activation (plus de panneau vide)
     if(window._lxMfaActive===false){ lxEcranActivationMfa(); return false; }
     // 2026-10-31 audit final F5 : session de plus de 12 h refusée par le serveur -> message clair, ce navigateur seulement
-    var _rs=null; try{ _rs=(await _sb.rpc("admin_session_restante")).data; }catch(_e){}
+    var _rs=null; try{ _rs=(await lxLireBorne(_sb.rpc("admin_session_restante"))).data; }catch(_e){}
     try{ localStorage.removeItem("lx_admin_derniere_act"); }catch(_e){}
     try{ await _sb.auth.signOut({scope:"local"}); }catch(_e){}
     showLogin();
@@ -311,7 +313,7 @@ async function lxMfaGate(){
     if(a.error||!a.data) return _lxMfaEchec("vérification impossible"+(a.error&&a.error.message?" ("+a.error.message+")":""));
     if(a.data.currentLevel==="aal2"){ window._lxMfaActive=true; return true; }
     if(a.data.nextLevel!=="aal2"){ window._lxMfaActive=false; return true; } // pas encore activée : bandeau d'invitation
-    var f=await _sb.auth.mfa.listFactors();
+    var f=await lxBorner(_sb.auth.mfa.listFactors(),20000,{error:{message:"pas de réponse à temps"}});
     if(!f || f.error) return _lxMfaEchec("lecture des facteurs impossible"+(f&&f.error&&f.error.message?" ("+f.error.message+")":""));
     var tot=(f.data&&f.data.totp||[]).filter(function(x){return x.status==="verified";})[0];
     if(!tot) return _lxMfaEchec("aucun facteur vérifié trouvé alors qu’il est exigé");
@@ -466,10 +468,14 @@ function lxRendreSi(tab,sub){ if(window._currentTab!==tab||(window._currentSub||
 // Listes lues à la connexion : erreur gardée pour l'écran ; « Réessayer » relit et redessine
 window._LECT={};
 function lxListeErreur(k,quoi){ return window._LECT[k]?lxErreurLecture(quoi,"lxListesReessayer()"):""; }
-async function lxListesReessayer(){ await lxListesRelire(); render(); }
+async function lxListesReessayer(){
+  var d=document.getElementById("lxLectures"); if(d) d.innerHTML='<div role="status" style="font-size:13.5px">Nouvelle lecture en cours…</div>';
+  await Promise.all([lxListesRelire(),loadPlansFromConfig(),window._LECT.raccourcis?loadShortcuts():null]); lxLecturesDire(); render(); }
 // Texte d'un échec d'ÉCRITURE : sans réponse, on ne dit jamais « non fait »
 function lxEchecTexte(d,ou){ return d.reseau?"Résultat inconnu : la réponse n’est pas arrivée. Vérifiez "+(ou||"dans Stripe")+" avant de recommencer.":"❌ "+d.error; }
 // Promesse bornée : rend « repli » si la réponse n'arrive pas
+// 28/12/2026 (lot 2b) : lecture de la base sans réponse après 12 s : rendue comme une erreur, jamais attendue sans fin
+function lxLireBorne(p){ return lxBorner(p,12000,{data:null,error:{message:"pas de réponse à temps"}}); }
 function lxBorner(p,ms,repli){ var m; return Promise.race([Promise.resolve(p),new Promise(function(ok){ m=setTimeout(function(){ ok(repli); },ms); })]).finally(function(){ clearTimeout(m); }); }
 // 28/12/2026 (lot 2, n° 26) : session expirée ou révoquée, détectée ICI pour toutes les pages : la base refuse (401 ou 403) -> on lui demande
 // ce qu'il reste de la session ; terminée -> retour à la connexion avec un message clair. Une coupure de réseau ne déconnecte jamais.
@@ -489,7 +495,7 @@ window.addEventListener("offline",function(){ lxLiaisonPoser(_lxLiaison); });
 async function checkSession(){
   try{
     _sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{storageKey:"sb-luxyra-admin-auth"},global:{fetch:lxFetchTemoin}});
-    var s=await _sb.auth.getSession();
+    var s=await lxBorner(_sb.auth.getSession(),20000,{data:{session:null},error:{message:"délai dépassé"}});
     // 01/11 (audit B3) : 30 min sans activité, MÊME si l'onglet / Chrome a été fermé entre-temps -> nouvelle connexion complète
     if(s.data.session){
       var _der=0; try{ _der=Number(localStorage.getItem("lx_admin_derniere_act"))||0; }catch(_e){}
@@ -516,11 +522,25 @@ async function checkSession(){
   showLogin();
 }
 // 28/12/2026 (lot 2, n° 32) : lectures de départ menées ENSEMBLE (avant : l'une après l'autre), et chiffres d'« Aujourd'hui » demandés sans attendre
+// 28/12/2026 (lot 2b, n° 24 et 28) : chaque lecture a son délai maximal ; « Aujourd'hui » s'ouvre sans attendre les listes (dites « en cours »), les autres
+// pages les attendent ; une lecture en échec est dite dans un bandeau, avec « Réessayer ».
 async function lxChargerPanneau(){
-  var p=new URLSearchParams(location.search); if(!p.get("tab")||p.get("tab")==="tableau") window._TDBavance=lxTdbRpc("admin_tableau_simple");
-  loadDemandes(); loadInscriptions(); loadMigrations();
-  await Promise.all([loadPlansFromConfig(),loadData(),asChargerSuivi(),loadShortcuts(),loadChatConvs()].map(function(x){ return Promise.resolve(x).catch(function(e){ console.warn("[démarrage]",e&&e.message); }); }));
-  window._listesT=Date.now(); subscribeChatRealtime();
+  var rapide=lxPageDepart()[0]==="tableau"; if(rapide) window._TDBavance={t:Date.now(),p:lxTdbRpc("admin_tableau_simple")};
+  window._listesLect=true; loadDemandes(); loadInscriptions(); loadMigrations();
+  window._convLect=loadChatConvs();
+  var tout=lxBorner(Promise.all([loadPlansFromConfig(),loadData(),asChargerSuivi(),loadShortcuts(),window._convLect].map(function(x){ return Promise.resolve(x).catch(function(e){ console.warn("[démarrage]",e&&e.message); }); })),40000).then(function(){
+    window._listesLect=false; window._listesT=Date.now(); subscribeChatRealtime();
+    if(rapide&&_online){ if(window._TDBerr){ window._TDBs=lxTdbLocal(); lxTdbComposer(); } lxMenuRendu(); if(!lxRendreSi("tableau",null)) lxTdbRendu(); }
+    lxLecturesDire();
+  });
+  if(!rapide) await tout;
+}
+// Bandeau des lectures en échec (le reste du panneau reste utilisable)
+var LX_LECTURES={salons:"établissements",suivi:"suivi des établissements",conversations:"conversations",reglages:"réglages",raccourcis:"raccourcis",demandes:"demandes d’essai",inscriptions:"inscriptions",migrations:"demandes de migration"};
+function lxLecturesDire(){
+  var L=_online?Object.keys(LX_LECTURES).filter(function(k){ return window._LECT[k]; }):[], d=document.getElementById("lxLectures"); if(d) d.remove(); if(!L.length) return;
+  d=document.createElement("div"); d.id="lxLectures"; d.setAttribute("role","alert"); d.style.cssText="position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:10030;width:min(520px,calc(100vw - 24px));box-sizing:border-box;background:var(--bg2);border:1px solid var(--orange);border-radius:12px;padding:12px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;box-shadow:0 8px 30px rgba(0,0,0,.5)";
+  d.innerHTML='<div style="flex:1 1 240px;font-size:13.5px"><b>Lecture impossible</b> : '+saEsc(L.map(function(k){ return LX_LECTURES[k]; }).join(", "))+'. Les pages concernées peuvent être incomplètes.</div><button type="button" class="tb-btn primary" data-lx-click="lxListesReessayer()">Réessayer</button><button type="button" class="tb-btn" data-lx-click="lxRetirerId(\'lxLectures\')">Fermer</button>'; document.body.appendChild(d);
 }
 function lxEcranPanne(){
   document.querySelector(".sidebar").style.display="none"; document.querySelector(".burger").style.display="none";
@@ -548,7 +568,8 @@ async function doLogin(){
 }
 function _lxEcranChargement(){
   var el=document.getElementById("mainContent"); if(!el) return;
-  el.innerHTML='<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;color:var(--text2)"><div style="font-size:28px">🔓</div><div style="font-weight:700;color:var(--gold)">Connexion réussie</div><div style="font-size:13px">Chargement de l\'admin…</div></div>';
+  el.innerHTML='<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;color:var(--text2)"><div style="font-size:28px">🔓</div><div style="font-weight:700;color:var(--gold)">Connexion réussie</div><div style="font-size:13px">Chargement de l\'admin…</div><div id="lxChargLong" role="status"></div></div>';
+  setTimeout(function(){ var z=document.getElementById("lxChargLong"); if(z) z.innerHTML='<div class="card" style="max-width:380px;text-align:center;font-size:13px;line-height:1.6">Le chargement prend plus de temps que d’habitude. Vous pouvez attendre encore un peu ou réessayer.<div style="margin-top:12px"><button type="button" class="tb-btn primary" data-lx-click="lxRecharger()">Réessayer</button></div></div>'; },6000);
 }
 async function _lxDoLogin(){
   var email=document.getElementById("aEmail").value.trim();
@@ -557,7 +578,7 @@ async function _lxDoLogin(){
   var r=await _sb.auth.signInWithPassword({email:email,password:pass});
   if(r.error){showErr(lxErreurConnexion(r.error));return;}
   _uid=r.data.user.id;
-  var c=await _sb.from("admin_users").select("*").eq("user_id",_uid).maybeSingle();
+  var c=await lxLireBorne(_sb.from("admin_users").select("*").eq("user_id",_uid).maybeSingle());
   if(c.error&&!c.data){ showErr("Service momentanément indisponible : votre mot de passe est bon, réessayez dans un instant."); try{await _sb.auth.signOut({scope:"local"});}catch(_e){} return; }
   if(!c.data){showErr("E-mail ou mot de passe incorrect.");try{await _sb.auth.signOut({scope:"local"});}catch(_e){}return;}
   if(!(await lxMfaGate())) return;
@@ -656,8 +677,8 @@ async function loadData(){
     // 28/12/2026 (lot 2, n° 32) : seulement les colonnes affichées ; logos lus à part (une fois), réglages jamais lus en entier.
     // Une colonne absente de la base -> ancienne lecture complète (le panneau reste utilisable).
     var lire=function(cols){ return saToutLire(function(a,b){ return _sb.from("salons").select(cols).order("created_at",{ascending:true}).order("id").range(a,b); }); };
-    var pcat=Promise.resolve(_sb.rpc("admin_salons_categories")).catch(function(e){ return {error:e}; }), pcpt=Promise.resolve(_sb.rpc("admin_salons_compteurs")).catch(function(e){ return {error:e}; }), pcab=Promise.resolve(_sb.rpc("admin_cartes_abo_stats",{p_salon:null})).catch(function(){ return null; });
-    var r=await lire(LX_COL_SALONS); if(r.error&&r.error.code!=="57014"&&!/fetch|network|jwt|timeout/i.test(String(r.error.message||""))) r=await lire("*");
+    var pcat=lxLireBorne(_sb.rpc("admin_salons_categories")).catch(function(e){ return {error:e}; }), pcpt=lxLireBorne(_sb.rpc("admin_salons_compteurs")).catch(function(e){ return {error:e}; }), pcab=lxLireBorne(_sb.rpc("admin_cartes_abo_stats",{p_salon:null})).catch(function(){ return null; });
+    var r=await lire(LX_COL_SALONS); if(r.error&&r.error.code!=="57014"&&!/fetch|network|jwt|timeout|à temps/i.test(String(r.error.message||""))) r=await lire("*");
     if(r.error) r.data=null; // lecture partielle : la liste précédente est gardée plutôt qu'une liste coupée
     window._LECT.salons=!(r.data&&!r.error); window._SALONS_OK=!!(r.data&&!r.error); // 26/12/2026 : la liste a été lue en entier (sert au tableau de bord)
     if(r.data){
@@ -696,7 +717,7 @@ async function loadData(){
       // au lieu de 2 requêtes par salon. Repli : admin_salon_health (une requête aussi).
       try{
         var rc=await pcpt, mc={};
-        if(rc.error){ rc=await _sb.rpc("admin_salon_health"); (rc.data||[]).forEach(function(x){ mc[x.salon_id]={c:x.clients,k:x.collaborateurs}; }); }
+        if(rc.error){ rc=await lxLireBorne(_sb.rpc("admin_salon_health")); (rc.data||[]).forEach(function(x){ mc[x.salon_id]={c:x.clients,k:x.collaborateurs}; }); }
         else (rc.data||[]).forEach(function(x){ mc[x.salon_id]={c:x.clients,k:x.collaborateurs}; });
         SALONS.forEach(function(sx){ var v=mc[sx.id]; if(v){ sx.clients=Number(v.c)||0; sx.collabs=Number(v.k)||0; } });
       }catch(eC){ console.warn("[compteurs salons]",eC&&eC.message); }
@@ -716,7 +737,7 @@ async function loadData(){
 async function loadDemandes(){
   if(!_sb||!_online)return;
   try{
-    var r=await _sb.from("demandes_essai").select("*").order("created_at",{ascending:false});
+    var r=await lxLireBorne(_sb.from("demandes_essai").select("*").order("created_at",{ascending:false}));
     window._LECT.demandes=!!r.error; if(r.data)DEMANDES=r.data;
     var b=document.getElementById("badgeDemandes");
     var n=DEMANDES.filter(function(d){return d.status==="new";}).length;
@@ -727,7 +748,7 @@ async function loadDemandes(){
 async function loadInscriptions(){
   if(!_sb||!_online)return;
   try{
-    var r=await _sb.from("inscriptions_log").select("*").order("created_at",{ascending:false});
+    var r=await lxLireBorne(_sb.from("inscriptions_log").select("*").order("created_at",{ascending:false}));
     window._LECT.inscriptions=!!r.error; if(r.data)INSCRIPTIONS=r.data;
     var b=document.getElementById("badgeInscrip");
     // Show badge for inscriptions in last 7 days
@@ -739,7 +760,7 @@ async function loadInscriptions(){
 async function loadMigrations(){
   if(!_sb||!_online)return;
   try{
-    var r=await _sb.from("migration_requests").select("*").order("created_at",{ascending:false});
+    var r=await lxLireBorne(_sb.from("migration_requests").select("*").order("created_at",{ascending:false}));
     window._LECT.migrations=!!r.error; if(r.data)MIGRATIONS=r.data;
     var b=document.getElementById("badgeMigrations");
     // Badge : nombre de demandes "new" + "contacted" + "in_progress" (= demandes actives)
@@ -833,13 +854,17 @@ window.addEventListener('popstate', function(e){
 });
 function bootRoute(){
   setTimeout(function(){ try{ lxPushAutoRepare(); }catch(_){} }, 2500); // 31/10 : abonnement push de cet appareil recréé s'il a expiré
+  var r=lxPageDepart();
+  nav(r[0], r[1], true);
+  try{history.replaceState({tab:r[0],sub:r[1]}, '', '?tab='+encodeURIComponent(r[0])+(r[1]?'&sub='+encodeURIComponent(r[1]):''));}catch(e){}
+}
+// Page demandée par l'adresse
+function lxPageDepart(){
   var p=new URLSearchParams(location.search);
   var t=p.get('tab'), s=p.get('sub')||null;
   // anciens liens des notifications : /admin.html#stripe, #sms
   if(!t && location.hash){ var hsh=location.hash.slice(1).toLowerCase(); if(LEGACY_NAV[hsh]){ t=LEGACY_NAV[hsh][0]; s=LEGACY_NAV[hsh][1]; } }
-  var r=lxNavResoudre(t||'tableau', s);
-  nav(r[0], r[1], true);
-  try{history.replaceState({tab:r[0],sub:r[1]}, '', '?tab='+encodeURIComponent(r[0])+(r[1]?'&sub='+encodeURIComponent(r[1]):''));}catch(e){}
+  return lxNavResoudre(t||'tableau', s);
 }
 // Pastilles : valeurs CALCULÉES à partir des données chargées (plus d'identifiants absents du menu)
 function lxBadges(){
@@ -1111,7 +1136,8 @@ window.ADMIN_SHORTCUTS=[];
 async function loadShortcuts(){
   if(!_sb||!_uid)return;
   try{
-    var r=await _sb.from('admin_shortcuts').select('*').eq('admin_user_id',_uid).order('position',{ascending:true});
+    var r=await lxLireBorne(_sb.from('admin_shortcuts').select('*').eq('admin_user_id',_uid).order('position',{ascending:true}));
+    window._LECT.raccourcis=!!r.error; if(r.error) return; // lecture en échec : surtout ne pas recréer les raccourcis de départ
     if(r.data&&r.data.length){window.ADMIN_SHORTCUTS=r.data;return;}
     // Seed initial
     var seed=[
@@ -1122,7 +1148,7 @@ async function loadShortcuts(){
       {label:'Z du jour',icon:'📊',action_url:'?tab=finance&sub=clotures&date=today',position:4}
     ];
     var rows=seed.map(function(x){return Object.assign({admin_user_id:_uid},x);});
-    var ins=await _sb.from('admin_shortcuts').insert(rows).select();
+    var ins=await lxLireBorne(_sb.from('admin_shortcuts').insert(rows).select());
     window.ADMIN_SHORTCUTS=ins.data||rows;
   }catch(e){console.warn('shortcuts',e);window.ADMIN_SHORTCUTS=[];}
 }
@@ -1223,7 +1249,7 @@ async function lxTdbCharger(force){
   window._TDBload=true;
   try{
     if(force===true) await lxBorner(lxListesRelire(),20000); else if(force==='fond') await lxBorner(loadChatConvs(),12000);
-    var av=window._TDBavance; window._TDBavance=null; window._TDBsupLect=true;
+    var av=window._TDBavance; window._TDBavance=null; av=av&&Date.now()-av.t<60000?av.p:null; window._TDBsupLect=true; // chiffres demandés au démarrage : utilisés dans la minute, sinon relus
     var sup=lxBorner(lxSupportEtat(),20000,null).then(function(x){ window._TDBsup=x; window._TDBsupLect=false; });
     var res=await (av&&!force?av:lxTdbRpc('admin_tableau_simple')), entier=false;
     if(res.error?/^(PGRST202|42883)$/.test(String(res.error.code||'')):!res.data){ res=await lxTdbRpc('admin_tableau_de_bord'); entier=!res.error; }
@@ -1274,6 +1300,8 @@ document.addEventListener('visibilitychange',function(){
 // Jugé sur les messages eux-mêmes : le statut « En attente du pro » peut être posé à la main, sans réponse.
 async function lxSupportEtat(){
   try{
+    if(window._convLect){ await window._convLect; window._convLect=null; }
+    if(window._LECT.conversations&&!(window.CHAT_CONVS||[]).length) return null; // liste non lue : « non vérifiée », jamais « aucune conversation »
     var L=(window.CHAT_CONVS||[]).filter(function(c){ return c.status!=='resolved'; }), der={}, bot={};
     for(var i=0;i<L.length;i+=50){
       var ids=L.slice(i,i+50).map(function(c){return c.id;});
@@ -1317,7 +1345,7 @@ function lxTdbRendu(){
   // lot 2 : contrôles pas encore arrivés (aucune valeur) ou en échec : dits, jamais comptés comme « en ordre »
   var CT=window._TDBc, noms=Object.keys(LX_CONTROLES), cours=noms.filter(function(n){ var c=CT[n]; return !c||(!c.d&&!c.err); }), supC=!!window._TDBsupLect&&!window._TDBsup;
   noms.forEach(function(n){ if(CT[n]&&CT[n].err) blocs.push(LX_CONTROLES[n].lib+' ('+CT[n].err+')'); });
-  var attend=cours.map(function(n){ return LX_CONTROLES[n].lib; }).concat(supC?['assistance']:[]);
+  var attend=cours.map(function(n){ return LX_CONTROLES[n].lib; }).concat(supC?['assistance']:[],window._listesLect?['établissements']:[]);
   if(blocs.length) h+='<div class="card" role="alert" style="border-left:4px solid var(--orange);margin-bottom:14px;font-size:13px"><b>Lecture impossible</b> : '+saEsc(blocs.join(', '))+'. Le reste du tableau est à jour. <button class="tb-btn" data-lx-click="lxTdbRessayer()">Réessayer</button></div>';
   var m=d.mrr||{}, v=m.variation, ab=d.abonnes||{}, e7=d.essais_7j||[], nc=d.essais_non_convertis||[], imp=d.impayes||[];
   var su=d.support||{}, pa=su.plus_ancien, bo=d.bot, ar=d.a_reparer, nf=d.nf525;
@@ -1330,7 +1358,7 @@ function lxTdbRendu(){
   var A=(d.alertes||[]).slice(), se=window._TDBsup||null;
   if(se||supC) A=A.filter(function(x){ return x.page!=='communication/chat'; }); // l'assistance a sa propre ligne, en conversations (n° 21)
   var auj=lxJourParis();
-  var nouveaux=SALONS.filter(function(s){ return asSuivi(s.id).etape==='nouveau' && !s.fermeLe && !lxEstTestStatut(s) && (Date.now()-new Date(s.created).getTime())<30*864e5; });
+  var nouveaux=window._listesLect||window._LECT.suivi?[]:SALONS.filter(function(s){ return asSuivi(s.id).etape==='nouveau' && !s.fermeLe && !lxEstTestStatut(s) && (Date.now()-new Date(s.created).getTime())<30*864e5; });
   if(nouveaux.length) A.push({niveau:'info',texte:nouveaux.length+' nouvel(aux) établissement(s) à accueillir (étape « Nouveau »)',page:'salons/liste',af:{etape:'nouveau'}});
   if(window._SALON_HEALTH){ var sf=SALONS.filter(function(s){var hh=_salonHealthOf(s.id);return hh&&hh.score!=null&&hh.score<40&&mrrOf(s)>0&&(Date.now()-new Date(s.created).getTime())>14*864e5;}); if(sf.length) A.push({niveau:'attention',texte:sf.length+' client(s) avec une santé faible (< 40) : '+sf.map(function(x){return x.nom;}).join(', '),page:'salons/liste',af:{tri:'sante'}}); }
   if(d.local){ var rp=SALONS.filter(function(s){var su2=asSuivi(s.id);return su2.rappel_le&&su2.rappel_le<=auj;}); if(rp.length) A.push({niveau:'info',texte:rp.length+' rappel(s) prévu(s)',page:'salons/liste',af:{rappel:'1',tri:'rappel'}}); }
@@ -1351,7 +1379,7 @@ function lxTdbRendu(){
   var T=[];
   A.forEach(function(x,i){ T.push(_ligne(_pt[x.niveau]||_pt.info, saEsc(x.texte), '', 'Ouvrir', 'lxAlerteOuvrir('+saNum(i)+')', x.niveau==='grave')); });
   var stLib={trial:'essai',suspended:'compte suspendu',cancelled:'résilié',expired:'expiré'};
-  if(nAtt){ var _nomsA=se.attente.map(function(id){ return chatNomSalon((chatConv(id)||{}).salon_id); }).filter(function(x,k,t){ return t.indexOf(x)===k; });
+  if(nAtt){ var _nomsA=se.attente.map(function(id){ var s=gSalon((chatConv(id)||{}).salon_id); return s?s.nom:null; }).filter(function(x,k,t){ return x&&t.indexOf(x)===k; });
     T.unshift(_ligne('var(--orange)', nAtt+' conversation'+(nAtt>1?'s attendent':' attend')+' votre réponse', saEsc(_nomsA.slice(0,3).join(', ')+(_nomsA.length>3?' et '+(_nomsA.length-3)+' de plus':'')), 'Répondre', 'lxSupportOuvrir(\'ouverts\')', true)); }
   lxPausesSansOffre().forEach(function(x){
     T.push(_ligne('var(--orange)', saEsc(x.s.nom)+' — accès ouvert, prélèvement en pause', 'Aucun plan offert en cours : son abonnement n’est pas facturé'+(x.p.reprise_le?' jusqu’au '+fmtD(x.p.reprise_le):'')+'.', 'Ouvrir la fiche', 'lxFicheAbonnement(\''+saJs(x.s.id)+'\')'));
@@ -1391,7 +1419,7 @@ function lxTdbRendu(){
 
   // Chiffres
   var i7=(d.inscrits_7j!=null?d.inscrits_7j:SALONS.filter(function(s){return !/^\s*(salon|luxyra)\s+d[eé]mo/i.test(s.nom||'')&&(Date.now()-new Date(s.created).getTime())<7*864e5;}).length);
-  var ca30=null, ca30Inc=false; if(window._SALON_HEALTH){ ca30=0; SALONS.forEach(function(s){ if(lxCategorie(s)==='test') return; var hh=_salonHealthOf(s.id); if(!hh) return; if(hh.ca_30d_reel===undefined) ca30Inc=true; else ca30+=Number(hh.ca_30d_reel)||0; }); if(ca30Inc) ca30=null; } // 26/12/2026 (revue, n° 15) : caisse réelle seulement
+  var ca30=null, ca30Inc=false; if(window._SALON_HEALTH&&window._SALONS_OK){ ca30=0; SALONS.forEach(function(s){ if(lxCategorie(s)==='test') return; var hh=_salonHealthOf(s.id); if(!hh) return; if(hh.ca_30d_reel===undefined) ca30Inc=true; else ca30+=Number(hh.ca_30d_reel)||0; }); if(ca30Inc) ca30=null; } // 26/12/2026 (revue, n° 15) : caisse réelle seulement
   h+='<div style="font-size:11px;letter-spacing:2px;color:var(--text3);font-weight:600;margin:22px 0 10px">CHIFFRES</div><div class="kpi-row">';
   var rv=lxRevenu(); // 26/12/2026 (revue, n° 18) : même chiffre sur « Aujourd'hui », « Revenus » et « Stripe »
   h+=_tdbCarte({label:'Revenu mensuel',valeur:rv.ok?fmtM(rv.total):'—',couleur:'var(--gold)',page:'revenus/mrr',
@@ -1516,7 +1544,7 @@ async function loadChatConvs(){
   if(!_sb||!_online)return;
   try{
     var r=await saToutLire(function(x,y){ return _sb.from('support_conversations').select('*').order('last_message_at',{ascending:false}).order('id').range(x,y); }); // lot A F3 : toutes les conversations
-    if(r.error) throw r.error;
+    window._LECT.conversations=!!r.error; if(r.error) throw r.error;
     window.CHAT_CONVS=r.data||[];
     chatCompterNonLus();
     // Lien direct (e-mail de secours) : ?tab=communication&sub=chat&conv=<id>
@@ -3672,7 +3700,7 @@ window._ASEL = window._ASEL || {};
 window._SUIVI = window._SUIVI || {};
 var ETAPES = {nouveau:"🆕 Nouveau",essai:"🧪 En essai",a_relancer:"📞 À relancer",client:"✅ Client",fidele:"⭐ Fidèle",a_risque:"⚠️ À risque",perdu:"❌ Perdu"};
 async function asChargerSuivi(){
-  try{ var r=await _sb.from("admin_suivi_salons").select("*"); var m={}; (r.data||[]).forEach(function(x){m[x.salon_id]=x;}); window._SUIVI=m; }catch(e){}
+  try{ var r=await lxLireBorne(_sb.from("admin_suivi_salons").select("*")); window._LECT.suivi=!!r.error; if(r.error) return; var m={}; (r.data||[]).forEach(function(x){m[x.salon_id]=x;}); window._SUIVI=m; }catch(e){}
 }
 function asSuivi(id){ var sx=(typeof gSalon==="function")?gSalon(id):null; var su=window._SUIVI[id]||{etape:"nouveau",etiquettes:[],rappel_le:null,rappel_note:""};
   if(sx&&sx.fermeLe) return Object.assign({},su,{etape:"perdu",rappel_le:null}); // 2026-10-12 : fermé = hors suivi
@@ -5729,11 +5757,12 @@ async function lxUrsReleve(a,forcer,demander,clos,avance){
         var p=await demander({annee:a,mois:m,morceau:k,morceaux:n});
         if(p&&p.decouper){ L=null; break; }
         if(!p||p.error||!p.part) return {error:(p&&p.error)||'Réponse inattendue.'};
-        L.push(p.part); if(p.entier) break;
+        if(p.entier){ L=[p.part]; break; } // mois entier déjà gardé ailleurs : il remplace les morceaux déjà lus, il ne s'y ajoute pas
+        L.push(p.part);
       }
       if(L) n0=Math.max(1,n/2);
     }
-    if(!L) return {error:'Les encaissements '+lxUrsDe(m,true)+' sont trop nombreux pour être lus.'};
+    if(!L) return {error:'Les encaissements '+lxUrsDe(m,true)+' sont trop nombreux pour être lus par cette page. Aucun montant n’est affiché : relevez le total dans votre compte Stripe avant de déclarer.'};
     parts[m]=L; if(L.every(function(P){ return P.clos; })) clos[m]=L;
   }
   return lxUrsReunir(a,liste,parts,new Date().toISOString());
@@ -6684,7 +6713,7 @@ function saEsc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){re
 async function saToutLire(page){
   var tout=[], a=0, pas=1000;
   for(var k=0;k<200;k++){
-    var r=await page(a,a+pas-1);
+    var r=await lxLireBorne(page(a,a+pas-1));
     if(r.error) return {data: tout.length?tout:null, error:r.error};
     var d=r.data||[]; tout=tout.concat(d);
     if(d.length<pas) break; a+=pas;
@@ -7252,7 +7281,7 @@ setInterval(async function(){if(_online&&_sb&&document.visibilityState!=="hidden
 var _lxVerT=0;
 function lxVersionIci(){ var x=document.querySelector('script[src*="admin/admin.js"]'), m=x&&/[?&]v=([\w.-]+)/.exec(x.getAttribute("src")); return m?m[1]:null; }
 async function lxVersionControler(){
-  var ici=lxVersionIci(); if(!ici||!_online||document.visibilityState==="hidden"||Date.now()-_lxVerT<10*60000||document.getElementById("lxVersion")) return; _lxVerT=Date.now();
+  var ici=lxVersionIci(); if(!ici||!_online||document.visibilityState==="hidden"||Date.now()-_lxVerT<10*60000||document.getElementById("lxVersion")||document.getElementById("lxLectures")) return; _lxVerT=Date.now();
   try{
     var r=await lxBorner(fetch(location.pathname,{cache:"no-store",credentials:"same-origin"}),15000,null); if(!r||!r.ok) return;
     var m=/admin\/admin\.js\?v=([\w.-]+)/.exec(await r.text()); if(!m||m[1]===ici||document.getElementById("lxVersion")) return;
