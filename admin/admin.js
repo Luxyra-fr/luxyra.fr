@@ -5483,22 +5483,14 @@ function lxUrsDe(m,an){ var n=lxUrsNom(m,an); return (/^[aeiouéèê]/.test(n)?'
 function lxUrsJour(iso,court){ var p=String(iso).slice(0,10).split('-'); return p[2]+'/'+p[1]+(court?'':'/'+p[0]); }
 // À l'euro le plus proche, 0,50 vers le haut ; une déclaration ne peut pas être négative
 function lxUrsArrondi(c){ return Math.max(0,Math.floor((c+50)/100)); }
-function lxUrsFeries(a){ // jours fériés français ; Pâques : calcul de Meeus
-  var g=a%19,b=Math.floor(a/100),c=a%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),k=Math.floor((b-f+1)/3),h=(19*g+b-d-k+15)%30,i=Math.floor(c/4),j=c%4,l=(32+2*e+2*i-h-j)%7,m=Math.floor((g+11*h+22*l)/451),x=h+l-7*m+114;
-  var P=Date.UTC(a,Math.floor(x/31)-1,x%31+1), plus=function(n){ return lxUrsIso(new Date(P+n*864e5)); };
-  return ['01-01','05-01','05-08','07-14','08-15','11-01','11-11','12-25'].map(function(z){ return a+'-'+z; }).concat([plus(1),plus(39),plus(50)]);
-}
-// Dernier jour du mois suivant, reporté au jour ouvrable suivant (samedi, dimanche, jour férié)
-function lxUrsLimite(m){
-  var p=m.split('-').map(Number), d=new Date(Date.UTC(p[0],p[1]+1,0));
-  while(d.getUTCDay()===0||d.getUTCDay()===6||lxUrsFeries(d.getUTCFullYear()).indexOf(lxUrsIso(d))>=0) d=new Date(d.getTime()+864e5);
-  return lxUrsIso(d);
-}
+// Dernier jour du mois suivant, SANS report : l'URSSAF ne reporte pas toujours une échéance tombant un week-end (31/10/2026 maintenu un samedi)
+function lxUrsLimite(m){ var p=m.split('-').map(Number); return lxUrsIso(new Date(Date.UTC(p[0],p[1]+1,0))); }
 function lxUrsSeuils(a){
   var s=LX_URSSAF.annees[a]; if(!s) return null;
   var duree=(Date.UTC(a+1,0,1)-Date.UTC(a,0,1))/864e5, jours=null, plafond=s.plafond;
   if(Number(LX_URSSAF.debut.slice(0,4))===a){ jours=(Date.UTC(a+1,0,1)-Date.parse(LX_URSSAF.debut+'T00:00:00Z'))/864e5; plafond=Math.round(s.plafond*jours/duree); }
-  return {plafond:plafond, plein:s.plafond, jours:jours, duree:duree, tva:s.tva, tolerance:s.tva_tolerance};
+  var pr=function(v){ return jours?Math.round(v*jours/duree):v; }; // l'année de création, les seuils de TVA sont eux aussi ramenés aux jours d'activité
+  return {plafond:plafond, plein:s.plafond, jours:jours, duree:duree, tva:pr(s.tva), tolerance:pr(s.tva_tolerance), tva_plein:s.tva};
 }
 // État d'un mois : en cours, déclaré, à déclarer, en retard (dates AAAA-MM-JJ, heure de Paris)
 function lxUrsEtat(m,auj,decl){ if(decl) return 'declare'; if(m>=auj.slice(0,7)) return 'encours'; if(m<LX_URSSAF.suivi) return 'ancien'; return auj>lxUrsLimite(m)?'retard':'adeclarer'; }
@@ -5513,6 +5505,13 @@ function lxUrsPremier(){ return LX_URSSAF.debut.slice(0,7); }
 function lxUrsMois(m){ var r=window._URS.an[Number(m.slice(0,4))]; if(!r||!r.d) return null; return r.d.mois[m]||null; }
 // Relevé utilisable pour déclarer : lu en entier
 function lxUrsSur(m){ var r=window._URS.an[Number(m.slice(0,4))]; return !!(r&&r.d&&!r.d.incomplet&&r.d.mois[m]); }
+// Réserve sur le montant d'un mois : un mouvement non classé ce mois-là (ou liste coupée), ou un paiement encore en attente
+function lxUrsReserve(m){
+  var r=window._URS.an[Number(m.slice(0,4))], d=r&&r.d; if(!d) return '';
+  var nr=(d.non_reconnus||[]).filter(function(x){ return !x.mois||x.mois===m; }).length, coupe=Number(d.non_reconnus_nb||0)>(d.non_reconnus||[]).length, att=Number(d.attente&&d.attente.nb||0);
+  var T=[]; if(nr||coupe) T.push((nr>1||coupe?'des mouvements n’ont':'un mouvement n’a')+' pas pu être classé'+(nr>1||coupe?'s':'')); if(att) T.push(att>1?att+' paiements sont encore en attente':'un paiement est encore en attente');
+  return T.length?'Montant à vérifier : '+T.join(' et ')+'. Comparez avec votre compte Stripe avant de déclarer.':'';
+}
 function lxUrsLireAnnee(a,forcer){
   var U=window._URS, r=U.an[a];
   if(!forcer&&r&&r.d&&Date.now()-r.t<5*60000) return Promise.resolve();
@@ -5545,19 +5544,20 @@ async function lxUrsCharger(forcer){
 }
 function lxUrsAnnee(a){ window._URS.annee=Number(a); window._URS.detail=null; return lxUrsCharger(false); }
 function lxUrsErreur(t){ return '<div role="alert" style="border-left:3px solid var(--orange);padding:8px 12px;margin:10px 0;font-size:13px;color:var(--text)">'+t+'</div>'; }
-function lxUrsJauge(titre,cumul,max,suite){
+function lxUrsJauge(titre,cumul,max,suite,ou){
   var pct=Math.max(0,cumul)/(max*100)*100, c=pct>=100?'var(--red)':(pct>=80?'var(--orange)':'var(--gold)'), p=pct<10?Math.round(pct*10)/10:Math.floor(pct);
   return '<div style="margin-top:14px"><div style="display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--text2)"><span>'+titre+'</span><b style="color:var(--text);white-space:nowrap">'+lxUrsEur(max)+'</b></div>'+
     '<div role="progressbar" aria-label="'+saEsc(titre)+'" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.min(100,Math.floor(pct))+'" style="height:8px;border-radius:5px;background:var(--bg4);overflow:hidden;margin:6px 0 3px"><i style="display:block;height:100%;width:'+Math.min(100,pct).toFixed(1)+'%;background:'+c+'"></i></div>'+
     '<div style="font-size:12px;color:var(--text2)">'+String(p).replace('.',',')+' % atteint'+(suite?' · '+suite:'')+'</div>'+
-    (pct>=80?lxUrsErreur('<b>'+(pct>=100?'Montant dépassé':'Attention, plus de 80 % atteints')+'.</b> Vérifiez votre situation sur votre espace URSSAF.'):'')+'</div>';
+    (pct>=80?lxUrsErreur('<b>'+(pct>=100?'Montant dépassé':'Attention, plus de 80 % atteints')+'.</b> Vérifiez votre situation '+(ou||'sur votre espace URSSAF')+'.'):'')+'</div>';
 }
 function lxUrsCarteMois(){
   var m=lxUrsPrec(), a=Number(m.slice(0,4)), r=window._URS.an[a]||{err:'Relevé non lu.'}, x=lxUrsMois(m), dc=window._URS.decl&&window._URS.decl[m], sur=lxUrsSur(m), lim=lxUrsLimite(m);
   var h='<div class="card" id="ursMois" style="border-color:rgba(212,168,67,.45);margin:0"><div style="font-size:12px;letter-spacing:.5px;text-transform:uppercase;color:var(--text2)">À déclarer pour '+saEsc(lxUrsNom(m,true))+'</div>';
-  if(sur) h+='<div id="ursMontant" style="font-size:40px;font-weight:800;color:var(--gold);line-height:1.2;margin:4px 0">'+lxUrsEur(lxUrsArrondi(x.total))+'</div><div style="font-size:13px;color:var(--text2)">'+lxUrsE(x.total)+' encaissés · avant le <b style="color:var(--text)">'+lxUrsJour(lim)+'</b></div>';
-  else h+='<div id="ursMontant" style="font-size:26px;font-weight:800;color:var(--text2);margin:6px 0">Montant non calculé</div>'+lxUrsErreur(saEsc(r.err||(r.d&&r.d.incomplet?'Le relevé est incomplet : trop de mouvements à lire en une fois.':'Relevé non lu.'))+' Aucun montant n’est affiché plutôt qu’un montant faux.')+'<div style="font-size:13px;color:var(--text2)">À déclarer avant le <b style="color:var(--text)">'+lxUrsJour(lim)+'</b></div>';
+  if(sur) h+='<div id="ursMontant" style="font-size:40px;font-weight:800;color:var(--gold);line-height:1.2;margin:4px 0">'+lxUrsEur(lxUrsArrondi(x.total))+'</div><div style="font-size:13px;color:var(--text2)">'+lxUrsE(x.total)+' encaissés · au plus tard le <b style="color:var(--text)">'+lxUrsJour(lim)+'</b></div>';
+  else h+='<div id="ursMontant" style="font-size:26px;font-weight:800;color:var(--text2);margin:6px 0">Montant non calculé</div>'+lxUrsErreur(saEsc(r.err||(r.d&&r.d.incomplet?'Le relevé est incomplet : trop de mouvements à lire en une fois.':'Relevé non lu.'))+' Aucun montant n’est affiché plutôt qu’un montant faux.')+'<div style="font-size:13px;color:var(--text2)">À déclarer au plus tard le <b style="color:var(--text)">'+lxUrsJour(lim)+'</b></div>';
   h+='<div style="font-size:13px;color:var(--text2);margin-top:8px">Case à remplir : <span style="color:var(--text);border:1px dashed rgba(212,168,67,.5);border-radius:6px;padding:1px 8px;display:inline-block">Prestations de services commerciales ou artisanales (BIC)</span></div>';
+  if(sur&&lxUrsReserve(m)) h+='<div id="ursReserve">'+lxUrsErreur(saEsc(lxUrsReserve(m)))+'</div>';
   if(sur&&x.total<0) h+=lxUrsErreur('Les remboursements dépassent les encaissements de '+lxUrsE(-x.total)+'. La saisie ne peut pas être négative : vérifiez la marche à suivre sur votre espace URSSAF.');
   if(dc){ h+='<div id="ursDeclare" style="margin-top:12px;color:var(--green);font-weight:700">Déclaré le '+lxUrsJour(dc.declare_le,true)+' ('+lxUrsEur(dc.montant_arrondi)+')</div>'; if(sur&&dc.montant_arrondi!==lxUrsArrondi(x.total)) h+=lxUrsErreur('Le calcul donne aujourd’hui '+lxUrsEur(lxUrsArrondi(x.total))+', le montant noté est '+lxUrsEur(dc.montant_arrondi)+'. Vérifiez votre déclaration sur votre espace URSSAF.'); }
   if(!window._URS.decl) h+=lxUrsErreur('Le suivi des déclarations n’a pas pu être lu'+(window._URS.declErr?' ('+saEsc(window._URS.declErr)+')':'')+'. Les montants restent justes.');
@@ -5571,7 +5571,7 @@ function lxUrsCarteAnnee(a,L){
     '<div id="ursCumul" style="font-size:26px;font-weight:800;color:var(--gold);margin:4px 0">'+lxUrsE(cumul)+'</div><div style="font-size:13px;color:var(--text2)">encaissés, remboursements déduits</div>';
   if(!S) return h+lxUrsErreur('Plafond de la micro-entreprise et seuil de TVA : montant de l’année non renseigné. À compléter avec les montants officiels.')+'</div>';
   h+=lxUrsJauge('Plafond de la micro-entreprise (prestations de services)',cumul,S.plafond,S.jours?'année de création : '+lxUrsEur(S.plein)+' ramenés à '+S.jours+' jours d’activité sur '+S.duree+' ; plafond plein les années suivantes':'');
-  h+=lxUrsJauge('Seuil de la franchise de TVA (prestations de services)',cumul,S.tva,'seuil de tolérance '+lxUrsEur(S.tolerance));
+  h+=lxUrsJauge('Seuil de la franchise de TVA (prestations de services)',cumul,S.tva,(S.jours?'année de création : '+lxUrsEur(S.tva_plein)+' ramenés à '+S.jours+' jours d’activité ; ':'')+'seuil de tolérance '+lxUrsEur(S.tolerance),'sur impots.gouv.fr');
   return h+'<div style="font-size:12px;color:var(--text2);margin-top:12px">Montants vérifiés le '+saEsc(LX_URSSAF.verifie_le)+', à revérifier chaque début d’année. Luxyra seulement : si vous encaissez autre chose sur le même SIRET, ajoutez-le.</div></div>';
 }
 // Lignes de l'année, de la plus récente à la plus ancienne ; un mois d'avant l'immatriculation n'apparaît que s'il contient un mouvement
@@ -5675,19 +5675,19 @@ function lxUrsAFaire(){ // mois terminés non notés : les anciens toujours, le 
 }
 async function lxUrsRappelCharger(relire){
   if(relire||!window._URS.decl||Date.now()-window._URS.declT>5*60000) await lxUrsLireDecl();
-  var ans={}; lxUrsAFaire().slice(-1).forEach(function(m){ ans[Number(m.slice(0,4))]=1; });
+  var ans={}; lxUrsAFaire().forEach(function(m){ ans[Number(m.slice(0,4))]=1; });
   if(Object.keys(ans).length){ lxTdbRendu(); await Promise.all(Object.keys(ans).map(function(a){ return lxUrsLireAnnee(Number(a),relire); })); }
   lxTdbRendu();
 }
 function lxUrsRappels(){ // [{titre, sous}] (texte simple, échappé à l'affichage)
   var U=window._URS, auj=lxJourParis(), prec=lxUrsPrec();
-  if(!U.decl) return U.declErr&&Number(auj.slice(8))>=20?[{titre:'Déclaration URSSAF '+lxUrsDe(prec)+' : le suivi n’a pas pu être lu',sous:'À déclarer avant le '+lxUrsJour(lxUrsLimite(prec),true)+' si ce n’est pas déjà fait.'}]:[];
+  if(!U.decl) return U.declErr&&Number(auj.slice(8))>=20?[{titre:'Déclaration URSSAF '+lxUrsDe(prec)+' : le suivi n’a pas pu être lu',sous:'À déclarer au plus tard le '+lxUrsJour(lxUrsLimite(prec),true)+' si ce n’est pas déjà fait.'}]:[];
   var L=lxUrsAFaire(), tard=L.filter(function(m){ return auj>lxUrsLimite(m); }), R=[];
   if(tard.length>1) R.push({titre:tard.length+' déclarations URSSAF non notées comme faites',sous:tard.map(function(m){ return lxUrsNom(m); }).join(', ')+'. Date limite dépassée. Si elles sont faites, notez-les.'});
   L.forEach(function(m){
     var t=auj>lxUrsLimite(m); if(t&&tard.length>1) return;
-    var r=U.an[Number(m.slice(0,4))], q='Déclaration URSSAF '+lxUrsDe(m)+' : ', j=lxUrsJour(lxUrsLimite(m),true), mt=lxUrsSur(m)?lxUrsEur(lxUrsArrondi(lxUrsMois(m).total)):null;
-    R.push({titre:t?q+(mt?mt+' à déclarer, ':'')+'date limite dépassée ('+j+').':q+(mt?mt+' ':'')+'à déclarer avant le '+j+'.', sous:(mt?'':(r&&(r.err||r.d)?'Montant non lu chez Stripe pour le moment.':'Lecture du montant…'))+(t?(mt?'':' ')+'Si elle est faite, notez-la.':'')});
+    var r=U.an[Number(m.slice(0,4))], q='Déclaration URSSAF '+lxUrsDe(m)+' : ', j=lxUrsJour(lxUrsLimite(m),true), mt=lxUrsSur(m)?lxUrsEur(lxUrsArrondi(lxUrsMois(m).total))+(lxUrsReserve(m)?' (montant à vérifier)':''):null;
+    R.push({titre:t?q+(mt?mt+' à déclarer, ':'')+'date limite dépassée ('+j+').':q+(mt?mt+' ':'')+'à déclarer au plus tard le '+j+'.', sous:(mt?'':(r&&(r.err||r.d)?'Montant non lu chez Stripe pour le moment.':'Lecture du montant…'))+(t?(mt?'':' ')+'Si elle est faite, notez-la.':'')});
   });
   return R;
 }
