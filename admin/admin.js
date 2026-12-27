@@ -470,7 +470,10 @@ window._LECT={};
 function lxListeErreur(k,quoi){ return window._LECT[k]?lxErreurLecture(quoi,"lxListesReessayer()"):""; }
 async function lxListesReessayer(){
   var d=document.getElementById("lxLectures"); if(d) d.innerHTML='<div role="status" style="font-size:13.5px">Nouvelle lecture en cours…</div>';
-  await Promise.all([lxListesRelire(),loadPlansFromConfig(),window._LECT.raccourcis?loadShortcuts():null]); lxLecturesDire(); render(); }
+  await Promise.all([lxListesRelire(),loadPlansFromConfig(),window._LECT.raccourcis?loadShortcuts():null]); lxLecturesDire();
+  // jamais redessiner par-dessus une saisie en cours, des réglages non enregistrés ou une fiche ouverte
+  var saisie=[].some.call(document.querySelectorAll("#mainContent textarea"),function(x){ return x.value!==x.defaultValue; });
+  if(!saisie&&!window._lxReglagesModifie&&!document.getElementById("detailOverlay").classList.contains("open")&&!lxCoucheDessus()) render(); else if(window._currentTab==="tableau") lxTdbRendu(); }
 // Texte d'un échec d'ÉCRITURE : sans réponse, on ne dit jamais « non fait »
 function lxEchecTexte(d,ou){ return d.reseau?"Résultat inconnu : la réponse n’est pas arrivée. Vérifiez "+(ou||"dans Stripe")+" avant de recommencer.":"❌ "+d.error; }
 // Promesse bornée : rend « repli » si la réponse n'arrive pas
