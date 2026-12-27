@@ -5471,6 +5471,7 @@ function rRevenusSms(){
 // s'affiche « montant de l'année non renseigné ».
 var LX_URSSAF={
   debut:'2026-03-24', // immatriculation de l'entreprise : plafond proratisé cette année-là
+  suivi:'2026-11', // premier mois suivi par cette page : les mois d'avant ne sont ni « à déclarer » ni « en retard », seulement à noter si on le souhaite
   verifie_le:'27/12/2026',
   annees:{ 2026:{plafond:83600, tva:37500, tva_tolerance:41250} }
 };
@@ -5500,7 +5501,7 @@ function lxUrsSeuils(a){
   return {plafond:plafond, plein:s.plafond, jours:jours, duree:duree, tva:s.tva, tolerance:s.tva_tolerance};
 }
 // État d'un mois : en cours, déclaré, à déclarer, en retard (dates AAAA-MM-JJ, heure de Paris)
-function lxUrsEtat(m,auj,decl){ if(decl) return 'declare'; if(m>=auj.slice(0,7)) return 'encours'; return auj>lxUrsLimite(m)?'retard':'adeclarer'; }
+function lxUrsEtat(m,auj,decl){ if(decl) return 'declare'; if(m>=auj.slice(0,7)) return 'encours'; if(m<LX_URSSAF.suivi) return 'ancien'; return auj>lxUrsLimite(m)?'retard':'adeclarer'; }
 // [/urssaf:calculs]
 
 // an : relevés par année {d (données) ou err, t} ; decl : {AAAA-MM: {…}} ou null si non lu
@@ -5580,17 +5581,17 @@ function lxUrsLignes(a){
     var x=r.d.mois[m]; return {m:m,abo:x.abonnements,sms:x.sms,autres:x.autres,rb:x.remboursements+x.litiges,litiges:x.litiges,total:x.total,arrondi:lxUrsArrondi(x.total),limite:lxUrsLimite(m),nb:x.nb,decl:D&&D[m],etat:D||m>=auj.slice(0,7)?lxUrsEtat(m,auj,D&&D[m]):'inconnu'};
   });
 }
-function lxUrsEtatTexte(x){ return {encours:'mois en cours',adeclarer:'à déclarer',retard:'en retard',inconnu:'suivi non lu'}[x.etat]||('déclaré le '+lxUrsJour(x.decl.declare_le,true)); }
+function lxUrsEtatTexte(x){ return {encours:'mois en cours',adeclarer:'à déclarer',retard:'en retard',ancien:'avant le suivi',inconnu:'suivi non lu'}[x.etat]||('déclaré le '+lxUrsJour(x.decl.declare_le,true)); }
 function lxUrsTotaux(L){ var t={abo:0,sms:0,autres:0,rb:0,total:0,arrondi:0}; L.forEach(function(x){ for(var k in t) t[k]+=x[k]; }); return t; }
 function lxUrsTableau(a,L,d){
   var T=lxUrsTotaux(L), au=L.some(function(x){ return x.autres!==0; }), td=function(v,s){ return '<td style="text-align:right;white-space:nowrap;padding-left:8px;padding-right:8px;'+(s||'')+'">'+v+'</td>'; }, th=function(v){ return '<th style="text-align:right;padding-left:8px;padding-right:8px">'+v+'</th>'; };
-  var col={encours:'var(--text2)',adeclarer:'var(--orange)',retard:'var(--red)',declare:'var(--green)',inconnu:'var(--text2)'};
+  var col={encours:'var(--text2)',adeclarer:'var(--orange)',retard:'var(--red)',declare:'var(--green)',ancien:'var(--text2)',inconnu:'var(--text2)'};
   var bt=function(f,t,lien){ return '<button type="button" class="tb-btn" style="white-space:nowrap;font-size:12px;'+(lien?'padding:2px 0;border:none;background:none;color:var(--text2);text-decoration:underline;font-weight:500':'padding:6px 10px')+'" data-lx-click="'+f+'">'+t+'</button>'; };
   var h='<div style="overflow-x:auto"><table id="ursTable"><tr><th>Mois</th>'+th('Abonnements')+th('SMS')+(au?th('Autres'):'')+th('Remboursements')+th('À déclarer')+th('Date limite')+'<th>État</th><th></th></tr>';
   L.forEach(function(x){
     h+='<tr><td style="white-space:nowrap">'+saEsc(lxUrsNom(x.m).replace(/^./,function(c){ return c.toUpperCase(); }))+'</td>'+td(lxUrsE(x.abo))+td(lxUrsE(x.sms))+(au?td(lxUrsE(x.autres)):'')+td(lxUrsE(x.rb)+(x.litiges?'<div style="font-size:12px;color:var(--orange)">dont litige perdu '+lxUrsE(x.litiges)+'</div>':''))+td(d.incomplet?'—':lxUrsEur(x.arrondi),'color:var(--gold);font-weight:700')+td(lxUrsJour(x.limite))+
       '<td style="white-space:nowrap;color:'+col[x.etat]+'">'+lxUrsEtatTexte(x)+(x.decl&&!d.incomplet&&x.decl.montant_arrondi!==x.arrondi?'<div style="font-size:12px;color:var(--orange)">montant noté : '+lxUrsEur(x.decl.montant_arrondi)+'</div>':'')+
-      ((x.etat==='adeclarer'||x.etat==='retard')&&!d.incomplet?'<div>'+bt('lxUrsNoter(\''+saJs(x.m)+'\')','Noter la déclaration',1)+'</div>':'')+(x.etat==='declare'?'<div>'+bt('lxUrsAnnuler(\''+saJs(x.m)+'\')','Annuler « déclaré »',1)+'</div>':'')+'</td>'+
+      ((x.etat==='adeclarer'||x.etat==='retard'||x.etat==='ancien')&&!d.incomplet?'<div>'+bt('lxUrsNoter(\''+saJs(x.m)+'\')','Noter la déclaration',1)+'</div>':'')+(x.etat==='declare'?'<div>'+bt('lxUrsAnnuler(\''+saJs(x.m)+'\')','Annuler « déclaré »',1)+'</div>':'')+'</td>'+
       '<td>'+bt('lxUrsDetail(\''+saJs(x.m)+'\')','Voir les encaissements')+'</td></tr>';
   });
   h+='<tr id="ursTotal" style="font-weight:700"><td>Total '+saNum(a)+'</td>'+td(lxUrsE(T.abo))+td(lxUrsE(T.sms))+(au?td(lxUrsE(T.autres)):'')+td(lxUrsE(T.rb))+td(d.incomplet?'—':lxUrsEur(T.arrondi),'color:var(--gold)')+'<td></td><td></td><td></td></tr></table></div>';
@@ -5669,7 +5670,7 @@ function lxUrsCsv(){
 // ---- Rappel sur « Aujourd'hui » : lu à part, après l'affichage de la page ; une panne de Stripe n'enlève que le montant
 function lxUrsAFaire(){ // mois terminés non notés : les anciens toujours, le mois précédent à partir du 20
   var D=window._URS.decl, auj=lxJourParis(), prec=lxUrsPrec(), L=[]; if(!D) return L;
-  for(var m=lxUrsPremier();m<=prec;m=lxUrsMoisPlus(m,1)) if(!D[m]&&(m<prec||Number(auj.slice(8))>=20)) L.push(m);
+  for(var m=(LX_URSSAF.suivi>lxUrsPremier()?LX_URSSAF.suivi:lxUrsPremier());m<=prec;m=lxUrsMoisPlus(m,1)) if(!D[m]&&(m<prec||Number(auj.slice(8))>=20)) L.push(m);
   return L;
 }
 async function lxUrsRappelCharger(relire){
