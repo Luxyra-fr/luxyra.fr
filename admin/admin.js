@@ -1012,10 +1012,10 @@ function lxRevenuPoser(d,err){ if(d&&Array.isArray(d.pauses)) window._PAUSES=d.p
 async function lxRevenuCharger(relire){
   if(!relire&&window._REVENU&&window._REVENU.d&&Date.now()-window._REVENU.t<5*60000) return;
   if(window._REVENUload) return window._REVENUload;
-  window._REVENUload=(async function(){ try{ var d=await saApi({op:"revenu"}); lxRevenuPoser(d&&d.revenu,d&&d.error); }catch(e){ lxRevenuPoser(null,'service injoignable'); } window._REVENUload=null; })();
+  window._REVENUload=(async function(){ try{ var d=await saApi({op:"revenu"},30000); lxRevenuPoser(d&&d.revenu,d&&d.error); }catch(e){ lxRevenuPoser(null,'service injoignable'); } window._REVENUload=null; })();
   return window._REVENUload;
 }
-function lxRevenu(){ var r=window._REVENU; if(r&&r.d) return {ok:true,total:Number(r.d.total)||0,avant_remise:Number(r.d.avant_remise)||0,abonnements:Number(r.d.abonnements)||0,impayes:Number(r.d.impayes)||0,mois_offerts:Number(r.d.mois_offerts)||0,en_pause:Number(r.d.en_pause)||0,par:r.d.par_etablissement||{}}; return {ok:false,charge:!r,message:r?'Relevé des abonnements indisponible : chiffre non affiché plutôt que faux'+(/illisible/.test(r.err||'')?' ('+r.err+')':''):'Lecture des abonnements en cours'}; }
+function lxRevenu(){ var r=window._REVENU; if(r&&r.d) return {ok:true,total:Number(r.d.total)||0,avant_remise:Number(r.d.avant_remise)||0,abonnements:Number(r.d.abonnements)||0,impayes:Number(r.d.impayes)||0,mois_offerts:Number(r.d.mois_offerts)||0,en_pause:Number(r.d.en_pause)||0,par:r.d.par_etablissement||{}}; return {ok:false,charge:!r,message:r?'Relevé des abonnements indisponible : chiffre non affiché plutôt que faux'+(/illisible|abonnements chez Stripe/.test(r.err||'')?' ('+r.err+')':''):'Lecture des abonnements en cours'}; }
 function mrrTotal(){var t=0;SALONS.forEach(function(s){t+=mrrOf(s);});return t;}
 // Historique MRR RÉEL — alimenté par la table mrr_snapshots (cron mensuel), pas de fabrication.
 // window._mrrHist est rempli par loadMrrHistory() qui lit get_mrr_history().
@@ -1149,23 +1149,69 @@ function lxTdbLocal(){
 // 26/12/2026 (revue, n° 2, 16, 22, 23) : la base d'abord (chiffres affichés dès qu'elle a répondu), puis chaque service extérieur
 // complète son bloc à son arrivée : un bloc lent ou en erreur n'empêche plus les autres.
 // force : true = bouton « Actualiser » (relit aussi les listes et les services) ; 'fond' = après une action (tableau et pastilles).
+// 28/12/2026 (lot 2) : les chiffres simples d'abord (admin_tableau_simple), puis les trois contrôles longs, chacun à part (fonctions existantes) :
+// chacun a son propre délai, complète la page à son arrivée, et reste dit « en cours » ou « lecture impossible » tant qu'il n'est pas là.
+// Fonction absente de la base (publication avant la base) -> ancien calcul en un appel (admin_tableau_de_bord), même résultat.
+var LX_CONTROLES={
+  a_reparer:{rpc:'admin_a_reparer',arg:{p_heures:72},lib:'points à réparer',resume:function(d){ var L=d||[]; return {graves:L.filter(function(x){ return x.niveau==='grave'; }).length,total:L.length,erreur:null}; }},
+  nf525:{rpc:'admin_nf525_etat',lib:'conformité de la caisse',resume:function(d){ d=d||{}; var n=function(L){ return (L||[]).filter(function(x){ return x.verdict!=='ok'; }).length; }; return {verdict:d.verdict,icone:d.icone,problemes:n(d.global)+n(d.salons),genere_le:d.genere_le}; }},
+  nuit:{rpc:'admin_taches_nuit',lib:'tâches de nuit',resume:function(d){ return d||{}; }}
+};
+window._TDBs=null; window._TDBc={}; // chiffres simples ; contrôles : nom -> {d, t, err, lecture, tour}
+async function lxTdbRpc(nom,arg){
+  // Deux nouveaux essais si la base dépasse son propre délai (le premier calcul après une pause est plus long). Sans réponse : 12 s au plus par essai.
+  var r=null;
+  for(var essai=0;essai<3;essai++){
+    try{ r=await lxBorner(_sb.rpc(nom,arg),12000,{error:{message:'pas de réponse à temps'}}); }catch(e){ r={error:{message:String(e&&e.message||e)}}; }
+    if(!r.error||!(r.error.code==='57014'||/statement timeout/i.test(r.error.message||''))) break;
+  }
+  return r;
+}
+function lxTdbRaison(e){ var m=String(e&&e.message||e||''); return /timeout|délai|temps/i.test(m)?'pas de réponse à temps':(/fetch|network|load failed/i.test(m)?'pas de connexion':'réponse en erreur'); }
+function lxTdbComposer(){
+  var d=Object.assign({},window._TDBs||{}), C=window._TDBc, al=[], ar=(C.a_reparer||{}).d, nf=(C.nf525||{}).d, nu=(C.nuit||{}).d, L=(d.alertes||[]);
+  var g=function(n){ return L.filter(function(x){ return x.niveau===n; }); };
+  if(ar&&ar.graves>0) al.push({niveau:'grave',texte:ar.graves+(ar.graves>1?' problèmes graves':' problème grave')+' à réparer',page:'qualite/areparer'});
+  if(nf&&nf.verdict==='ko') al.push({niveau:'grave',texte:'NF525 : au moins un contrôle en échec',page:'qualite/nf525'});
+  al=al.concat(g('grave'));
+  if(nu&&nu.ok===false) al.push({niveau:'attention',texte:'Une tâche de nuit a échoué ou n\'a pas tourné',page:'qualite/sauvegardes'});
+  al=al.concat(g('attention'));
+  if(nf&&nf.verdict==='attention') al.push({niveau:'attention',texte:'NF525 : point(s) à surveiller',page:'qualite/nf525'});
+  d.alertes=al.concat(L.filter(function(x){ return x.niveau!=='grave'&&x.niveau!=='attention'; }));
+  ['a_reparer','nf525','nuit'].forEach(function(n){ var c=C[n]||{}; d[n]=c.d||(c.err?{erreur:c.err}:null); });
+  window._TDB=d;
+}
+function lxTdbControles(noms){
+  return Promise.all((noms||Object.keys(LX_CONTROLES)).map(function(n){
+    var K=LX_CONTROLES[n], c=window._TDBc[n]=window._TDBc[n]||{}, tour=c.tour=(c.tour||0)+1; c.lecture=true;
+    return lxTdbRpc(K.rpc,K.arg).then(function(r){
+      if(c.tour!==tour||window._TDBc[n]!==c) return; // une lecture plus récente est partie : celle-ci ne compte plus
+      c.lecture=false;
+      if(r.error){ c.d=null; c.err=lxTdbRaison(r.error); } else { c.d=K.resume(r.data); c.t=Date.now(); c.err=null; }
+      lxTdbComposer(); lxTdbRendu(); lxMenuRendu();
+    });
+  }));
+}
 async function lxTdbCharger(force){
   if(!_sb||!_online) return;
   if(!force && window._TDB && (Date.now()-window._TDBt)<60000){ lxTdbRendu(); return; }
   if(window._TDBload){ if(force) window._TDBencore=(window._TDBencore===true||force===true)?true:force; return; }
   window._TDBload=true;
   try{
-    if(force===true) await lxListesRelire(); else if(force==='fond') await loadChatConvs();
-    var res=await _sb.rpc('admin_tableau_de_bord');
-    // 28/12/2026 : le premier calcul après une pause peut dépasser le délai de la base (préparation des contrôles) ; le suivant est rapide.
-    // Deux nouveaux essais avant d'afficher une erreur.
-    for(var essai=0; essai<2 && res.error && (res.error.code==='57014' || /timeout|d[ée]lai/i.test(res.error.message||'')); essai++) res=await _sb.rpc('admin_tableau_de_bord');
-    if(res.error){ window._TDBerr=res.error.message||"erreur"; window._TDB=lxTdbLocal(); }
-    else { window._TDBerr=null; window._TDB=res.data||{}; }
-    window._TDBt=Date.now();
-    window._TDBsup=await lxSupportEtat();
-  }catch(e){ window._TDBerr=String(e&&e.message||e); window._TDB=lxTdbLocal(); window._TDBt=Date.now(); }
-  window._TDBload=false;
+    if(force===true) await lxBorner(lxListesRelire(),20000); else if(force==='fond') await lxBorner(loadChatConvs(),12000);
+    var av=window._TDBavance; window._TDBavance=null; window._TDBsupLect=true;
+    var sup=lxBorner(lxSupportEtat(),20000,null).then(function(x){ window._TDBsup=x; window._TDBsupLect=false; });
+    var res=await (av&&!force?av:lxTdbRpc('admin_tableau_simple')), entier=false;
+    if(res.error&&/^(PGRST202|42883)$/.test(String(res.error.code||''))){ res=await lxTdbRpc('admin_tableau_de_bord'); entier=!res.error; }
+    if(res.error){ window._TDBerr=lxTdbRaison(res.error); window._TDBs=lxTdbLocal(); }
+    else { window._TDBerr=null; window._TDBs=res.data||{}; }
+    if(entier){ ['a_reparer','nf525','nuit'].forEach(function(n){ var x=window._TDBs[n]||{}, c=window._TDBc[n]=window._TDBc[n]||{}; c.tour=(c.tour||0)+1; c.lecture=false; c.t=Date.now(); c.err=x.erreur?lxTdbRaison({message:x.erreur}):null; c.d=x.erreur?null:x; });
+      window._TDBs.alertes=(window._TDBs.alertes||[]).filter(function(x){ return !/^qualite\/(areparer|nf525|sauvegardes)$/.test(x.page||''); }); }
+    else lxTdbControles();
+    window._TDBt=Date.now(); lxTdbComposer(); lxTdbRendu(); lxMenuRendu();
+    await sup;
+  }catch(e){ console.warn('[tableau]',e&&e.message); if(!window._TDBs){ window._TDBerr=lxTdbRaison(e); window._TDBs=lxTdbLocal(); window._TDBt=Date.now(); lxTdbComposer(); } window._TDBsupLect=false; }
+  finally{ window._TDBload=false; }
   lxTdbRendu(); lxMenuRendu();
   if(force!=='fond') lxTdbServices(force===true);
   if(force===true||!window._SALON_HEALTH) lxLoadSalonHealth().then(lxTdbRendu); // n° 16 : encaissé et santé, sans passer par Établissements
@@ -1173,9 +1219,9 @@ async function lxTdbCharger(force){
 }
 async function lxTdbServices(relire){
   var tok=await lxAdminJeton();
-  var jsonGet=function(u){ return fetch(u+(relire?"?refresh=1":""),{headers:{"Authorization":"Bearer "+tok}}).then(function(r){ return r.json().catch(function(){return {error:"Réponse illisible ("+r.status+")"};}).then(function(j){ if(!r.ok&&!j.error) j.error="Erreur "+r.status; return j; }); }).catch(function(){ return {error:"Service momentanément indisponible"}; }); };
-  jsonGet("/api/admin/brevo").then(function(j){ window._TDBbrevo=j; window._brevoDernier=j; lxTdbRendu(); });
-  jsonGet("/api/admin/github-actions").then(function(j){ window._TDBgh=lxGhDernierConnu(j); lxTdbRendu(); });
+  var lire=function(u){ return lxDemander(u+(relire?"?refresh=1":""),{headers:{"Authorization":"Bearer "+tok}},15000); };
+  lire("/api/admin/brevo").then(function(j){ window._TDBbrevo=j; window._brevoDernier=j; lxTdbRendu(); });
+  lire("/api/admin/github-actions").then(function(j){ window._TDBgh=lxGhDernierConnu(j); lxTdbRendu(); });
   lxRevenuCharger(relire).then(lxTdbRendu);
   lxUrsRappelCharger(relire).catch(function(e){ console.warn('[urssaf] rappel',e&&e.message); });
 }
@@ -1244,6 +1290,10 @@ function lxTdbRendu(){
 
   // Données partagées
   var LIB_BLOCS={revenu:'revenu au tarif',abonnes:'nombre d’établissements',releve:'relevé mensuel',essais:'essais qui finissent',essais_termines:'essais terminés',impayes:'impayés',assistance:'assistance',compteurs:'demandes, migrations et rappels'}, blocs=(d.blocs_en_erreur||[]).map(function(x){ return LIB_BLOCS[x.bloc]||x.bloc; });
+  // lot 2 : contrôles pas encore arrivés (aucune valeur) ou en échec : dits, jamais comptés comme « en ordre »
+  var CT=window._TDBc, noms=Object.keys(LX_CONTROLES), cours=noms.filter(function(n){ var c=CT[n]; return !c||(!c.d&&!c.err); }), supC=!!window._TDBsupLect&&!window._TDBsup;
+  noms.forEach(function(n){ if(CT[n]&&CT[n].err) blocs.push(LX_CONTROLES[n].lib+' ('+CT[n].err+')'); });
+  var attend=cours.map(function(n){ return LX_CONTROLES[n].lib; }).concat(supC?['assistance']:[]);
   if(blocs.length) h+='<div class="card" role="alert" style="border-left:4px solid var(--orange);margin-bottom:14px;font-size:13px"><b>Lecture impossible</b> : '+saEsc(blocs.join(', '))+'. Le reste du tableau est à jour. <button class="tb-btn" data-lx-click="lxTdbRessayer()">Réessayer</button></div>';
   var m=d.mrr||{}, v=m.variation, ab=d.abonnes||{}, e7=d.essais_7j||[], nc=d.essais_non_convertis||[], imp=d.impayes||[];
   var su=d.support||{}, pa=su.plus_ancien, bo=d.bot, ar=d.a_reparer, nf=d.nf525;
@@ -1254,7 +1304,7 @@ function lxTdbRendu(){
 
   // 1) ALERTES DU JOUR (en premier) : serveur + points calculés ici
   var A=(d.alertes||[]).slice(), se=window._TDBsup||null;
-  if(se) A=A.filter(function(x){ return x.page!=='communication/chat'; }); // l'assistance a sa propre ligne, en conversations (n° 21)
+  if(se||supC) A=A.filter(function(x){ return x.page!=='communication/chat'; }); // l'assistance a sa propre ligne, en conversations (n° 21)
   var auj=lxJourParis();
   var nouveaux=SALONS.filter(function(s){ return asSuivi(s.id).etape==='nouveau' && !s.fermeLe && !lxEstTestStatut(s) && (Date.now()-new Date(s.created).getTime())<30*864e5; });
   if(nouveaux.length) A.push({niveau:'info',texte:nouveaux.length+' nouvel(aux) établissement(s) à accueillir (étape « Nouveau »)',page:'salons/liste',af:{etape:'nouveau'}});
@@ -1294,10 +1344,10 @@ function lxTdbRendu(){
   // 26/12/2026 (revue, n° 5) : seulement les conversations dont le dernier message vient de Luxyra, sans suite depuis 3 jours
   var cl=se?se.classer.length:0;
   if(cl>0){ nT++; T.push(_ligne('var(--text3)', cl+' échange'+(cl>1?'s ont':' a')+' reçu '+(cl>1?'leur':'sa')+' réponse', 'Sans suite depuis 3 jours : '+(cl>1?'ils peuvent être classés':'il peut être classé')+'.', 'Voir', 'lxSupportOuvrir(\'attente\')')); }
-  h+='<div style="font-size:13.5px;color:var(--text2);margin:-4px 0 16px">'+(nT?nT+' point'+(nT>1?'s demandent':' demande')+' votre attention.':(window._TDBerr||blocs.length?'Aucun point relevé, mais tout n’a pas pu être lu.':'Rien ne demande votre attention aujourd\'hui.'))+'</div>';
+  h+='<div style="font-size:13.5px;color:var(--text2);margin:-4px 0 16px" role="status">'+(nT?nT+' point'+(nT>1?'s demandent':' demande')+' votre attention.'+(attend.length?' Contrôles en cours : '+saEsc(attend.join(', '))+'.':''):attend.length?'Rien de relevé pour l’instant. Contrôles en cours : '+saEsc(attend.join(', '))+'.':(window._TDBerr||blocs.length?'Aucun point relevé, mais tout n’a pas pu être lu.':'Rien ne demande votre attention aujourd\'hui.'))+'</div>';
   h+='<div class="card"><h3 style="letter-spacing:1px">À traiter <span style="color:var(--text3);font-weight:500">('+nT+')</span></h3>'+
-     (T.length?T.join(''):'<div style="padding:14px 4px;color:'+(window._TDBerr||blocs.length?'var(--text2)':'var(--green)')+';font-weight:600;border-top:1px solid var(--border)">'+(window._TDBerr||blocs.length?'Aucun point relevé dans ce qui a pu être lu.':'Tout est traité.')+'</div>')+
-     '<div style="font-size:11px;color:var(--text3);margin-top:8px">Calculé le '+(d.genere_le?saEsc(new Date(d.genere_le).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})):'—')+'.</div></div>';
+     (T.length?T.join(''):'<div style="padding:14px 4px;color:'+(window._TDBerr||blocs.length||attend.length?'var(--text2)':'var(--green)')+';font-weight:600;border-top:1px solid var(--border)">'+(attend.length?'Contrôles en cours…':window._TDBerr||blocs.length?'Aucun point relevé dans ce qui a pu être lu.':'Tout est traité.')+'</div>')+
+     '<div style="font-size:11px;color:var(--text3);margin-top:8px">Calculé le '+(d.genere_le?saEsc(new Date(d.genere_le).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})):'—')+'.'+lxTdbAge()+'</div></div>';
 
   // Contrôles : quatre points permanents, chacun avec son état (un défaut apparaît aussi dans « À traiter »)
   var _etat=function(ok,titre,sous,page){
@@ -1308,11 +1358,11 @@ function lxTdbRendu(){
   var nfOk=nf&&nf.verdict?nf.verdict==='ok':null;
   var svOk=(sv&&!sv.erreur)?!!sv.ok:(nuit.ok===true?true:(nuit.ok===false?false:null));
   h+='<div style="font-size:11px;letter-spacing:2px;color:var(--text3);font-weight:600;margin:22px 0 10px">CONTRÔLES</div><div class="kpi-row">';
-  h+=_etat(nfOk,'Conformité de la caisse',nfOk===true?'Contrôles de la nuit conformes':(nfOk===false?saEsc((nf&&nf.problemes)||'')+' point(s) à voir':'non vérifiée'),'qualite/nf525');
-  h+=_etat(svOk,'Sauvegardes',(sv&&sv.dernier_termine)?'Dernière : '+saEsc(new Date(sv.dernier_termine.debut).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})):(svOk===true?'Tâches de nuit conformes':(svOk===false?'à vérifier':'non vérifiées')),'qualite/sauvegardes');
+  h+=_etat(nfOk,'Conformité de la caisse',nfOk===true?'Contrôles de la nuit conformes':(nfOk===false?saEsc((nf&&nf.problemes)||'')+' point(s) à voir':cours.indexOf('nf525')>=0?'Lecture en cours':'non vérifiée'),'qualite/nf525');
+  h+=_etat(svOk,'Sauvegardes',(sv&&sv.dernier_termine)?'Dernière : '+saEsc(new Date(sv.dernier_termine.debut).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})):(svOk===true?'Tâches de nuit conformes':(svOk===false?'à vérifier':cours.indexOf('nuit')>=0?'Lecture en cours':'non vérifiées')),'qualite/sauvegardes');
   var impLu=d.impayes!=null;
   h+=_etat(impLu?imp.length===0:null,'Paiements',!impLu?'non vérifiés':(imp.length?imp.length+' impayé'+(imp.length>1?'s':''):'Aucun impayé'),'revenus/impayes');
-  h+=_etat(nAtt===null?null:nAtt===0,'Assistance',nAtt===null?'non vérifiée':(nAtt?nAtt+' conversation'+(nAtt>1?'s':'')+' en attente':'Aucune conversation en attente'),'communication/chat');
+  h+=_etat(nAtt===null?null:nAtt===0,'Assistance',nAtt===null?(supC?'Lecture en cours':'non vérifiée'):(nAtt?nAtt+' conversation'+(nAtt>1?'s':'')+' en attente':'Aucune conversation en attente'),'communication/chat');
   h+='</div>';
 
   // Chiffres
@@ -1337,11 +1387,11 @@ function lxTdbRendu(){
     liste:imp.map(function(x){return saEsc(x.nom)+(x.depuis?' depuis le '+fmtD(x.depuis):'');})});
   r+=_tdbCarte({label:'Questions transmises par le bot',valeur:bo?saEsc(bo.sans_reponse||0):'?',couleur:bo&&bo.sans_reponse?'var(--orange)':'var(--text2)',icone:'🤖',page:'communication/chat',
     sous:bo?'sans réponse humaine · '+saEsc(bo.total_30j||0)+' sur 30 j':'données indisponibles'});
-  r+=_tdbCarte({label:'« À réparer » graves',valeur:ar&&ar.graves!=null?saEsc(ar.graves):'?',couleur:ar&&ar.graves?'var(--red)':'var(--green)',icone:'🔧',page:'qualite/areparer',
-    sous:ar&&ar.total!=null?saEsc(ar.total)+' point(s) au total sur 72 h':(ar&&ar.erreur?'erreur : '+saEsc(ar.erreur):'—')});
+  r+=_tdbCarte({label:'« À réparer » graves',valeur:ar&&ar.graves!=null?saEsc(ar.graves):'—',couleur:ar&&ar.graves?'var(--red)':(ar&&ar.graves===0?'var(--green)':'var(--text2)'),icone:'🔧',page:'qualite/areparer',
+    sous:ar&&ar.total!=null?saEsc(ar.total)+' point(s) au total sur 72 h':(ar&&ar.erreur?'lecture impossible : '+saEsc(ar.erreur):'lecture en cours')});
   var nfLib={ok:'Conforme',attention:'À surveiller',ko:'Problème'};
-  r+=_tdbCarte({label:'État NF525',valeur:nf&&nf.verdict?saEsc(nf.icone||'')+' '+saEsc(nfLib[nf.verdict]||nf.verdict):'?',petit:true,couleur:nf&&nf.verdict==='ok'?'var(--green)':(nf&&nf.verdict==='attention'?'var(--orange)':'var(--red)'),icone:'🧾',page:'qualite/nf525',
-    sous:nf&&nf.problemes!=null?saEsc(nf.problemes)+' contrôle(s) non conforme(s)':(nf&&nf.erreur?'erreur : '+saEsc(nf.erreur):'—')});
+  r+=_tdbCarte({label:'État NF525',valeur:nf&&nf.verdict?saEsc(nf.icone||'')+' '+saEsc(nfLib[nf.verdict]||nf.verdict):'—',petit:true,couleur:!(nf&&nf.verdict)?'var(--text2)':nf.verdict==='ok'?'var(--green)':(nf.verdict==='attention'?'var(--orange)':'var(--red)'),icone:'🧾',page:'qualite/nf525',
+    sous:nf&&nf.problemes!=null?saEsc(nf.problemes)+' contrôle(s) non conforme(s)':(nf&&nf.erreur?'lecture impossible : '+saEsc(nf.erreur):'lecture en cours')});
   var svVal, svSous, svCol;
   if(sv && !sv.erreur){ svVal=sv.ok?'✅ OK':'❌ Échec'; svCol=sv.ok?'var(--green)':'var(--red)'; svSous=sv.dernier_termine?'dernière : '+saEsc(new Date(sv.dernier_termine.debut).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))+(sv.en_retard?' (en retard)':''):'aucune exécution'; }
   else if(sv && sv.erreur){ svVal='⚠️ ?'; svCol='var(--orange)'; svSous=saEsc(sv.erreur); }
@@ -1353,6 +1403,12 @@ function lxTdbRendu(){
   var ouvert=false; try{ ouvert=localStorage.getItem('lx_tdb_plus')==='1'; }catch(e){}
   h+='<details class="card lx-replie"'+(ouvert?' open':'')+' data-lx-toggle="lxTdbPlusMemo(this.open)"><summary style="cursor:pointer;font-weight:700;min-height:40px;display:flex;align-items:center">Détail des indicateurs</summary><div style="margin-top:10px">'+r+'</div></details>';
   el.innerHTML=h;
+}
+// Heure des contrôles affichés, quand elle diffère de celle des chiffres ; une relecture en cours est dite
+function lxTdbAge(){
+  var T=Object.keys(LX_CONTROLES).map(function(n){ return window._TDBc[n]||{}; }).filter(function(c){ return c.d; }); if(!T.length) return '';
+  var t=Math.min.apply(null,T.map(function(c){ return c.t; }));
+  return ' Contrôles relevés à '+new Date(t).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+(T.some(function(c){ return c.lecture; })?', relecture en cours':'')+'.';
 }
 // 27/12/2026 (M3) : établissements qui ont l'accès alors que leur prélèvement est en pause, sans plan offert en cours
 function lxPausesSansOffre(){ return (window._PAUSES||[]).map(function(p){ return {p:p,s:gSalon(p.salon_id)}; }).filter(function(x){ return x.s&&!x.s.fermeLe&&["active","past_due","trial"].indexOf(x.s.status)>=0&&!lxOffreEnCours(x.s); }); }
@@ -2771,7 +2827,7 @@ window.lxARTraiter = async function(i){
     if(r.error) throw new Error(r.error.message);
     try{ logAdminAction('A_REPARER_TRAITE', 'monitoring', it.signature, { titre: it.titre, categorie: it.categorie, nombre: it.nombre }); }catch(_){}
     c.items = c.items.filter(function(x){ return x.signature !== it.signature; });
-    try{ if(window._TDB&&window._TDB.a_reparer){ window._TDB.a_reparer.total=c.items.length; window._TDB.a_reparer.graves=c.items.filter(function(x){ return x.niveau==='grave'; }).length; var _g=window._TDB.a_reparer.graves; window._TDB.alertes=(window._TDB.alertes||[]).filter(function(a){ return a.page!=='qualite/areparer'||_g>0; }).map(function(a){ return a.page==='qualite/areparer'?Object.assign({},a,{texte:_g+(_g>1?' problèmes graves':' problème grave')+' à réparer'}):a; }); } }catch(_){}
+    try{ window._TDBc.a_reparer=Object.assign(window._TDBc.a_reparer||{},{d:LX_CONTROLES.a_reparer.resume(c.items),t:Date.now(),err:null}); if(window._TDBs) lxTdbComposer(); }catch(_){}
     lxARRendu();
     try{ lxMenuRendu(); }catch(_){}
   }catch(e){ (await lxAlert('❌ Non enregistré : ' + ((e && e.message) || e))); }
@@ -6779,7 +6835,7 @@ function lxPoser(k,v){ if(!/^(_[A-Za-z0-9]+|CHAT_[A-Z_]+)$/.test(String(k))) ret
 function lxPoserRendre(k,v){ lxPoser(k,v); render(); }
 function lxPushToggleEtRendre(id,ev,on){ return lxPushToggleEvent(id,ev,on).then(lxRenderPushDevices); }
 function lxMfaBandeauReplier(btn){ var p=btn.parentNode; var r=p.getAttribute('data-replie')==='1'; p.setAttribute('data-replie',r?'0':'1'); var c=p.querySelector('.lxMfaCorps'); if(c) c.style.display=r?'':'none'; btn.textContent=r?'✕':'🔐'; }
-function lxTdbRessayer(){ window._TDBerr=null; lxTdbCharger(true); }
+function lxTdbRessayer(){ window._TDBerr=null; Object.keys(window._TDBc).forEach(function(n){ window._TDBc[n].err=null; }); lxTdbCharger(true); }
 function lxTdbPlusMemo(ouvert){ try{ localStorage.setItem('lx_tdb_plus',ouvert?'1':'0'); }catch(e){} }
 function lxPushPlusTard(){ window._lxAdminPushLater=true; var b=document.getElementById('pushBanner'); if(b) b.style.display='none'; }
 function lxScSurvol(el,on){ el.style.borderColor=on?'var(--gold)':''; }
