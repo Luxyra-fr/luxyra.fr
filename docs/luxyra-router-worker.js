@@ -3599,13 +3599,13 @@ async function handleAdminStripe(request, env) {
     if (op === "urssaf") {
       const annee = Number(b.annee), courante = Number(lxParisAujourdhui().slice(0, 4));
       if (!Number.isInteger(annee) || annee < LX_URSSAF_PREMIERE || annee > courante) return jsonResponse({ error: "Année non disponible" }, 400);
-      const trop = (e) => jsonResponse({ error: "Les encaissements sont trop nombreux pour être lus en une fois. Rechargez la page.", decouper: true }, 409);
+      const trop = () => jsonResponse({ error: "Les encaissements sont trop nombreux pour être lus en une fois. Rechargez la page.", decouper: true, a_lire: lxUrssafMoisALire(annee) }, 409);
       if (b.mois !== undefined) { // lot 2, n° 7 : un mois, ou un morceau de mois
         const mois = String(b.mois), n = b.morceaux === undefined ? 1 : Number(b.morceaux), k = b.morceau === undefined ? 0 : Number(b.morceau);
         if (!lxUrssafMoisALire(annee).includes(mois) || ![1, 2, 4, 8, 16, 32].includes(n) || !Number.isInteger(k) || k < 0 || k >= n) return jsonResponse({ error: "Mois non disponible" }, 400);
         try { return jsonResponse({ ok: true, annee, a_lire: lxUrssafMoisALire(annee), ...(await lxUrssafMorceau(env, mois, k, n)), releve_le: new Date().toISOString() }); }
         catch (e) {
-          if (e.trop) return trop(e);
+          if (e.trop) return trop();
           try { await reportWorkerError(env, "admin:stripe-urssaf", e, { annee, mois }, "warning"); } catch (_) {}
           return jsonResponse({ error: "Les encaissements n'ont pas pu être lus chez Stripe. Réessayez dans quelques minutes." }, 502);
         }
@@ -3617,7 +3617,7 @@ async function handleAdminStripe(request, env) {
         if (!data.incomplet && !data.classement_incomplet) _lxUrssafCache.set(annee, { at: Date.now(), data }); else _lxUrssafCache.delete(annee);
         return jsonResponse({ ok: true, ...data });
       } catch (e) {
-        if (e.trop) return trop(e);
+        if (e.trop) return trop();
         try { await reportWorkerError(env, "admin:stripe-urssaf", e, { annee }, "warning"); } catch (_) {}
         return jsonResponse({ error: "Les encaissements n'ont pas pu être lus chez Stripe. Réessayez dans quelques minutes." }, 502);
       }

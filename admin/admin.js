@@ -201,12 +201,26 @@ async function lxPushNeedsBanner(){
 var curPage="tableau";window._currentTab="tableau";
 // Tarifs par défaut, écrasés au load par loadPlansFromConfig() qui lit app_config
 var PLANS=[{id:"essential",nom:"Essentiel",prix:14.99,couleur:"var(--blue)"},{id:"pro",nom:"Pro",prix:24.99,couleur:"var(--gold)"}];
+// 28/12/2026 (lot 2, n° 66) : le coût d'achat des SMS est gardé dans une table fermée (app_config est lisible par tous). Fonction absente de la base :
+// valeur de app_config, comme avant.
+var LX_CFG_PRIVEES=["sms_cost_brevo_eur"];
+window._cfgPrivee=null; // null = pas encore en place dans la base
+async function lxConfigPriveeLire(){ try{ var r=await _sb.rpc("admin_config_privee_lire"); window._cfgPrivee=(!r.error&&r.data&&typeof r.data==="object"&&!Array.isArray(r.data))?r.data:null; }catch(e){ window._cfgPrivee=null; } return window._cfgPrivee; }
+// Écrit des réglages : {error} ou {data:{avant}}. Les réglages réservés vont dans la table fermée ; ils sont écrits en premier (refus = rien d'autre n'est écrit)
+async function lxConfigMaj(cles,auteur){
+  var pub=Object.assign({},cles), avant={};
+  if(window._cfgPrivee) for(var i=0;i<LX_CFG_PRIVEES.length;i++){ var k=LX_CFG_PRIVEES[i]; if(!(k in pub)) continue; var v=pub[k]; delete pub[k];
+    if(String(window._cfgPrivee[k]==null?"":window._cfgPrivee[k])===String(v==null?"":v)) continue;
+    var rp=await _sb.rpc("admin_config_privee_maj",{p_cle:k,p_valeur:v}); if(rp.error) return rp; Object.assign(avant,(rp.data&&rp.data.avant)||{}); window._cfgPrivee[k]=v; }
+  if(!Object.keys(pub).length) return {error:null,data:{avant:avant}};
+  var r=await _sb.rpc("admin_config_maj",auteur?{p_cles:pub,p_auteur:auteur}:{p_cles:pub}); if(!r.error&&r.data) r.data.avant=Object.assign(avant,r.data.avant||{}); return r;
+}
 async function loadPlansFromConfig(){
   try{
     if(typeof _sb==="undefined"||!_sb)return;
-    var r=await _sb.from("app_config").select("config").eq("id",1).maybeSingle();
+    var L=await Promise.all([_sb.from("app_config").select("config").eq("id",1).maybeSingle(),lxConfigPriveeLire()]), r=L[0];
     if(r.data&&r.data.config){
-      var c=r.data.config;
+      var c=Object.assign({},r.data.config,L[1]||{});
       // Stocke tout l'app_config en global pour que toutes les pages puissent l'utiliser
       window._appConfig = c;
       if(c.plan_essential_eur!=null) PLANS[0].prix=Number(c.plan_essential_eur);
@@ -639,11 +653,11 @@ async function loadData(){
   if(!_sb||!_online)return;
   try{
     // 2026-10-14 : lecture par pages de 1000 (la base plafonne une réponse à 1000 lignes)
-    // 28/12/2026 (lot 2, n° 32) : seulement les colonnes affichées ; logos lus à part (une fois), réglages et contrats jamais en entier.
+    // 28/12/2026 (lot 2, n° 32) : seulement les colonnes affichées ; logos lus à part (une fois), réglages jamais lus en entier.
     // Une colonne absente de la base -> ancienne lecture complète (le panneau reste utilisable).
     var lire=function(cols){ return saToutLire(function(a,b){ return _sb.from("salons").select(cols).order("created_at",{ascending:true}).order("id").range(a,b); }); };
     var pcat=Promise.resolve(_sb.rpc("admin_salons_categories")).catch(function(e){ return {error:e}; }), pcpt=Promise.resolve(_sb.rpc("admin_salons_compteurs")).catch(function(e){ return {error:e}; }), pcab=Promise.resolve(_sb.rpc("admin_cartes_abo_stats",{p_salon:null})).catch(function(){ return null; });
-    var r=await lire(LX_COL_SALONS); if(r.error&&/^(42703|PGRST100|PGRST204|42883)$/.test(String(r.error.code||""))) r=await lire("*");
+    var r=await lire(LX_COL_SALONS); if(r.error&&r.error.code!=="57014"&&!/fetch|network|jwt|timeout/i.test(String(r.error.message||""))) r=await lire("*");
     if(r.error) r.data=null; // lecture partielle : la liste précédente est gardée plutôt qu'une liste coupée
     window._LECT.salons=!(r.data&&!r.error); window._SALONS_OK=!!(r.data&&!r.error); // 26/12/2026 : la liste a été lue en entier (sert au tableau de bord)
     if(r.data){
@@ -1212,7 +1226,7 @@ async function lxTdbCharger(force){
     var av=window._TDBavance; window._TDBavance=null; window._TDBsupLect=true;
     var sup=lxBorner(lxSupportEtat(),20000,null).then(function(x){ window._TDBsup=x; window._TDBsupLect=false; });
     var res=await (av&&!force?av:lxTdbRpc('admin_tableau_simple')), entier=false;
-    if(res.error&&/^(PGRST202|42883)$/.test(String(res.error.code||''))){ res=await lxTdbRpc('admin_tableau_de_bord'); entier=!res.error; }
+    if(res.error?/^(PGRST202|42883)$/.test(String(res.error.code||'')):!res.data){ res=await lxTdbRpc('admin_tableau_de_bord'); entier=!res.error; }
     if(res.error){ window._TDBerr=lxTdbRaison(res.error); window._TDBs=lxTdbLocal(); }
     else { window._TDBerr=null; window._TDBs=res.data||{}; }
     if(entier){ ['a_reparer','nf525','nuit'].forEach(function(n){ var x=window._TDBs[n]||{}, c=window._TDBc[n]=window._TDBc[n]||{}; c.tour=(c.tour||0)+1; c.lecture=false; c.t=Date.now(); c.err=x.erreur?lxTdbRaison({message:x.erreur}):null; c.d=x.erreur?null:x; });
@@ -5215,7 +5229,7 @@ async function smsSauverReglages(){
   if(!(await lxConfirm("Enregistrer ces réglages SMS ?"))) return;
   // 2026-10-31 (I7) : écriture atomique côté serveur, seules ces clés changent
   var _patch=patch;
-  var r=await _sb.rpc("admin_config_maj",{p_cles:_patch,p_auteur:"admin (réglages SMS)"});
+  var r=await lxConfigMaj(_patch,"admin (réglages SMS)");
   var merged=Object.assign({},window._appConfig||{},_patch);
   var cur={data:{config:Object.assign({},(r.data&&r.data.avant)||{})}};
   if(r.error){ (await lxAlert("❌ "+r.error.message)); return; }
@@ -5394,7 +5408,7 @@ async function loadAppConfigEditor(){ window._lxReglagesModifie=false;
   try{
     var r = await _sb.from("app_config").select("config, updated_at, updated_by").eq("id", 1).maybeSingle();
     if(r.error){ box.innerHTML = '<div style="color:var(--red)">Erreur : '+saEsc(r.error.message)+'</div>'; return; }
-    var cfg = (r.data && r.data.config) || {}; window._appCfgEditeur = cfg; window._appConfig = Object.assign({}, window._appConfig||{}, cfg);
+    var cfg = Object.assign({},(r.data && r.data.config) || {}, (await lxConfigPriveeLire())||{}); window._appCfgEditeur = cfg; window._appConfig = Object.assign({}, window._appConfig||{}, cfg);
     var updatedAt = r.data && r.data.updated_at ? new Date(r.data.updated_at).toLocaleString("fr-FR") : "?";
     var updatedBy = r.data && r.data.updated_by || "?";
     var fields = [
@@ -5514,7 +5528,7 @@ async function saveAppConfig(){
   if(!nb){ window._lxReglagesModifie=false; toast("Aucune modification à enregistrer."); return; }
   if(!(await lxConfirm("Enregistrer "+nb+" modification(s) ?\n\n"+Object.keys(newConfig).map(function(k){return "• "+k+" : "+(cur[k]==null?"(vide)":cur[k])+" → "+newConfig[k];}).join("\n")+"\n\nElles s'appliquent tout de suite : app des établissements, site public, e-mails, exports comptables.",{ok:"Enregistrer"}))) return;
   try{
-    var r = await _sb.rpc("admin_config_maj",{p_cles:newConfig});
+    var r = await lxConfigMaj(newConfig);
     if(r.error){ await lxAlert("Enregistrement refusé, rien n'a été modifié : "+r.error.message); return; }
     window._appConfig = Object.assign({}, cur, newConfig); window._lxReglagesModifie=false;
     await lxJournal("EDIT_APP_CONFIG",{cible:"app_config",avant:(r.data&&r.data.avant)||{},apres:newConfig});
@@ -5705,16 +5719,14 @@ function lxUrsReunir(a,cles,parts,releve){
 // demander(b) -> réponse ; clos : mémoire des mois qui ne changeront plus ; avance(fait, total)
 async function lxUrsReleve(a,forcer,demander,clos,avance){
   var d=await demander({annee:a,actualiser:!!forcer}); if(!d||!d.decouper) return d;
-  var liste=null, parts={}, n0=1, cour=d.mois_courant;
-  var x=await demander({annee:a,mois:a+'-01'}), premier=x; if(x.error&&!x.decouper) return x;
-  liste=x.a_lire||d.a_lire; if(!liste) return {error:'Réponse inattendue.'};
+  var liste=d.a_lire, parts={}, n0=1; if(!Array.isArray(liste)) return {error:'Réponse inattendue.'};
   for(var i=0;i<liste.length;i++){
     var m=liste[i]; if(avance) avance(i,liste.length);
     if(clos[m]){ parts[m]=clos[m]; continue; }
     var L=null;
     for(var n=n0;n<=32&&!L;n*=2){
       L=[]; for(var k=0;k<n;k++){
-        var p=(n===1&&m===a+'-01'&&premier.part)?premier:await demander({annee:a,mois:m,morceau:k,morceaux:n});
+        var p=await demander({annee:a,mois:m,morceau:k,morceaux:n});
         if(p&&p.decouper){ L=null; break; }
         if(!p||p.error||!p.part) return {error:(p&&p.error)||'Réponse inattendue.'};
         L.push(p.part); if(p.entier) break;
