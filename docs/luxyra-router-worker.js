@@ -1393,9 +1393,9 @@ async function lxWebhookTraiter(request, env) {
       let plan = subMeta.plan || data.lines?.data?.[0]?.metadata?.plan || "essential";
 
       if (!salonId && subId) {
-        const sub = await stripeAPI(env, `subscriptions/${subId}`, null, "GET");
-        salonId = sub.metadata?.salon_id;
-        plan = sub.metadata?.plan || plan;
+        const sub = await lxLireAbonnement(env, subId); // 28/12/2026 (lot 2b) : Stripe illisible -> évènement renvoyé, jamais un paiement oublié
+        salonId = sub?.metadata?.salon_id;
+        plan = sub?.metadata?.plan || plan;
         console.log("invoice.paid: fetched sub metadata salonId=", salonId);
       }
 
@@ -1405,16 +1405,24 @@ async function lxWebhookTraiter(request, env) {
         // Active + reset past_due_since (au cas où retry Stripe a réussi)
         // 26/12/2026 (n° 6) : sauf un compte suspendu par l'administration, qui le reste ; le paiement est noté au journal et signalé
         // 27/12/2026 (m1, m2) : état illisible -> évènement renvoyé par Stripe, jamais une réactivation au hasard ; une facture = une seule trace
+        // 28/12/2026 (lot 2b) : hors renouvellement normal, l'état de l'abonnement est relu chez Stripe : l'accès n'est rendu que si le
+        // paiement solde vraiment l'abonnement en cours (ni abonnement terminé, ni facture ancienne livrée en retard)
         const _avantPaiement = await lxLireEtablissement(env, salonId);
-        if (lxSuspenduParAdmin(_avantPaiement)) {
+        const _verdict = lxSuspenduParAdmin(_avantPaiement) ? "suspendu_admin" : await lxVerdictPaiement(env, _avantPaiement, subId, data.id);
+        if (_verdict === "suspendu_admin") {
           await lxEcrireEtablissement(env, salonId, { past_due_since: null });
           if (Number(data.amount_paid || 0) > 0 && await lxTraceStripeUneFois(env, "PAIEMENT_COMPTE_SUSPENDU", salonId, `${saEur(data.amount_paid)} € reçus (facture ${data.number || data.id || "?"}) : compte laissé suspendu`, data.id || event.id)) {
             try { await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rpc/notify_admins`, { method: "POST", headers: _sbHeaders(env), body: JSON.stringify({ p_event_type: "payment_failed", p_title: "Paiement reçu d'un compte suspendu", p_body: `${_avantPaiement.nom || "Établissement"} : ${saEur(data.amount_paid)} €. Le compte reste suspendu ; mettez la facturation en pause ou réactivez-le.`, p_url: "/admin.html?tab=revenus&sub=stripe", p_payload: {} }) }); } catch (_) {}
           }
-        } else if (await lxAbonnementTermine(env, _avantPaiement, subId)) {
+        } else if (_verdict === "reste_du") {
+          // 28/12/2026 (lot 2b) : une autre facture, plus récente, reste impayée : le compte garde son statut et la date du premier échec
+          if (Number(data.amount_paid || 0) > 0 && await lxTraceStripeUneFois(env, "PAIEMENT_RESTE_DU", salonId, `${saEur(data.amount_paid)} € reçus (facture ${data.number || data.id || "?"}), une facture plus récente reste impayée : statut du compte inchangé (${_avantPaiement.status})`, data.id || event.id)) {
+            try { await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rpc/notify_admins`, { method: "POST", headers: _sbHeaders(env), body: JSON.stringify({ p_event_type: "payment_failed", p_title: "Paiement reçu, une facture reste impayée", p_body: `${_avantPaiement.nom || "Établissement"} : ${saEur(data.amount_paid)} €. Une facture plus récente reste à régler ; le statut du compte ne change pas.`, p_url: "/admin.html?tab=revenus&sub=stripe", p_payload: {} }) }); } catch (_) {}
+          }
+        } else if (_verdict === "termine") {
           // 28/12/2026 (lot 2) : paiement arrivé APRÈS la résiliation : le statut ne change pas ; noté une fois au journal et signalé
           if (Number(data.amount_paid || 0) > 0 && await lxTraceStripeUneFois(env, "PAIEMENT_ABONNEMENT_TERMINE", salonId, `${saEur(data.amount_paid)} € reçus (facture ${data.number || data.id || "?"}) pour un abonnement déjà terminé : statut du compte inchangé (${_avantPaiement.status})`, data.id || event.id)) {
-            try { await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rpc/notify_admins`, { method: "POST", headers: _sbHeaders(env), body: JSON.stringify({ p_event_type: "payment_failed", p_title: "Paiement reçu après la fin d'un abonnement", p_body: `${_avantPaiement.nom || "Établissement"} : ${saEur(data.amount_paid)} €. Le compte n'est pas rouvert ; vérifiez dans Stripe s'il faut rembourser.`, p_url: "/admin.html?tab=revenus&sub=stripe", p_payload: {} }) }); } catch (_) {}
+            try { await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rpc/notify_admins`, { method: "POST", headers: _sbHeaders(env), body: JSON.stringify({ p_event_type: "payment_failed", p_title: "Paiement reçu après la fin d'un abonnement", p_body: `${_avantPaiement.nom || "Établissement"} : ${saEur(data.amount_paid)} €. ${_avantPaiement.status === "cancelled" ? "Le compte n'est pas rouvert" : "Le statut du compte ne change pas"} ; vérifiez dans Stripe s'il faut rembourser.`, p_url: "/admin.html?tab=revenus&sub=stripe", p_payload: {} }) }); } catch (_) {}
           }
         } else await lxEcrireEtablissement(env, salonId, { status: "active", past_due_since: null });
 
@@ -1423,7 +1431,9 @@ async function lxWebhookTraiter(request, env) {
         // - welcome_sms_bonus_given = false → bonus pas encore donné
         // - plan === "pro" → seul le plan Pro a le bonus SMS
         // amount_paid > 0 : un VRAI 1er paiement (pas une facture à 0 € : code promo 100 %, prorata…)
-        if (data.livemode === true && plan === "pro" && Number(data.amount_paid || 0) > 0) {
+        // 28/12/2026 (lot 2b) : pas d'avantage de bienvenue ni de parrainage pour un paiement reçu après la fin de l'abonnement (seule la facture est établie)
+        const _avantages = _verdict !== "termine";
+        if (_avantages && data.livemode === true && plan === "pro" && Number(data.amount_paid || 0) > 0) {
           try {
             const salonRow = await supabaseGet(env, salonId);
             if (salonRow && salonRow.welcome_sms_bonus_given !== true) {
@@ -1440,12 +1450,12 @@ async function lxWebhookTraiter(request, env) {
 
         // === PARRAINAGE (2026-10-10) : 1er VRAI paiement du filleul -> 1 mois offert au parrain ;
         // et si CE salon est un parrain qui vient de s'abonner, ses mois offerts en attente sont appliqués.
-        if (Number(data.amount_paid || 0) > 0) {
+        if (_avantages && Number(data.amount_paid || 0) > 0) {
           // 2026-10-10 : date du 1er paiement (départ des 15 jours pour fournir les justificatifs)
           try { const _sa = await supabaseGet(env, salonId); if (_sa && (!_sa.abonne_depuis || (!_sa.documents_kbis && _sa.documents_kbis_supprime_le && new Date(_sa.abonne_depuis) < new Date(_sa.documents_kbis_supprime_le)))) await supabaseUpdate(env, salonId, { abonne_depuis: new Date().toISOString() }); } catch (_) {} // 03/11 : reprise après suppression du Kbis (5 ans) -> nouveau départ des 15 jours
           try { await lxParrainageRecompenser(env, salonId); } catch (e) { console.error("parrainage:", e?.message || e); }
         }
-        try { await lxParrainageAppliquerEnAttente(env, salonId); } catch (e) { console.error("parrainage attente:", e?.message || e); }
+        if (_avantages) try { await lxParrainageAppliquerEnAttente(env, salonId); } catch (e) { console.error("parrainage attente:", e?.message || e); }
 
         try {
           // Lit le prix réel + TVA réelle depuis app_config (centralisation : un seul endroit à modifier)
@@ -1560,26 +1570,30 @@ async function lxWebhookTraiter(request, env) {
       const pfMeta = data.parent?.subscription_details?.metadata || {};
       let pfSalonId = pfMeta.salon_id;
       if (!pfSalonId && subId) {
-        const sub = await stripeAPI(env, `subscriptions/${subId}`, null, "GET");
-        pfSalonId = sub.metadata?.salon_id;
+        const sub = await lxLireAbonnement(env, subId);
+        pfSalonId = sub?.metadata?.salon_id;
       }
       if (pfSalonId) {
-        // Marquer past_due + horodater (sert au cron de relance + suspension auto)
         // 26/12/2026 (n° 6) : un compte suspendu par l'administration ne redevient pas « impayé » (l'impayé garde l'accès à l'application)
+        // 28/12/2026 (lot 2b) : l'avis d'échec peut arriver en retard ou concerner un premier paiement refusé : l'état réel est relu chez
+        // Stripe avant d'agir. Illisible -> rien n'est modifié, Stripe renvoie l'évènement.
         const _avantEchec = await lxLireEtablissement(env, pfSalonId);
-        // 28/12/2026 (lot 2) : un compte résilié ou fermé n'est jamais rouvert par un échec (« impayé » garde l'accès), ni un compte dont
-        // l'abonnement en cours est un autre. Pas de relance par e-mail : l'abonnement est terminé.
-        if (_avantEchec && (_avantEchec.status === "cancelled" || await lxAbonnementTermine(env, _avantEchec, subId, true))) {
-          await lxTraceStripeUneFois(env, "ECHEC_ABONNEMENT_TERMINE", pfSalonId, `Paiement refusé (facture ${data.number || data.id || "?"}) pour un abonnement terminé ou pas encore actif : statut du compte inchangé (${_avantEchec.status})`, data.id || event.id);
+        if (!_avantEchec) break;
+        const _sansEffet = await lxEchecSansEffet(env, _avantEchec, subId, data.id);
+        if (_sansEffet) {
+          await lxTraceStripeUneFois(env, "ECHEC_ABONNEMENT_TERMINE", pfSalonId, `Paiement refusé (facture ${data.number || data.id || "?"}), ${_sansEffet} : statut du compte inchangé (${_avantEchec.status})`, data.id || event.id);
           break;
         }
-        if (!lxSuspenduParAdmin(_avantEchec)) await lxEcrireEtablissement(env, pfSalonId, {
-          status: "past_due",
-          past_due_since: new Date().toISOString()
-        });
-        // Email immédiat "paiement échoué"
-        try { await callBillingEmail(env, pfSalonId, "payment_failed"); }
-        catch (e) { console.warn("billing-email payment_failed failed:", e?.message || e); }
+        // Un compte déjà suspendu le reste : l'accès revient quand le paiement est reçu (invoice.paid). La date du PREMIER échec est gardée
+        // tant que le compte est impayé (elle fait courir les 10 jours de la tâche de nuit) ; un compte à jour repart d'une date neuve,
+        // même s'il porte encore la date d'un ancien impayé.
+        const _dejaImpaye = _avantEchec.status === "past_due" && !!_avantEchec.past_due_since;
+        if (_avantEchec.status !== "suspended" && !_dejaImpaye) await lxEcrireEtablissement(env, pfSalonId, { status: "past_due", past_due_since: new Date().toISOString() });
+        // E-mail « Échec du prélèvement » : au premier échec ; ensuite les rappels de la tâche de nuit (3 et 7 jours) prennent le relais
+        if (!_dejaImpaye) {
+          try { await callBillingEmail(env, pfSalonId, "payment_failed"); }
+          catch (e) { console.warn("billing-email payment_failed failed:", e?.message || e); }
+        }
       }
       break;
     }
@@ -3921,6 +3935,7 @@ async function handleAdminStripe(request, env) {
       const offert = b.offert === true, plan = String(b.plan || ""), jusque = String(b.jusqu_au || "");
       if (offert && !["pro", "essential"].includes(plan)) return jsonResponse({ error: "Forfait invalide" }, 400);
       if (jusque && !/^\d{4}-\d{2}-\d{2}$/.test(jusque)) return jsonResponse({ error: "Date de fin invalide" }, 400);
+      if (offert && jusque && !(Date.parse(jusque + "T00:00:00Z") > Date.now())) return jsonResponse({ error: "La date de fin de l'offre doit être à venir. Rien n'a été modifié." }, 400); // lot 2b : sinon prélèvement en pause sans reprise
       const pauseEn = (p) => (p ? { "pause_collection[behavior]": p.mode, ...(p.reprise && p.reprise * 1000 > Date.now() ? { "pause_collection[resumes_at]": String(p.reprise) } : {}) } : { pause_collection: "" });
       let avant = null, touche = false;
       if (subId) {
@@ -3939,12 +3954,13 @@ async function handleAdminStripe(request, env) {
         }
       }
       const patch = offert ? { is_free: true, free_until: jusque || null, plan, status: "active", trial_end: null } : { is_free: false, free_until: null };
-      let refus = "";
+      let refus = "", technique = "";
       try {
         const rr = await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rpc/admin_salon_maj`, { method: "POST", headers: { apikey: env.SUPABASE_ANON_KEY || CONFIG.SUPABASE_ANON_KEY, Authorization: request.headers.get("Authorization") || "", "Content-Type": "application/json" },
           body: JSON.stringify({ p_id: salon.id, p_patch: patch, p_action: offert ? "PLAN_OFFERT" : "PLAN_OFFERT_RETIRE", p_details: String(b.details || "").slice(0, 300) }) });
         const jr = await rr.json().catch(() => null);
-        if (!rr.ok || !jr) refus = (rr.status < 500 && jr && jr.message ? String(jr.message).slice(0, 200) : "la base n'a pas répondu correctement");
+        // refus rédigés par nos fonctions : affichés ; messages techniques de la base : journal seulement (lot 2b)
+        if (!rr.ok || !jr) { refus = rr.status >= 500 || !jr ? "la base n'a pas répondu correctement" : (["P0001", "42501", "22023"].includes(jr.code) && jr.message && !/permission denied|violates|does not exist|invalid input|row-level/i.test(jr.message) ? String(jr.message).slice(0, 200) : "la base a refusé la modification"); if (jr && jr.message) technique = String(jr.message).slice(0, 200); }
       } catch (_) { refus = "la base n'a pas répondu"; }
       if (refus) { // la fiche fait foi : a-t-elle été écrite malgré l'absence de réponse ?
         const relue = await lxLireEtablissement(env, salon.id).catch(() => null);
@@ -3952,7 +3968,7 @@ async function handleAdminStripe(request, env) {
         if (!faite) {
           let remis = true;
           if (touche) { const s3 = await stripeAPI(env, `subscriptions/${encodeURIComponent(subId)}`, pauseEn(avant)).catch(() => null); remis = !!s3?.id; }
-          await saLog(env, "PLAN_OFFERT_NON_ENREGISTRE", salon.id, `${offert ? "offre" : "retrait"} refusé : ${refus}${touche ? (remis ? " ; prélèvement remis comme avant" : " ; PRÉLÈVEMENT NON REMIS COMME AVANT, à vérifier") : ""} par ${admin}`);
+          await saLog(env, "PLAN_OFFERT_NON_ENREGISTRE", salon.id, `${offert ? "offre" : "retrait"} refusé : ${technique || refus}${touche ? (remis ? " ; prélèvement remis comme avant" : " ; PRÉLÈVEMENT NON REMIS COMME AVANT, à vérifier") : ""} par ${admin}`);
           return jsonResponse({ error: `Plan offert non enregistré : ${refus}.` + (touche ? (remis ? " Le prélèvement a été remis comme avant." : " Attention : le prélèvement n'a pas pu être remis comme avant, vérifiez-le sur la fiche.") : ""), prelevement_remis: remis }, 409);
         }
       }
@@ -5773,8 +5789,14 @@ async function updateSalonPlan(env, salonId, plan, subscriptionId, customerId) {
   let _nouveau = null;
   try { _nouveau = await stripeAPI(env, `subscriptions/${encodeURIComponent(subscriptionId)}`, null, "GET"); } catch (_) { _nouveau = null; }
   const _nouveauLu = !!(_nouveau && !_nouveau.error && _nouveau.id);
-  // 28/12/2026 (lot 2) : compte résilié et abonnement illisible : impossible de distinguer un réabonnement d'un renvoi ancien -> Stripe renvoie l'évènement
-  if (!_nouveauLu && salon && salon.status === "cancelled" && !lxStripeAbsent(_nouveau)) throw lxARejouer(`Abonnement ${subscriptionId} illisible chez Stripe, compte résilié : rien n'est modifié`);
+  // 28/12/2026 (lot 2) : compte sans accès payant en cours et abonnement illisible : impossible de distinguer une souscription d'un renvoi ancien
+  // -> Stripe renvoie l'évènement (lot 2b : aussi pour un essai, un impayé ou une suspension, jamais ouverts sans preuve)
+  if (!_nouveauLu && salon && salon.status !== "active" && !lxStripeAbsent(_nouveau)) throw lxARejouer(`Abonnement ${subscriptionId} illisible chez Stripe, compte non actif : rien n'est modifié`);
+  if (lxStripeAbsent(_nouveau)) { // lot 2b : abonnement inconnu de Stripe : rien n'a pu être payé
+    await reportWorkerError(env, "worker:stripe-activation", new Error("Souscription ignorée : l'abonnement " + subscriptionId + " n'existe pas chez Stripe"), { salon_id: salonId, subscription: subscriptionId }, "error");
+    return false;
+  }
+  if (_nouveauLu && _nouveau.status === "incomplete") throw lxARejouer(`Abonnement ${subscriptionId} pas encore payé : rien n'est modifié`); // lot 2b
   if (_nouveauLu && (_nouveau.status === "canceled" || _nouveau.status === "incomplete_expired")) {
     await reportWorkerError(env, "worker:abonnement-double", new Error("Évènement de paiement ignoré : l'abonnement " + subscriptionId + " est déjà « " + _nouveau.status + " » (rejeu ou doublon déjà traité)"), { salon_id: salonId, subscription: subscriptionId }, "warning");
     return false;
@@ -5810,12 +5832,14 @@ async function updateSalonPlan(env, salonId, plan, subscriptionId, customerId) {
   // laissé suspendu, alerte pour décider (réactiver ou rembourser)
   const _suspendu = lxSuspenduParAdmin(salon);
   if (_suspendu && salon.stripe_subscription_id !== subscriptionId) await reportWorkerError(env, "worker:stripe-activation", new Error("Abonnement payé par un compte suspendu par l'administration : le réactiver ou le rembourser"), { salon_id: salonId, subscription: subscriptionId, plan }, "critical");
+  // 28/12/2026 (lot 2b) : souscription renvoyée en retard alors que cet abonnement est en impayé : l'accès et la date du premier échec ne bougent pas
+  const _enRetard = !!(salon && ["past_due", "suspended"].includes(salon.status) && _nouveauLu && ["past_due", "unpaid"].includes(String(_nouveau.status)));
   const _act = await supabaseUpdate(env, salonId, {
     plan,
-    ...(_suspendu ? {} : { status: "active" }),
+    ...(_suspendu || _enRetard ? {} : { status: "active" }),
     stripe_subscription_id: subscriptionId,
     stripe_customer_id: customerId,
-    past_due_since: null
+    ...(_enRetard ? {} : { past_due_since: null })
   }, true);
   if (_act && !_act.ok && _act.status >= 500) throw lxARejouer(`Abonnement payé, établissement ${salonId} non mis à jour (HTTP ${_act.status})`);
   if (!_act || !_act.ok || !_act.n) {
@@ -5846,20 +5870,59 @@ async function lxEcrireEtablissement(env, salonId, champs) {
   if (!r || r.status >= 500 || r.status === 429) throw lxARejouer(`Établissement ${salonId} non mis à jour (HTTP ${r ? r.status : "réseau"})`);
   await reportWorkerError(env, "worker:stripe-webhook", new Error(`Établissement non mis à jour : refus de la base (HTTP ${r.status})`), { salon_id: salonId, champs: Object.keys(champs) }, "critical");
 }
-// 28/12/2026 (lot 2) : l'évènement concerne-t-il un abonnement TERMINÉ ? Un paiement ou un échec arrivé après la résiliation ne doit pas
-// rouvrir le compte. Lu chez Stripe seulement en cas de doute (compte résilié, ou abonnement différent de celui du compte) : un
-// réabonnement volontaire a un abonnement vivant, il continue de rouvrir le compte. Stripe illisible -> évènement renvoyé, rien n'est décidé.
+// 28/12/2026 (lot 2) : un paiement ou un échec arrivé après la résiliation ne doit pas rouvrir le compte ; un réabonnement volontaire a un
+// abonnement vivant, il continue de le rouvrir.
 function lxStripeAbsent(r) { return !!(r && r.error && (String(r.error.code || "") === "resource_missing" || Number(r.error.http_status) === 404)); }
-async function lxAbonnementTermine(env, salon, subId, echec) {
-  if (!salon) return false;
-  if (salon.ferme_le) return true;
-  const autre = !!(subId && salon.stripe_subscription_id && salon.stripe_subscription_id !== subId);
-  if (salon.status !== "cancelled" && !autre) return false; // cas normal : comportement inchangé, aucune lecture en plus
-  if (!subId) return true; // compte résilié, facture sans abonnement
+// Abonnement lu chez Stripe : null s'il n'existe pas ; réponse illisible -> évènement à renvoyer, rien n'est décidé.
+async function lxLireAbonnement(env, subId) {
   const s = await stripeAPI(env, `subscriptions/${encodeURIComponent(subId)}`, null, "GET").catch(() => null);
-  if (s && s.id === subId) return echec ? !["active", "trialing", "past_due"].includes(String(s.status)) : ["canceled", "incomplete_expired"].includes(String(s.status)); // un échec ne compte que pour un abonnement déjà en route
-  if (lxStripeAbsent(s)) return true;
+  if (s && s.id === subId) return s;
+  if (lxStripeAbsent(s)) return null;
   throw lxARejouer(`Abonnement ${subId} illisible chez Stripe : rien n'est modifié`);
+}
+async function lxStatutFacture(env, factureId) {
+  const f = await stripeAPI(env, `invoices/${encodeURIComponent(factureId)}`, null, "GET").catch(() => null);
+  if (f && f.id === factureId) return String(f.status || "");
+  if (lxStripeAbsent(f)) return "";
+  throw lxARejouer(`Facture ${factureId} illisible chez Stripe : rien n'est modifié`);
+}
+// 28/12/2026 (lot 2b) : que vaut un paiement reçu ? « a_jour » : le compte est (ou redevient) actif ; « termine » : abonnement terminé, statut
+// inchangé ; « reste_du » : facture ancienne payée alors que la plus récente est encore à régler, statut inchangé.
+async function lxVerdictPaiement(env, salon, subId, factureId) {
+  if (!salon) return "a_jour";
+  if (salon.ferme_le) return "termine";
+  const autre = !!(subId && salon.stripe_subscription_id && salon.stripe_subscription_id !== subId);
+  if (salon.status === "active" && !autre) return "a_jour"; // renouvellement normal : aucune lecture en plus
+  const id = subId || (salon.status === "cancelled" ? null : salon.stripe_subscription_id);
+  const s = id ? await lxLireAbonnement(env, id) : null;
+  if (!s || ["canceled", "incomplete_expired"].includes(String(s.status))) return "termine";
+  if (["past_due", "unpaid"].includes(String(s.status))) {
+    const derniere = s.latest_invoice && typeof s.latest_invoice === "object" ? s.latest_invoice.id : s.latest_invoice;
+    // au moindre doute, celui qui a payé retrouve l'accès : seule une facture plus récente ET ouverte le retient
+    if (derniere && derniere !== factureId && await lxStatutFacture(env, String(derniere)) === "open") return "reste_du";
+  }
+  return "a_jour";
+}
+// 28/12/2026 (lot 2b) : un avis d'échec ne compte que si un abonnement déjà payé est réellement en retard chez Stripe. Rend "" si le compte est
+// impayé, sinon la raison (écrite au journal admin).
+async function lxEchecSansEffet(env, salon, subId, factureId) {
+  if (salon.status === "cancelled" || salon.ferme_le) return "compte résilié ou fermé";
+  if (!subId) return "facture hors abonnement";
+  if (salon.is_free && (!salon.free_until || String(salon.free_until).slice(0, 10) >= new Date().toISOString().slice(0, 10))) return "plan offert en cours";
+  // essai, ou essai terminé et suspendu : aucun paiement n'a jamais été reçu, ni l'accès ni le mode de caisse ne changent
+  if (salon.status === "trial" || (salon.status === "suspended" && !lxSuspenduParAdmin(salon) && !salon.past_due_since)) return "aucun abonnement en cours sur ce compte";
+  const s = await lxLireAbonnement(env, subId), st = s ? String(s.status) : "";
+  if (!["past_due", "unpaid"].includes(st)) {
+    // Stripe dit l'abonnement à jour mais cette facture encore due : lecture faite trop tôt -> l'évènement est relu plus tard
+    if (["active", "trialing"].includes(st) && factureId && await lxStatutFacture(env, String(factureId)) === "open") throw lxARejouer(`Abonnement ${subId} à jour chez Stripe mais facture ${factureId} encore due : état à relire, rien n'est modifié`);
+    return ["active", "trialing"].includes(st) ? "avis en retard, abonnement à jour" : "abonnement terminé ou pas encore actif";
+  }
+  // abonnement différent de celui du compte : sans effet si celui du compte est à jour
+  if (salon.stripe_subscription_id && salon.stripe_subscription_id !== subId) {
+    const sien = await lxLireAbonnement(env, salon.stripe_subscription_id);
+    if (sien && ["active", "trialing"].includes(String(sien.status))) return "autre abonnement que celui du compte, qui est à jour";
+  }
+  return "";
 }
 // 27/12/2026 (m2) : une seule trace par objet Stripe, même si l'évènement est renvoyé. Rend true si la trace vient d'être écrite.
 // Garantie par la base (index unique action + cible, 3_suspension_retour_essai.sql) ; lecture préalable et mémoire en complément.
