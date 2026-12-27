@@ -1355,6 +1355,8 @@ async function loadSalon(){
     // on désactive silencieusement l'acompte (les réservations passent sans paiement).
     // FIX 2026-05-12 : payouts_pending = charges_enabled=true donc on PEUT encaisser
     // (les virements vers banque sont juste en attente de validation RIB Stripe).
+    // 28/12/2026 (7.0.16) : garantie réglée par l'établissement, mais paiement en ligne pas encore ouvert -> dit dans le récapitulatif
+    SITE_CFG._garantiePasOuverte = (SALON.connectStatus === "non_ouvert") && ["acompte","empreinte"].indexOf(SITE_CFG.modeCaution)>=0;
     var _stripeChargesOk = (SALON.connectStatus === "active" || SALON.connectStatus === "enabled" || SALON.connectStatus === "payouts_pending");
     if((SITE_CFG.acompte || (SITE_CFG.modeCaution && SITE_CFG.modeCaution!=="aucun")) && !_stripeChargesOk){
       console.log("[luxyra] Stripe Connect non actif pour ce salon ("+(SALON.connectStatus||"non configuré")+") — acompte en ligne désactivé");
@@ -2366,7 +2368,7 @@ function renderSite(){
   if(SITE_CFG.boutique){
     h+='<div class="page" id="page-boutique">';
     h+='<div class="sec">Nos produits</div><div class="gold-sep"></div>';
-    h+='<p class="sec-sub">Commandez en ligne et r\u00e9cup\u00e9rez au salon</p>';
+    h+='<p class="sec-sub">'+(lxVenteFermee()?LX_VENTE_FERMEE:'Commandez en ligne et r\u00e9cup\u00e9rez au salon')+'</p>'; // 28/12/2026 (7.0.16) : vente pas encore ouverte -> produits montrés, sans panier
     var shopProds=PRODUCTS.filter(function(p){
       // 2026-10-08 : jamais les produits d'usage interne ou désactivés
       if(p.actif===false||p.forSale===false) return false;
@@ -2416,7 +2418,8 @@ function renderSite(){
           } else {
             h+='<div class="prod-price">'+p.p.toFixed(2).replace(".",",")+' \u20ac</div>';
           }
-          if(p.stk!=null&&Number(p.stk)<=0) h+='<button class="prod-btn" disabled style="opacity:.5;cursor:not-allowed">Rupture de stock</button>';
+          if(lxVenteFermee()){} // 28/12/2026 (7.0.16) : pas de panier
+          else if(p.stk!=null&&Number(p.stk)<=0) h+='<button class="prod-btn" disabled style="opacity:.5;cursor:not-allowed">Rupture de stock</button>';
           else h+='<button class="prod-btn" onclick="addToCart('+p.id+')">Ajouter au panier</button>';
           h+='</div></div>';
         });
@@ -3906,6 +3909,11 @@ function lxBkResumeHtml(t){
       if(_pa.pct>0 && _pa.heures!==-1 && _pa.rembourse) h+='<div style="font-size:11px;color:var(--text3);text-align:center">En cas d\u0027annulation plus tardive : '+_pa.pct+' % de l\u0027acompte rembours\u00e9</div>';
     }
   }
+  // 28/12/2026 (7.0.16) : paiement en ligne pas encore ouvert -> aucun acompte demandé
+  if(SITE_CFG._garantiePasOuverte && !SITE_CFG.acompte){
+    h+='<div class="summary-row" style="border-top:1px solid rgba(200,168,78,.2);padding-top:10px;margin-top:6px"><span>Acompte</span><span class="v">aucun pour le moment</span></div>';
+    h+='<div style="font-size:12px;color:var(--text3);margin-top:4px;text-align:center">Le r\u00e8glement se fait sur place.</div>';
+  }
   booking._prixAffiche=_lxPxPrestations(t); // 2026-11-18 (7.0.6) : comparé à l'envoi (prix du serveur arrivé entre-temps)
   return h;
 }
@@ -3999,6 +4007,7 @@ function renderBookingStep4(){
         h+='<button class="btn btn-outline" style="width:100%;margin-top:6px;padding:12px;font-weight:700" onclick="showAuthModal(\'login\')">Connectez-vous pour souscrire en ligne</button>';
       }
     }else{
+      if(lxVenteFermee()) h+='<div style="font-size:12px;color:var(--text2);text-align:center;margin-bottom:4px">'+LX_VENTE_FERMEE+'</div>'; // 7.0.16
       h+='<div style="font-size:12px;color:var(--text3);text-align:center;font-style:italic">Demandez votre carte lors de votre prochain rendez-vous</div>';
     }
     h+='</div>';
@@ -4109,7 +4118,8 @@ async function _lxEnvoiUnique(fn){
 }
 function submitBooking(){ return _lxEnvoiUnique(_lxSubmitBookingImpl); }
 function submitWithStripe(){ return _lxEnvoiUnique(_lxSubmitWithStripeImpl); }
-async function _lxSubmitBookingImpl(){
+async function _lxSubmitBookingImpl(dejaEnregistre){ // 28/12/2026 (7.0.16) : dejaEnregistre===true -> la réservation existe déjà (sans paiement), seul l'écran de fin est affiché
+  dejaEnregistre=(dejaEnregistre===true);
   // FIX 2026-08-31 : dernier filet avant enregistrement — si un seul professionnel
   // est eligible, il est affecte, quel que soit le chemin emprunte dans le tunnel.
   try{ _lxResoudreCollab(); }catch(_e){}
@@ -4141,7 +4151,7 @@ async function _lxSubmitBookingImpl(){
   // Refresh availability from DB before submitting (prevents stale data)
   await refreshRDV();
   // Double-check availability before submitting
-  if(isSlotTaken(booking.date,booking.time,dur,booking.collabId)){
+  if(!dejaEnregistre && isSlotTaken(booking.date,booking.time,dur,booking.collabId)){
     showAlert("Ce cr\u00e9neau n'est plus disponible. Veuillez choisir un autre horaire.","warning");
     renderTimeSlots(booking.date);return;
   }
@@ -4185,7 +4195,7 @@ async function _lxSubmitBookingImpl(){
 
   try{
     data.id=_lxNewId();
-    var r=await sb.from("rdv_online").insert(data);
+    var r=dejaEnregistre?{}:await sb.from("rdv_online").insert(data);
     if(r.error){_resaFail(r.error,"insert_direct",data);showAlert(rdvErrorMessage(r.error),"info");await refreshRDV();renderTimeSlots(booking.date);return;}
     // Immediately block this slot from being rebooked
     RDV_EXISTING.push({date_rdv:booking.date,heure:booking.time,collab_id:booking.collabId,status:"conf",a_phases:[{t:"w",d:dur,l:primaryNom}],sids:_lxBookingSids()}); // 04/11 (contre-audit I4)
@@ -4479,6 +4489,13 @@ async function _lxSubmitWithStripeImpl(){
       if(data.url){
         window._lxRedirectionPaiement=true; // 2026-10-14 audit : boutons gardés désactivés pendant la redirection
         window.location.href=data.url;
+      }else if(data.code==="paiement_en_ligne_ferme"){
+        // 28/12/2026 (7.0.16) : paiement en ligne pas encore ouvert (page restée ouverte depuis avant) -> la réservation en attente
+        // est retirée, puis refaite sans paiement : le client n'a rien à recommencer. Si la base l'a déjà enregistrée sans paiement
+        // (elle n'est plus « en attente de paiement », donc pas retirée), seul l'écran de fin est affiché.
+        SALON.connectStatus="non_ouvert"; SITE_CFG._garantiePasOuverte=true; SITE_CFG.modeCaution="aucun"; SITE_CFG.acompte=false;
+        var _ab=await _lxAbandonner(rdvId);
+        return await _lxSubmitBookingImpl(!!(_ab && _ab.ok && _ab.supprime===false));
       }else{
         // INSTRUMENTATION : \u00e9chec de cr\u00e9ation du paiement (worker refuse, ex. Connect charges_enabled=false).
         // Logg\u00e9 via console.error \u2192 remont\u00e9 dans le Monitoring (fin de l'angle mort, cf. incident r\u00e9sa 20/05).
@@ -4829,6 +4846,10 @@ function lxMentionsEtab(){
 // 02/11/2026 (conformité B-1) : un paiement en ligne (acompte ou empreinte) peut-il être demandé ? (compte Stripe de
 // l'établissement actif, hors domicile, mode acompte ou empreinte). À l'envoi, _lxSubmitWithStripeImpl n'exige la case
 // qu'après avoir vérifié que le montant dû est > 0 (sinon il a déjà basculé sur la réservation sans paiement).
+// 28/12/2026 (7.0.16) : l'établissement n'a pas encore ouvert le paiement en ligne (statut publié « non_ouvert » par la base).
+// Le rendez-vous se confirme alors sans acompte ni empreinte ; rien ne se vend en ligne. Le contrôle décisif est côté serveur.
+var LX_VENTE_FERMEE="La vente en ligne n\u2019est pas encore ouverte pour cet \u00e9tablissement.";
+function lxVenteFermee(){ return !!(SALON && SALON.connectStatus==="non_ouvert"); }
 function lxPaiementEnLigneDemande(){
   try{
     if(booking.lieu==='domicile') return false;
@@ -4999,6 +5020,7 @@ function shopFiltrer(){
   var v=document.getElementById('shopVide');if(v)v.style.display=total?'none':'';
 }
 function addToCart(prodId){
+  if(lxVenteFermee()){ showAlert(LX_VENTE_FERMEE,"info"); return; } // 28/12/2026 (7.0.16)
   var prod=null;for(var i=0;i<PRODUCTS.length;i++){if(PRODUCTS[i].id===prodId){prod=PRODUCTS[i];break;}}
   if(!prod)return;
   // 2026-11-18 (7.0.6) : prix du panier = prix catalogue, celui que le serveur (worker /api/cc/commande) fait payer ;
@@ -5176,6 +5198,7 @@ function formatDateFR(ds){if(!ds)return"";var p=ds.split("-");var dt=new Date(p[
 // === SOUSCRIPTION CARTE D'ABONNEMENT EN LIGNE (paiement Stripe Connect) ===
 function openSouscrireCarteModal(idx){
   if(!CLIENT){showAuthModal('login');return;}
+  if(lxVenteFermee()){ showAlert(LX_VENTE_FERMEE+" Demandez votre carte sur place.","info"); return; } // 28/12/2026 (7.0.16)
   // FIX 2026-05-12 : payouts_pending = charges OK donc souscription en ligne possible
   if(!SALON.connectId||(SALON.connectStatus!=="active"&&SALON.connectStatus!=="enabled"&&SALON.connectStatus!=="payouts_pending")){
     showAlert("Le paiement en ligne n'est pas disponible pour ce salon. Demandez votre carte sur place.","warning");

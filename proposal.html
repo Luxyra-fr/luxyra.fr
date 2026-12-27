@@ -574,7 +574,7 @@ function renderV2(){
   h+='</div>';
   h+='<div id="errBox" class="err"></div>';
   h+=v2Barre();
-  h+='<div class="v2foot">'+(opts.some(function(o){return Number(o.acompte_montant)>0;})?'Paiement sécurisé par Stripe, encaissé directement par l\'établissement<br>':'')+'<a href="#refuser" role="button" onclick="openRefuseModal();return false;">Aucune option ne vous convient ? Refuser et écrire au salon</a><br>Proposition valable jusqu\'au '+escapeHtml(v2Echeance(d.expires_at))+'</div>';
+  h+='<div class="v2foot">'+(opts.some(function(o){return Number(o.acompte_montant)>0;})&&s.stripe_actif!==false?'Paiement sécurisé par Stripe, encaissé directement par l\'établissement<br>':'')+'<a href="#refuser" role="button" onclick="openRefuseModal();return false;">Aucune option ne vous convient ? Refuser et écrire au salon</a><br>Proposition valable jusqu\'au '+escapeHtml(v2Echeance(d.expires_at))+'</div>';
   root.innerHTML=h;
 }
 function v2Carte(o){
@@ -587,7 +587,9 @@ function v2Carte(o){
   if(o.collaborateur_nom) h+='<div class="v2r"><span>Avec</span><b>'+escapeHtml(o.collaborateur_nom)+'</b></div>';
   (o.items||[]).forEach(function(it){ h+='<div class="v2it"><div><b>'+escapeHtml(v2Joli(it.nom))+'</b><small>'+v2Duree(it.duree)+'</small></div><b style="color:var(--gold)">'+(it.a_partir_de?'à partir de ':'')+v2Eur(it.prix)+'</b></div>'; });
   h+='<div class="v2tot"><b style="font-size:17px;color:#fff">Total</b><b>'+v2Eur(o.prix_total)+'</b></div>';
-  h+=ac>0?'<div class="v2ac b"><b>Acompte à régler en ligne : '+v2Eur(ac)+'</b><br>Reste à payer au salon : '+v2Eur(o.reste)+'. Validé dès le paiement.</div>':'<div class="v2ac g"><b>Sans acompte</b><br>Confirmé immédiatement. Tout se règle au salon.</div>';
+  // 28/12/2026 (7.0.16) : paiement en ligne indisponible chez l'établissement -> l'acompte n'est pas annoncé « en ligne »
+  if(ac>0&&STATE.salon&&STATE.salon.stripe_actif===false) h+='<div class="v2ac g"><b>Aucun paiement en ligne</b><br>Acompte de '+v2Eur(ac)+' et reste ('+v2Eur(o.reste)+') à régler au salon.</div>';
+  else h+=ac>0?'<div class="v2ac b"><b>Acompte à régler en ligne : '+v2Eur(ac)+'</b><br>Reste à payer au salon : '+v2Eur(o.reste)+'. Validé dès le paiement.</div>':'<div class="v2ac g"><b>Sans acompte</b><br>Confirmé immédiatement. Tout se règle au salon.</div>';
   if(o.note) h+='<div class="v2note">« '+escapeHtml(o.note)+' »</div>';
   h+='</div>';
   // téléphone (maquette 4)

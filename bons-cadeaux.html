@@ -351,6 +351,16 @@ function getSlugFromUrl(){
   return null;
 }
 
+var LX_VENTE_FERMEE = "La vente en ligne n\u2019est pas encore ouverte pour cet \u00e9tablissement.";
+function venteFermee(){
+  if (document.getElementById("venteFermee")) return;
+  var f = document.getElementById("bcForm"), pv = document.querySelector(".preview-wrap");
+  var d = document.createElement("div"); d.id = "venteFermee"; d.className = "card"; d.setAttribute("role", "status");
+  d.style.cssText = "grid-column:1/-1;text-align:center;padding:32px 20px;font-size:16px;line-height:1.6";
+  d.textContent = LX_VENTE_FERMEE;
+  f.parentNode.insertBefore(d, f); f.style.display = "none"; if (pv) pv.style.display = "none";
+}
+
 async function loadSalon(){
   var slug = getSlugFromUrl();
   if (!slug) { showError("Établissement introuvable dans l'URL."); return; }
@@ -364,6 +374,8 @@ async function loadSalon(){
       var preview = document.querySelector(".preview-wrap"); if (preview) preview.style.opacity = ".4";
       return;
     }
+    // 28/12/2026 (7.0.16) : paiement en ligne pas encore ouvert par l'établissement -> message, sans formulaire ni aperçu
+    if (SALON.stripe_connect_status === "non_ouvert") venteFermee();
     document.getElementById("salonName").textContent = SALON.nom || "Salon";
     document.getElementById("salonAddr").textContent = [SALON.adresse, SALON.cp, SALON.ville].filter(Boolean).join(" ");
     document.getElementById("backLink").href = "/" + slug;
@@ -733,6 +745,7 @@ async function handleSubmit(ev){
       body: JSON.stringify(payload)
     });
     var data = await r.json();
+    if (data.code === "paiement_en_ligne_ferme") { venteFermee(); return; } // 28/12/2026 (7.0.16)
     if (!r.ok || !data.url) throw new Error(data.error || "Erreur création paiement");
     location.href = data.url;
   } catch(e) {

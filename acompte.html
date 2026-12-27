@@ -32,6 +32,7 @@
   function entete(){return (INFO.salon_logo?'<img class="logo" src="'+esc(INFO.salon_logo)+'" alt="">':'')+'<div class="nom">'+esc(INFO.salon_nom)+'</div>';}
   function recap(){return '<div class="row"><span>Prestation</span><span>'+esc(INFO.prestation)+'</span></div><div class="row"><span>Date</span><span>'+esc(dFr(INFO.date))+' à '+esc(INFO.heure)+'</span></div>'+(INFO.domicile?'<div class="row"><span>Lieu</span><span>À votre domicile</span></div>':'');}
   function erreur(m){el.innerHTML='<div class="ok">⚠️</div><div class="err" style="margin-top:8px">'+esc(m)+'</div>'+via();}
+  function aTraiter(m){el.innerHTML=entete()+'<div class="ok">⏳</div><div class="sub" style="margin-top:8px;font-size:14px;line-height:1.6">'+esc(m)+'</div>'+recap()+via();} // 28/12/2026 (7.0.16)
   async function charger(){
     var r=await fetch("/api/rdv/acompte-info",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({t:t})});
     var d=await r.json(); if(!r.ok||!d.ok){ erreur(d.error||"Lien invalide ou expiré"); return null; }
@@ -73,7 +74,8 @@
     var d=await charger(); if(!d) return;
     if(p.get("paid")==="1" && p.get("session_id") && !d.paye){
       el.innerHTML='<div class="sub">Confirmation du paiement…</div>';
-      try{ await fetch("/api/stripe/acompte-finalize",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({session_id:p.get("session_id"),rdv_id:d.rdv_id})}); }catch(e){}
+      var fin={}; try{ fin=await (await fetch("/api/stripe/acompte-finalize",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({session_id:p.get("session_id"),rdv_id:d.rdv_id})})).json(); }catch(e){}
+      if(fin&&fin.a_traiter){ history.replaceState({},"","/acompte.html?t="+encodeURIComponent(t)); aTraiter(fin.error); return; } // 28/12/2026 (7.0.16) : paiement reçu, non enregistré, équipe prévenue
       d=await charger(); if(!d) return;
       history.replaceState({},"","/acompte.html?t="+encodeURIComponent(t));
     }
