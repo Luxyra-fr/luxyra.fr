@@ -426,7 +426,40 @@ async function lxAttEdVoir(){
 // 26/12/2026 (revue, n° 48) : témoin RÉEL de la liaison : chaque échange avec la base dit s'il a abouti
 var _lxLiaison=true;
 function lxLiaisonPoser(ok){ _lxLiaison=!!ok; var st=document.getElementById("onlineStatus"); if(!st) return; var bon=_lxLiaison&&navigator.onLine!==false; st.textContent=bon?"● En ligne":"● Hors connexion"; st.style.color=bon?"var(--green)":"var(--orange)"; }
-function lxFetchTemoin(u,o){ return fetch(u,o).then(function(r){ lxLiaisonPoser(true); return r; },function(e){ if(!(e&&e.name==="AbortError")) lxLiaisonPoser(false); throw e; }); }
+function lxFetchTemoin(u,o){ return fetch(u,o).then(function(r){ lxLiaisonPoser(true); if(r.status===401||r.status===403) setTimeout(lxSessionVerifier,0); return r; },function(e){ if(!(e&&e.name==="AbortError")) lxLiaisonPoser(false); throw e; }); }
+// 28/12/2026 (lot 2, n° 24 et 25) : UNE seule façon d'interroger nos adresses /api/… : délai maximal, réponse toujours rendue (jamais d'exception).
+// « reseau » : aucune réponse reçue ; pour une écriture, le résultat est alors INCONNU (elle a pu aboutir).
+async function lxDemander(u,o,ms){
+  var ab=typeof AbortController==="function"?new AbortController():null, min=null, trop=new Promise(function(ok){ min=setTimeout(function(){ ok("trop"); if(ab) try{ ab.abort(); }catch(e){} },ms||45000); });
+  try{
+    var r=await Promise.race([fetch(u,Object.assign({},o||{},ab?{signal:ab.signal}:{})),trop]);
+    if(r==="trop") return {error:"Pas de réponse à temps. Réessayez dans un instant.",reseau:true};
+    var d=await Promise.race([r.json().catch(function(){ return null; }),trop]);
+    if(d==="trop") return {error:"Pas de réponse à temps. Réessayez dans un instant.",reseau:true};
+    if(!d||typeof d!=="object") d={error:"Réponse illisible ("+r.status+")",reseau:r.status>=500||r.ok};
+    if(!r.ok&&!d.error) d.error="Erreur "+r.status;
+    if(r.status===401||r.status===403) lxSessionVerifier();
+    return d;
+  }catch(e){ return {error:"Pas de réponse : vérifiez votre connexion, puis réessayez.",reseau:true}; }
+  finally{ clearTimeout(min); }
+}
+// Texte d'un échec d'ÉCRITURE : sans réponse, on ne dit jamais « non fait »
+function lxEchecTexte(d,ou){ return d.reseau?"Résultat inconnu : la réponse n’est pas arrivée. Vérifiez "+(ou||"dans Stripe")+" avant de recommencer.":"❌ "+d.error; }
+// Promesse bornée : rend « repli » si la réponse n'arrive pas
+function lxBorner(p,ms,repli){ var m; return Promise.race([Promise.resolve(p),new Promise(function(ok){ m=setTimeout(function(){ ok(repli); },ms); })]).finally(function(){ clearTimeout(m); }); }
+// 28/12/2026 (lot 2, n° 26) : session expirée ou révoquée, détectée ICI pour toutes les pages : la base refuse (401 ou 403) -> on lui demande
+// ce qu'il reste de la session ; terminée -> retour à la connexion avec un message clair. Une coupure de réseau ne déconnecte jamais.
+var _lxSessT=0, _lxSessFin=false;
+async function lxSessionVerifier(){
+  if(!_online||!_sb||_lxSessFin||Date.now()-_lxSessT<10000) return; _lxSessT=Date.now();
+  try{
+    var s=await _sb.auth.getSession(); if(s&&!s.error&&s.data&&!s.data.session) return lxSessionFinie();
+    var r=await _sb.rpc("admin_session_restante");
+    if(r.error){ if(r.status===401||/^PGRST30[0-3]$/.test(String(r.error.code||""))||/jwt (expired|invalid)|invalid jwt/i.test(String(r.error.message||""))) lxSessionFinie(); return; }
+    if(r.data&&Number(r.data.secondes)<=0) lxSessionFinie();
+  }catch(e){}
+}
+function lxSessionFinie(){ if(_lxSessFin) return; _lxSessFin=true; return doAdminLogout("Session terminée : reconnectez-vous (mot de passe + code)."); }
 window.addEventListener("online",function(){ lxLiaisonPoser(_lxLiaison); if(_online) loadDemandes(); });
 window.addEventListener("offline",function(){ lxLiaisonPoser(_lxLiaison); });
 async function checkSession(){
@@ -445,14 +478,32 @@ async function checkSession(){
     }
     if(s.data.session){
       _uid=s.data.session.user.id;
-      var c=await _sb.from("admin_users").select("*").eq("user_id",_uid).single();
+      var c=await lxBorner(_sb.from("admin_users").select("*").eq("user_id",_uid).maybeSingle(),20000,{error:{message:"délai dépassé"}});
+      // 28/12/2026 (lot 2, n° 28) : base ou réseau en panne : le dire, garder la session, proposer de réessayer (avant : connexion nue, sans explication)
+      if(c.error&&!c.data){
+        if(c.status===401||/^PGRST30[0-3]$/.test(String(c.error.code||""))||/jwt/i.test(String(c.error.message||""))){ try{ await _sb.auth.signOut({scope:"local"}); }catch(_e){} showLogin(); showErr("Session terminée : reconnectez-vous (mot de passe + code)."); return; }
+        lxEcranPanne(); return;
+      }
       if(c.data && !(await lxMfaGate())) return;
       if(c.data && !(await saVerifAdmin())) return;
-      if(c.data){_online=true;try{ localStorage.setItem("lx_admin_derniere_act", String(Date.now())); }catch(_e){}_lxEcranChargement();await loadPlansFromConfig();await loadData();try{await asChargerSuivi();}catch(_e){}loadDemandes();loadInscriptions();loadMigrations();await loadShortcuts();await loadChatConvs();window._listesT=Date.now();subscribeChatRealtime();document.querySelector(".sidebar").style.display="flex";bootRoute();return;}
-    }
-  }catch(e){}
+      if(c.data){_online=true;try{ localStorage.setItem("lx_admin_derniere_act", String(Date.now())); }catch(_e){}_lxEcranChargement();await lxChargerPanneau();document.querySelector(".sidebar").style.display="flex";bootRoute();return;}
+    } else if(s.error&&!(Number(s.error.status)>=400&&Number(s.error.status)<500)){ lxEcranPanne(); return; }
+  }catch(e){ console.error("[démarrage]",e); lxEcranPanne(); return; }
   showLogin();
 }
+// 28/12/2026 (lot 2, n° 32) : lectures de départ menées ENSEMBLE (avant : l'une après l'autre), et chiffres d'« Aujourd'hui » demandés sans attendre
+async function lxChargerPanneau(){
+  var p=new URLSearchParams(location.search); if(!p.get("tab")||p.get("tab")==="tableau") window._TDBavance=lxTdbRpc("admin_tableau_simple");
+  loadDemandes(); loadInscriptions(); loadMigrations();
+  await Promise.all([loadPlansFromConfig(),loadData(),asChargerSuivi(),loadShortcuts(),loadChatConvs()].map(function(x){ return Promise.resolve(x).catch(function(e){ console.warn("[démarrage]",e&&e.message); }); }));
+  window._listesT=Date.now(); subscribeChatRealtime();
+}
+function lxEcranPanne(){
+  document.querySelector(".sidebar").style.display="none"; document.querySelector(".burger").style.display="none";
+  var el=document.getElementById("mainContent"); el.style.marginLeft="0"; var hors=navigator.onLine===false;
+  el.innerHTML='<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px"><div class="card" role="alert" style="max-width:420px;width:100%;text-align:center"><div style="font-weight:800;font-size:17px;margin-bottom:8px">'+(hors?'Pas de connexion internet':'Service momentanément indisponible')+'</div><div style="font-size:13.5px;color:var(--text2);line-height:1.6;margin-bottom:16px">'+(hors?'Vérifiez votre connexion, puis réessayez.':'Le panneau n’a pas pu lire vos informations. Votre mot de passe n’est pas en cause et vous restez connecté.')+'</div><button type="button" class="tb-btn primary" data-lx-click="lxRecharger()">Réessayer</button></div></div>';
+}
+function lxRecharger(){ location.reload(); }
 
 function showLogin(){
   document.querySelector(".sidebar").style.display="none";
@@ -482,7 +533,8 @@ async function _lxDoLogin(){
   var r=await _sb.auth.signInWithPassword({email:email,password:pass});
   if(r.error){showErr(lxErreurConnexion(r.error));return;}
   _uid=r.data.user.id;
-  var c=await _sb.from("admin_users").select("*").eq("user_id",_uid).single();
+  var c=await _sb.from("admin_users").select("*").eq("user_id",_uid).maybeSingle();
+  if(c.error&&!c.data){ showErr("Service momentanément indisponible : votre mot de passe est bon, réessayez dans un instant."); try{await _sb.auth.signOut({scope:"local"});}catch(_e){} return; }
   if(!c.data){showErr("E-mail ou mot de passe incorrect.");try{await _sb.auth.signOut({scope:"local"});}catch(_e){}return;}
   if(!(await lxMfaGate())) return;
   if(!(await saVerifAdmin())) return;
@@ -493,7 +545,7 @@ async function _lxDoLogin(){
   document.querySelector(".sidebar").style.display="flex";
   document.querySelector(".burger").style.display="";
   document.getElementById("mainContent").style.marginLeft="";
-  await loadPlansFromConfig();await loadData();try{await asChargerSuivi();}catch(_e){}loadDemandes();loadInscriptions();loadMigrations();await loadShortcuts();await loadChatConvs();window._listesT=Date.now();subscribeChatRealtime();bootRoute();
+  await lxChargerPanneau();bootRoute();
 }
 // 2026-10-31 : messages de connexion en français (plus d'erreur Supabase brute en anglais)
 function lxErreurConnexion(e){
@@ -509,7 +561,7 @@ function showErr(m){var e=document.getElementById("loginErr");if(e){e.style.disp
 // 26/12/2026 (revue, n° 12) : sortie complète : fiche et fenêtres fermées, mémoire vidée, page rechargée. Aucune donnée d'un
 // établissement ne reste à l'écran ni en mémoire. Le message est affiché sur l'écran de connexion après le rechargement.
 function lxSortie(message){
-  _online=false; _uid=null; SALONS=[]; INSCRIPTIONS=[]; DEMANDES=[]; MIGRATIONS=[]; window.CHAT_CONVS=[]; CHAT_MSGS=[]; CHAT_NOTES=[]; window._TDB=null; window._lxReglagesModifie=false;
+  _online=false; _uid=null; SALONS=[]; INSCRIPTIONS=[]; DEMANDES=[]; MIGRATIONS=[]; window.CHAT_CONVS=[]; CHAT_MSGS=[]; CHAT_NOTES=[]; window._TDB=null; window._TDBs=null; window._TDBc={}; window._LOGOS={}; window._lxReglagesModifie=false; chatDirectFermer();
   try{ localStorage.removeItem("lx_admin_derniere_act"); localStorage.removeItem("sb-luxyra-admin-auth"); }catch(_e){}
   try{ closeDetail(true); closeMod(); document.getElementById("detailPanel").innerHTML=""; }catch(_e){}
   try{ document.querySelectorAll('body > div').forEach(function(d){ if(d.id==="mainContent"||d.id==="detailOverlay"||d.classList.contains("sidebar")) return; if(getComputedStyle(d).position==="fixed") d.remove(); }); }catch(_e){}
@@ -558,15 +610,38 @@ async function lxSignalerConnexionAdmin(){
 }
 
 // ===== LOAD =====
+var LX_COL_SALONS="id,nom,ville,email,tel,siret,siren,tva_intra,gerant_nom,gerant_prenom,adresse,cp,forme_juridique,verification_status,documents_kbis,documents_id,documents_id_verso,documents_id_supprime_le,documents_kbis_supprime_le,documents_locked,verified_at,notes_admin,user_id,stripe_customer_id,stripe_subscription_id,mode_caisse,stripe_connect_id,stripe_connect_status,plan,status,metier,metiers_autres,mode_activite,zone_deplacement_km,taux_tva,subdomain,code_parrainage,parrain_id,created_at,last_login,updated_at,trial_end,sms_credits,sms_last_reset,sms_monthly_free,welcome_sms_bonus_given,is_free,free_until,custom_price_amount,is_founder,cancelled_at,past_due_since,ferme_le,ferme_motif,ferme_par,contrat_signature,contrat_accepted_at,conditions_particulieres,contrat_historique,cfg_metier:config_json->>metier,cfg_mediateur:config_json->>mediateur,cfg_siret_controle:config_json->siret_controle";
+window._LOGOS={};
+function lxLogoSur(v){ return /^(data:image\/(png|jpe?g|webp|gif);base64,|https:\/\/)/i.test(String(v||""))?String(v):""; }
+// Logos : lus après l'affichage, par paquets de 20, une seule fois par établissement et par session
+async function lxLogosLire(){
+  if(window._logosEnCours) return; window._logosEnCours=true;
+  try{
+    var ids=SALONS.filter(function(s){ return !(s.id in window._LOGOS); }).map(function(s){ return s.id; }), neuf=false;
+    for(var i=0;i<ids.length;i+=20){
+      var lot=ids.slice(i,i+20), r=await _sb.from("salons").select("id,logo").in("id",lot); if(r.error) return;
+      lot.forEach(function(id){ window._LOGOS[id]=null; }); (r.data||[]).forEach(function(x){ window._LOGOS[x.id]=x.logo||null; if(x.logo) neuf=true; });
+    }
+    if(neuf){ SALONS.forEach(function(s){ s.logo=lxLogoSur(window._LOGOS[s.id]); }); if(window._currentTab==="salons"&&window._currentSub==="liste") asRafraichir(); }
+  }catch(e){} finally{ window._logosEnCours=false; }
+}
 async function loadData(){
   if(!_sb||!_online)return;
   try{
     // 2026-10-14 : lecture par pages de 1000 (la base plafonne une réponse à 1000 lignes)
-    var r=await saToutLire(function(a,b){ return _sb.from("salons").select("*").order("created_at",{ascending:true}).order("id").range(a,b); });
+    // 28/12/2026 (lot 2, n° 32) : seulement les colonnes affichées ; logos lus à part (une fois), réglages et contrats jamais en entier.
+    // Une colonne absente de la base -> ancienne lecture complète (le panneau reste utilisable).
+    var lire=function(cols){ return saToutLire(function(a,b){ return _sb.from("salons").select(cols).order("created_at",{ascending:true}).order("id").range(a,b); }); };
+    var pcat=Promise.resolve(_sb.rpc("admin_salons_categories")).catch(function(e){ return {error:e}; }), pcpt=Promise.resolve(_sb.rpc("admin_salons_compteurs")).catch(function(e){ return {error:e}; }), pcab=Promise.resolve(_sb.rpc("admin_cartes_abo_stats",{p_salon:null})).catch(function(){ return null; });
+    var r=await lire(LX_COL_SALONS); if(r.error&&/^(42703|PGRST100|PGRST204|42883)$/.test(String(r.error.code||""))) r=await lire("*");
+    if(r.error) r.data=null; // lecture partielle : la liste précédente est gardée plutôt qu'une liste coupée
     window._SALONS_OK=!!(r.data&&!r.error); // 26/12/2026 : la liste a été lue en entier (sert au tableau de bord)
     if(r.data){
       SALONS=r.data.map(function(s,i){
         var cfg={};try{cfg=(s.config_json&&typeof s.config_json==="object")?s.config_json:JSON.parse(s.config_json||"{}");}catch(e){}
+        if(!cfg||typeof cfg!=="object") cfg={};
+        if(s.cfg_metier!=null) cfg.metier=s.cfg_metier; if(s.cfg_mediateur!=null) cfg.mediateur=s.cfg_mediateur; if(s.cfg_siret_controle!=null) cfg.siret_controle=s.cfg_siret_controle;
+        if("logo" in s) window._LOGOS[s.id]=s.logo;
         return{id:s.id,nom:s.nom||"Sans nom",ville:s.ville||"",email:s.email||"",tel:s.tel||"",
           siret:s.siret||"",siren:s.siren||"",tva:s.tva_intra||"",
           gerantNom:s.gerant_nom||"",gerantPrenom:s.gerant_prenom||"",
@@ -583,7 +658,7 @@ async function loadData(){
           codeParr:s.code_parrainage||"", parrainId:s.parrain_id||null,
           siretAlerte:(cfg.siret_controle&&cfg.siret_controle.coherent===false)?String(cfg.siret_controle.detail||"SIRET à vérifier"):(!s.siret?"SIRET manquant (en cours d'immatriculation)":""),
           created:s.created_at,lastLogin:s.last_login||s.updated_at,
-          trialEnd:s.trial_end,color:colors[i%colors.length],logo:(/^(data:image\/(png|jpe?g|webp|gif);base64,|https:\/\/)/i.test(String(s.logo||""))?String(s.logo):""),
+          trialEnd:s.trial_end,color:colors[i%colors.length],logo:lxLogoSur(window._LOGOS[s.id]),
           smsCredits:s.sms_credits||0,smsLastReset:s.sms_last_reset,smsMonthlyFree:s.sms_monthly_free||30,welcomeSmsBonusGiven:s.welcome_sms_bonus_given===true,
           isFree:s.is_free||false,freeUntil:s.free_until,customPrice:s.custom_price_amount,
           created_at:s.created_at,is_free:s.is_free||false,isFounder:s.is_founder===true,cancelledAt:s.cancelled_at,pastDueSince:s.past_due_since||null,fermeLe:s.ferme_le||null,fermeMotif:s.ferme_motif||"",fermePar:s.ferme_par||"",
@@ -592,21 +667,22 @@ async function loadData(){
           conditionsParticulieres:s.conditions_particulieres||"",contratHistorique:Array.isArray(s.contrat_historique)?s.contrat_historique:[]}; // 03/11/2026 : signature du contrat dans l'appli
       });
       // 2026-10-31 (lot A, F5) : catégorie (payant / offert / essai / test / résilié / fermé) calculée PAR LE SERVEUR ; repli local si indisponible
-      try{ var rcat=await _sb.rpc('admin_salons_categories'); if(rcat&&!rcat.error&&rcat.data){ var mcat={}; rcat.data.forEach(function(x){ mcat[x.id]=x.categorie; }); SALONS.forEach(function(sx){ if(mcat[sx.id]) sx.categorieServeur=mcat[sx.id]; }); } }catch(eCat){}
+      try{ var rcat=await pcat; if(rcat&&!rcat.error&&rcat.data){ var mcat={}; rcat.data.forEach(function(x){ mcat[x.id]=x.categorie; }); SALONS.forEach(function(sx){ if(mcat[sx.id]) sx.categorieServeur=mcat[sx.id]; }); } }catch(eCat){}
       // 2026-10-15 : compteurs clients / collaborateurs de TOUS les salons en UNE requête (RPC admin_salons_compteurs)
       // au lieu de 2 requêtes par salon. Repli : admin_salon_health (une requête aussi).
       try{
-        var rc=await _sb.rpc("admin_salons_compteurs"), mc={};
+        var rc=await pcpt, mc={};
         if(rc.error){ rc=await _sb.rpc("admin_salon_health"); (rc.data||[]).forEach(function(x){ mc[x.salon_id]={c:x.clients,k:x.collaborateurs}; }); }
         else (rc.data||[]).forEach(function(x){ mc[x.salon_id]={c:x.clients,k:x.collaborateurs}; });
         SALONS.forEach(function(sx){ var v=mc[sx.id]; if(v){ sx.clients=Number(v.c)||0; sx.collabs=Number(v.k)||0; } });
       }catch(eC){ console.warn("[compteurs salons]",eC&&eC.message); }
     }
     if(typeof lxMenuRendu==="function") lxMenuRendu();
+    lxLogosLire();
     // Load cartes abo global stats
     try{
       // 03/11 (audit RGPD panel I1) : statistiques agrégées par la base, sans lecture directe des cartes des clients
-      var cac=await _sb.rpc("admin_cartes_abo_stats",{p_salon:null}); var cd=(cac&&cac.data)||{};
+      var cac=await pcab; var cd=(cac&&cac.data)||{};
       window.ADMIN_CARTES_STATS={total:Number(cd.total)||0,eco:Number(cd.eco)||0,ca:Number(cd.ca)||0};
     }catch(e){window.ADMIN_CARTES_STATS={total:0,eco:0,ca:0};}
     if(window._listesT) lxTdbPerime(); // 26/12/2026 (revue, n° 22) : après une action
@@ -4147,7 +4223,7 @@ async function actS(id,act){
   if(act==="extend"){ return asAction(id,"essai7"); } // 2026-10-31 : une seule règle (max(aujourd'hui, fin d'essai) + 7 j) avec confirmation
   else if(act==="plan"&&s.stripeSub){ // 2026-10-09 : abonné Stripe -> le changement passe par Stripe (prix + prorata), sinon la facture ne suivait pas
     var np2=s.plan==="essential"?"pro":"essential"; if(!(await lxConfirm("Changer le forfait de "+s.nom+" en "+np2.toUpperCase()+" ? Stripe facturera la différence au prorata."))) return;
-    var d2=await saApi({op:"changer_forfait",salon_id:id,plan:np2,motif:"bouton forfait admin"}); (await lxAlert(d2.error?"❌ "+d2.error:"📦 Forfait changé (Stripe + application)")); if(typeof loadData==="function") loadData(); return;
+    var d2=await saApi({op:"changer_forfait",salon_id:id,plan:np2,motif:"bouton forfait admin"}); (await lxAlert(d2.error?lxEchecTexte(d2):"📦 Forfait changé (Stripe + application)")); if(typeof loadData==="function") loadData(); return;
   }
   else if(act==="plan"){var np=s.plan==="essential"?"pro":"essential";if(!(await lxConfirm("Changer le plan de "+s.nom+" en "+np.toUpperCase()+" ?")))return;await saMaj("salons",{plan:np},id,["plan"],"PLAN_CHANGE",(s.plan||"")+" -> "+np);(await lxAlert("📦 Plan changé en "+np));}
   else if(act==="reset"){var _rr=await _sb.auth.resetPasswordForEmail(s.email);if(_rr&&_rr.error){(await lxAlert("❌ Envoi impossible : "+_rr.error.message));return;}await saJournal(id,"RESET_PASSWORD_LINK","Lien envoyé à l’adresse du compte de l’établissement");(await lxAlert("🔑 Lien de réinitialisation envoyé à "+s.email));return;}
@@ -6318,12 +6394,9 @@ async function lxVerifierSiret(id){
     h+='</div>'; el.innerHTML=h;
   }catch(e){ el.innerHTML='<div style="font-size:12px;color:var(--red)">Vérification impossible</div>'; }
 }
-async function saApi(body){
+async function saApi(body,ms){
   var tok=await lxAdminJeton();
-  var r=await fetch("/api/admin/stripe",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+tok},body:JSON.stringify(body)});
-  var d=await r.json().catch(function(){return {error:"Réponse illisible ("+r.status+")"};});
-  if(!r.ok&&!d.error) d.error="Erreur "+r.status;
-  return d;
+  return lxDemander("/api/admin/stripe",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+tok},body:JSON.stringify(body)},ms||60000);
 }
 function saE(v){ return (Number(v)||0).toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})+" €"; }
 function saD(s){ try{ return new Date(s).toLocaleDateString("fr-FR"); }catch(e){ return s||""; } }
@@ -6588,7 +6661,7 @@ async function saAction(id,body,question,danger){
   body.salon_id=id;
   var m=(await lxSaisie("Motif (gardé dans le journal admin) :","")); if(m===null) return; body.motif=m;
   var d=await saApi(body);
-  if(d.error) (await lxAlert("❌ "+d.error)); else (await lxAlert("✅ Fait"));
+  if(d.error) (await lxAlert(lxEchecTexte(d))); else (await lxAlert("✅ Fait"));
   saChargerSalon(id);
 }
 async function saRemise(id){
@@ -6607,7 +6680,7 @@ function saForfait(id,actuel){
 async function saRelancer(id,fid,depuisOverview){
   if(!(await lxConfirm("Relancer maintenant le prélèvement de cette facture ?"))) return;
   var d=await saApi({op:"relancer_facture",salon_id:id,facture_id:fid});
-  (await lxAlert(d.error?"❌ "+d.error:"✅ Facture payée"));
+  (await lxAlert(d.error?lxEchecTexte(d):"✅ Facture payée"));
   if(depuisOverview) saChargerOverview(); else saChargerSalon(id);
 }
 async function saRembourser(id,pi,max,nature){
@@ -6616,7 +6689,7 @@ async function saRembourser(id,pi,max,nature){
   var motif=(await lxSaisie("Motif du remboursement (obligatoire) :","")); if(!motif) return;
   if(!(await lxConfirm("⚠️ Confirmer le remboursement de "+saE(mt)+" ? Action irréversible."))) return;
   var d=await saApi({op:"rembourser",salon_id:id,payment_intent:pi,montant:mt,motif:motif,reste_vu:(/^abonnement/.test(String(nature||""))?undefined:max)}); /* 01/11 : reste affiché contrôlé par le serveur (paiements clients) ; factures d'abonnement : le montant affiché est le total payé, le serveur relit Stripe (verrou + relecture) */
-  (await lxAlert(d.error?"❌ "+d.error:"✅ "+saE(d.montant)+" remboursés"));
+  (await lxAlert(d.error?(d.reseau?"Résultat inconnu : la réponse n’est pas arrivée. Le remboursement a peut-être été fait : vérifiez ce paiement (ci-dessous ou dans Stripe) avant de recommencer.":"❌ "+d.error):"✅ "+saE(d.montant)+" remboursés",d.reseau?{titre:"Remboursement à vérifier"}:undefined));
   saChargerSalon(id);
 }
 async function saLienInscription(id){
@@ -6633,11 +6706,10 @@ async function lxOfferMonths(salonId){
   try{
     var sess=await _sb.auth.getSession();
     var jwt=(sess&&sess.data&&sess.data.session)?sess.data.session.access_token:null;
-    if(!jwt){ (await lxAlert("Session expiree, reconnecte-toi.")); return; }
-    var r=await fetch("/api/admin/offer-month",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({salon_id:salonId,months:n,jwt:jwt})});
-    var j=await r.json().catch(function(){return{};});
-    if(r.ok && j.success){ (await lxAlert("✅ "+n+" mois offerts. Prochaine echeance : "+(j.next_billing||"?"))); if(typeof loadData==="function") loadData(); }
-    else { (await lxAlert("❌ "+(j.error||("Erreur "+r.status)))); }
+    if(!jwt){ return lxSessionFinie(); }
+    var j=await lxDemander("/api/admin/offer-month",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({salon_id:salonId,months:n,jwt:jwt})},60000);
+    if(j.success){ (await lxAlert("✅ "+n+" mois offerts. Prochaine échéance : "+(j.next_billing?fmtD(j.next_billing):"à vérifier dans Stripe"))); if(typeof loadData==="function") loadData(); }
+    else { (await lxAlert(lxEchecTexte(j.error?j:{error:"réponse inattendue",reseau:true}))); }
   }catch(e){ (await lxAlert("❌ "+(e&&e.message))); }
 }
 async function saveFreePlan(id){
