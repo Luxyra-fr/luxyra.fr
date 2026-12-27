@@ -3412,6 +3412,9 @@ async function handleAdminGithubActions(request, env, url) {
 // sont jamais lus ; un paiement de client passé par le compte de Luxyra puis reversé à un établissement (ancien circuit) est écarté et signalé.
 const LX_URSSAF_PREMIERE = 2026, LX_URSSAF_DUREE = 5 * 60000;
 const _lxUrssafCache = new Map(); // année -> { at, data }
+// 28/12/2026 (lot 2, n° 7) : jamais plus de 40 appels à Stripe par demande. Un mois clos et sans rien en suspens ne change plus : gardé en
+// mémoire (clé « AAAA-MM »). Trop de données pour une demande : « decouper », le panneau redemande mois par mois, puis par morceaux de mois.
+const LX_URSSAF_APPELS = 40, _lxUrssafClos = new Map();
 const LX_URSSAF_ENTREES = ["charge", "payment", "payment_unreconciled", "application_fee"];
 const LX_URSSAF_SORTIES = ["refund", "payment_refund", "refund_failure", "payment_failure_refund", "payment_reversal", "application_fee_refund"];
 // Mouvements qui ne sont ni une recette ni un remboursement : virements vers la banque, frais, reversements aux établissements, réserves
@@ -3419,34 +3422,44 @@ const LX_URSSAF_HORS = ["payout", "payout_cancel", "payout_failure", "payout_min
   "transfer", "transfer_cancel", "transfer_failure", "transfer_refund", "connect_collection_transfer", "reserve_transaction", "reserved_funds", "reserve_hold", "reserve_release",
   "payment_network_reserve_hold", "payment_network_reserve_release", "topup", "topup_reversal", "advance", "advance_funding", "balance_transfer_inbound", "balance_transfer_outbound", "fee_credit_funding"];
 // Lecture Stripe avec délai global ; l'erreur levée ne porte que le type et le code (jamais le message de Stripe)
-async function lxUrssafLire(env, chemin, limite) {
+async function lxUrssafLire(env, chemin, limite) { // limite : { fin (délai global), reste (appels encore permis) }
+  if (--limite.reste < 0) { const e = new Error("urssaf : trop de lectures pour une seule demande"); e.trop = true; throw e; }
   let minuteur;
-  const trop = new Promise((_, non) => { minuteur = setTimeout(() => non(new Error("urssaf : délai dépassé")), Math.max(1, limite - Date.now())); });
+  const trop = new Promise((_, non) => { minuteur = setTimeout(() => non(new Error("urssaf : délai dépassé")), Math.max(1, limite.fin - Date.now())); });
   let r; try { r = await Promise.race([stripeAPI(env, chemin, null, "GET"), trop]); } finally { clearTimeout(minuteur); }
   if (!r || r.error) { const e = new Error("urssaf : lecture Stripe refusée (" + [r?.error?.type, r?.error?.code, r?.error?.http_status].filter(Boolean).join(", ") + ")"); e.absent = r?.error?.code === "resource_missing"; throw e; }
   return r;
 }
-async function lxUrssafListe(env, chemin, limite, pages = 100) { // toutes les pages ; « incomplet » si la limite de sécurité est atteinte
-  const out = []; let apres = null; out.incomplet = false;
-  for (let i = 0; i < pages; i++) {
+async function lxUrssafListe(env, chemin, limite) { // toutes les pages (le nombre d'appels est borné par « limite »)
+  const out = []; let apres = null;
+  for (;;) {
     const r = await lxUrssafLire(env, `${chemin}&limit=100${apres ? "&starting_after=" + encodeURIComponent(apres) : ""}`, limite);
     if (!Array.isArray(r.data)) throw new Error("urssaf : liste illisible");
     out.push(...r.data);
     if (!r.has_more) return out;
-    if (!r.data.length) break;
+    if (!r.data.length) throw new Error("urssaf : liste illisible");
     apres = r.data[r.data.length - 1].id;
   }
-  out.incomplet = true; return out;
 }
-async function lxUrssafRelever(env, annee) {
-  const limite = Date.now() + 25000, id = (v) => (typeof v === "string" ? v : (v && v.id) || null);
-  const cles = Array.from({ length: 12 }, (_, i) => `${annee}-${String(i + 1).padStart(2, "0")}`);
-  const bornes = cles.map(lxDebutMoisParis).concat(lxDebutMoisParis(`${annee + 1}-01`)), debut = bornes[0], fin = bornes[12];
+function lxUrssafVide() { return { abonnements: 0, sms: 0, autres: 0, remboursements: 0, litiges: 0, total: 0, nb: 0, detail: [] }; }
+function lxUrssafSuivant(k) { const [y, m] = k.split("-").map(Number); return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`; }
+// Date retenue pour un paiement, en secondes. 28/12/2026 (lot 2, n° 11) : un prélèvement bancaire (SEPA) est daté par Stripe du jour où il est
+// LANCÉ ; il compte le jour où il est réellement encaissé : date de paiement de la facture, sinon date où la somme est disponible.
+function lxUrssafDate(t, c, facture) {
+  if (!c || !/_debit$|^us_bank_account$/.test(String(c.payment_method_details?.type || ""))) return t.created;
+  return Math.max(Number(facture?.status_transitions?.paid_at) || Number(t.available_on) || t.created, t.created);
+}
+// Mouvements CRÉÉS dans [debut, fin[, rangés par mois de création : { "AAAA-MM": { mois, ecartes, attente, … } }. « mois » contient les montants
+// au mois où ils comptent (le plus souvent le même ; le suivant pour un prélèvement bancaire de fin de mois). Un mouvement n'est lu et compté
+// qu'une fois : les morceaux s'additionnent sans double compte.
+async function lxUrssafTranche(env, debut, fin, cles, limite) {
+  const id = (v) => (typeof v === "string" ? v : (v && v.id) || null);
+  const bornes = cles.map(lxDebutMoisParis).concat(lxDebutMoisParis(lxUrssafSuivant(cles[cles.length - 1])));
   const qInv = `invoices?created[gte]=${debut - 120 * 86400}&created[lt]=${fin}`;
   const [solde, mvts, factures, sessions, salons] = await Promise.all([
     lxUrssafLire(env, "balance", limite),
     lxUrssafListe(env, `balance_transactions?created[gte]=${debut}&created[lt]=${fin}&expand[]=data.source`, limite),
-    lxUrssafListe(env, qInv + "&expand[]=data.payments", limite).catch(() => lxUrssafListe(env, qInv, limite)), // « payments » : versions récentes de Stripe
+    lxUrssafListe(env, qInv + "&expand[]=data.payments", limite).catch((e) => { if (e.trop) throw e; return lxUrssafListe(env, qInv, limite); }), // « payments » : versions récentes de Stripe
     lxUrssafListe(env, `checkout/sessions?status=complete&created[gte]=${debut - 31 * 86400}&created[lt]=${fin}`, limite),
     saSalonsLus(env),
   ]);
@@ -3461,12 +3474,11 @@ async function lxUrssafRelever(env, annee) {
   const refCharge = (t) => { const s = t.source; if (typeof s === "string") return /^(ch|py)_/.test(s) ? s : null; return s ? (s.object === "charge" ? s.id : id(s.charge)) : null; };
   mvts.forEach((t) => { if (t.source && t.source.object === "charge") charges.set(t.source.id, t.source); });
   mvts.forEach((t) => { if (!LX_URSSAF_HORS.includes(t.type)) { const c = refCharge(t); if (c && !charges.has(c)) manquants.add(c); } });
-  let relectures = 0, incomplet = mvts.incomplet, classementIncomplet = factures.incomplet || sessions.incomplet;
+  let classementIncomplet = false;
   const parLots = async (liste, f) => { for (let i = 0; i < liste.length; i += 10) await Promise.all(liste.slice(i, i + 10).map(f)); };
-  const aRelire = [...manquants].slice(0, 300); if (manquants.size > 300) incomplet = true;
-  await parLots(aRelire, async (c) => { try { charges.set(c, await lxUrssafLire(env, `charges/${encodeURIComponent(c)}`, limite)); } catch (e) { if (!e.absent) throw e; } });
+  await parLots([...manquants], async (c) => { try { charges.set(c, await lxUrssafLire(env, `charges/${encodeURIComponent(c)}`, limite)); } catch (e) { if (!e.absent) throw e; } });
   // --- nature : SMS (métadonnées du paiement ou de la session d'achat), puis abonnement (facture liée à un abonnement), sinon « autre »
-  const nature = new Map();
+  const nature = new Map(), factureDe = new Map();
   await parLots([...charges.values()], async (c) => {
     const pi = id(c.payment_intent); let n = "autre";
     if (/^sms_(pack|recharge_auto)$/.test(String(c.metadata?.type || "")) || (pi && smsDe.has(pi))) n = "sms";
@@ -3474,32 +3486,36 @@ async function lxUrssafRelever(env, annee) {
       let f = factDe.get(c.id) || (pi && factDe.get(pi)) || null; const ref = id(c.invoice);
       if (!f && ref) f = factId.get(ref) || null;
       if (!f && (ref || (!("invoice" in c) && pi && c.customer && !lxUrssafClient(c)))) { // facture plus ancienne que la liste, ou lien absent de la réponse
-        if (++relectures > 200) classementIncomplet = true;
-        else try {
+        try {
           const lien = ref || id((await lxUrssafLire(env, `invoice_payments?payment[type]=payment_intent&payment[payment_intent]=${encodeURIComponent(pi)}&limit=1`, limite)).data?.[0]?.invoice);
           if (lien) f = factId.get(lien) || await lxUrssafLire(env, `invoices/${encodeURIComponent(lien)}`, limite);
-        } catch (_) { classementIncomplet = true; }
+        } catch (e) { if (e.trop) throw e; classementIncomplet = true; }
       }
+      if (f) factureDe.set(c.id, f);
       if (estAbo(f)) n = "abonnement";
       else if (!f && /^Pack \d+ SMS — Luxyra$/.test(String(c.description || ""))) n = "sms"; // texte écrit par notre serveur à l'achat d'un pack
     }
     nature.set(c.id, n);
   });
   // --- mois par mois
-  const maintenant = Date.now() / 1000, mois = {};
-  cles.forEach((k, i) => { if (bornes[i] <= maintenant) mois[k] = { abonnements: 0, sms: 0, autres: 0, remboursements: 0, litiges: 0, total: 0, nb: 0, detail: [] }; });
-  const ecartes = { nb: 0, montant: 0 }, attente = { nb: 0, montant: 0 }, ouverts = {}, inconnus = [];
+  const maintenant = Date.now() / 1000, parts = {}, test = solde.livemode === false || mvts.some((t) => t.source?.livemode === false);
+  cles.forEach((k) => { parts[k] = { mode: test ? "test" : "live", mois: {}, ecartes: { nb: 0, montant: 0 }, attente: { nb: 0, montant: 0 }, litiges_ouverts: {}, non_reconnus: [], classement_incomplet: classementIncomplet }; });
   for (const t of mvts) {
     if (LX_URSSAF_HORS.includes(t.type)) continue;
-    const i = bornes.findIndex((b, k) => k < 12 && t.created >= b && t.created < bornes[k + 1]), m = mois[cles[i]], montant = Number(t.amount);
+    const i = bornes.findIndex((b, k) => k < cles.length && t.created >= b && t.created < bornes[k + 1]), montant = Number(t.amount), P = parts[cles[i]] || parts[cles[0]];
+    const ecartes = P.ecartes, attente = P.attente, ouverts = P.litiges_ouverts, inconnus = P.non_reconnus;
     const cat = String(t.reporting_category || ""), litige = t.type === "adjustment" && (t.source?.object === "dispute" || /^dispute/.test(cat));
     if (t.type === "adjustment" && !litige && cat === "fee") continue;
     const refCh = refCharge(t), c = refCh ? charges.get(refCh) : null;
     const entree = LX_URSSAF_ENTREES.includes(t.type), sortie = LX_URSSAF_SORTIES.includes(t.type) || (t.type === "adjustment" && cat === "refund_failure");
-    if (!m || !Number.isInteger(montant) || String(t.currency) !== "eur" || !(entree || sortie || litige) || (litige && !t.source?.status)) { inconnus.push({ mois: cles[i] || null, type: String(t.type || ""), montant: Number.isInteger(montant) ? montant : null, devise: String(t.currency || "") }); continue; }
+    if (i < 0 || !Number.isInteger(montant) || String(t.currency) !== "eur" || !(entree || sortie || litige) || (litige && !t.source?.status)) { inconnus.push({ mois: cles[i] || null, type: String(t.type || ""), montant: Number.isInteger(montant) ? montant : null, devise: String(t.currency || "") }); continue; }
+    // lot 2, n° 8 : paiement d'origine introuvable : impossible de savoir s'il s'agissait d'un paiement de Luxyra -> « non reconnu », jamais déduit en silence
+    if ((sortie || litige) && !c && !/^application_fee/.test(t.type)) { inconnus.push({ mois: cles[i], type: String(t.type), montant, devise: String(t.currency), origine_introuvable: true }); continue; }
     if (c && lxUrssafClient(c)) { if (entree) { ecartes.nb++; ecartes.montant += montant; } continue; } // argent d'un établissement
     if (c && c.status === "failed") continue; // paiement échoué : ni l'entrée provisoire, ni sa reprise
-    if (c && c.status === "pending") { if (entree) { attente.nb++; attente.montant += montant; } continue; }
+    const date = entree ? lxUrssafDate(t, c, c && factureDe.get(c.id)) : t.created;
+    if (c && (c.status === "pending" || date > maintenant)) { if (entree) { attente.nb++; attente.montant += montant; } continue; }
+    const cle = date === t.created ? cles[i] : lxParisAujourdhui(new Date(date * 1000)).slice(0, 7), m = P.mois[cle] || lxUrssafVide();
     let genre;
     if (litige) {
       if (t.source.status !== "lost") { // gagné : la reprise et le retour s'annulent ; en cours : signalé, pas encore déduit
@@ -3509,14 +3525,57 @@ async function lxUrssafRelever(env, annee) {
       genre = "litige"; m.litiges += montant;
     } else if (sortie) { genre = "remboursement"; m.remboursements += montant; }
     else { genre = (c && nature.get(c.id)) || "autre"; m[genre === "abonnement" ? "abonnements" : genre === "sms" ? "sms" : "autres"] += montant; }
-    m.total += montant; m.nb++;
+    P.mois[cle] = m; m.total += montant; m.nb++;
     const pi = id(c?.payment_intent) || id(t.source?.payment_intent), sm = c?.metadata?.salon_id || smsDe.get(pi)?.metadata?.salon_id;
-    m.detail.push({ le: new Date(t.created * 1000).toISOString(), genre, sur: genre === "remboursement" || genre === "litige" ? (c && nature.get(c.id)) || null : null, montant,
+    m.detail.push({ le: new Date(date * 1000).toISOString(), genre, sur: genre === "remboursement" || genre === "litige" ? (c && nature.get(c.id)) || null : null, montant,
       qui: parClient[id(c?.customer)] || parId[sm] || c?.billing_details?.name || c?.billing_details?.email || c?.receipt_email || "", libelle: genre === "autre" ? String(c?.description || t.description || "").slice(0, 120) : "",
       paiement: [pi, c?.id].find((v) => /^(pi|ch|py)_[A-Za-z0-9_]+$/.test(String(v || ""))) || null });
   }
-  return { mode: solde.livemode === false || mvts.some((t) => t.source?.livemode === false) ? "test" : "live", annee, mois, incomplet, classement_incomplet: classementIncomplet,
-    ecartes, attente, litiges_ouverts: ouverts, non_reconnus: inconnus.slice(0, 50), non_reconnus_nb: inconnus.length, releve_le: new Date().toISOString() };
+  // mois clos (terminé depuis 3 jours) et sans rien en suspens : il ne changera plus
+  for (const k of cles) { const P = parts[k]; P.clos = Date.now() / 1000 > lxDebutMoisParis(lxUrssafSuivant(k)) + 3 * 86400 && !P.attente.nb && !Object.keys(P.litiges_ouverts).length && !P.non_reconnus.length && !P.classement_incomplet && P.mode === "live"; }
+  return parts;
+}
+// Additionne des relevés partiels ; « cles » : mois à présenter (les autres sont ignorés)
+function lxUrssafReunir(annee, cles, parts) {
+  const maintenant = Date.now() / 1000, mois = {}, R = { nb: 0, montant: 0 }, d = { mode: "live", annee, mois, incomplet: false, classement_incomplet: false, ecartes: { ...R }, attente: { ...R }, litiges_ouverts: {}, non_reconnus: [] };
+  cles.forEach((k) => { if (lxDebutMoisParis(k) <= maintenant) mois[k] = lxUrssafVide(); });
+  for (const k of Object.keys(parts)) {
+    const P = parts[k], dedans = cles.includes(k);
+    if (P.mode !== "live") d.mode = P.mode;
+    if (P.classement_incomplet) d.classement_incomplet = true;
+    for (const c of Object.keys(P.mois)) if (mois[c]) for (const n of Object.keys(mois[c])) mois[c][n] = n === "detail" ? mois[c].detail.concat(P.mois[c].detail) : mois[c][n] + P.mois[c][n];
+    if (!dedans) continue; // décembre de l'année d'avant : lu seulement pour ses prélèvements encaissés en janvier
+    for (const n of ["ecartes", "attente"]) { d[n].nb += P[n].nb; d[n].montant += P[n].montant; }
+    Object.assign(d.litiges_ouverts, P.litiges_ouverts); d.non_reconnus.push(...P.non_reconnus);
+  }
+  for (const c of Object.keys(mois)) mois[c].detail.sort((x, y) => (x.le < y.le ? 1 : x.le > y.le ? -1 : 0));
+  d.non_reconnus_nb = d.non_reconnus.length; d.non_reconnus = d.non_reconnus.slice(0, 50); d.releve_le = new Date().toISOString();
+  return d;
+}
+// Mois de création à lire pour une année : ses mois déjà commencés, plus décembre de l'année d'avant (prélèvement lancé en décembre, encaissé en janvier)
+function lxUrssafMoisALire(annee) {
+  const cour = lxParisAujourdhui().slice(0, 7), l = annee > LX_URSSAF_PREMIERE ? [`${annee - 1}-12`] : [];
+  for (let i = 1; i <= 12; i++) { const k = `${annee}-${String(i).padStart(2, "0")}`; if (k <= cour) l.push(k); }
+  return l;
+}
+async function lxUrssafRelever(env, annee) {
+  const cles = Array.from({ length: 12 }, (_, i) => `${annee}-${String(i + 1).padStart(2, "0")}`), aLire = lxUrssafMoisALire(annee), parts = {};
+  aLire.forEach((k) => { if (_lxUrssafClos.has(k)) parts[k] = _lxUrssafClos.get(k); });
+  const reste = aLire.filter((k) => !parts[k]);
+  if (reste.length) { // du premier mois manquant au dernier, en une lecture (les mois clos sont presque toujours les premiers)
+    const suite = aLire.slice(aLire.indexOf(reste[0])), limite = { fin: Date.now() + 25000, reste: LX_URSSAF_APPELS };
+    const lus = await lxUrssafTranche(env, lxDebutMoisParis(suite[0]), lxDebutMoisParis(lxUrssafSuivant(suite[suite.length - 1])), suite, limite);
+    for (const k of suite) { parts[k] = lus[k]; if (lus[k].clos) _lxUrssafClos.set(k, lus[k]); }
+  }
+  return lxUrssafReunir(annee, cles, parts);
+}
+// Un mois, ou un morceau de mois (k-ième sur n) : relevé partiel, additionné par le panneau
+async function lxUrssafMorceau(env, mois, k, n) {
+  if (_lxUrssafClos.has(mois)) return { part: _lxUrssafClos.get(mois), entier: true };
+  const a = lxDebutMoisParis(mois), b = lxDebutMoisParis(lxUrssafSuivant(mois)), borne = (i) => a + Math.floor((b - a) * i / n);
+  const p = (await lxUrssafTranche(env, borne(k), borne(k + 1), [mois], { fin: Date.now() + 25000, reste: LX_URSSAF_APPELS }))[mois];
+  if (n === 1 && p.clos) _lxUrssafClos.set(mois, p);
+  return { part: p, entier: n === 1 };
 }
 // Paiement d'un client d'établissement passé par le compte de Luxyra puis reversé (ancien circuit, avant les paiements directs)
 function lxUrssafClient(c) { return !!(c.transfer_data?.destination || c.destination || c.transfer); }
@@ -3540,6 +3599,17 @@ async function handleAdminStripe(request, env) {
     if (op === "urssaf") {
       const annee = Number(b.annee), courante = Number(lxParisAujourdhui().slice(0, 4));
       if (!Number.isInteger(annee) || annee < LX_URSSAF_PREMIERE || annee > courante) return jsonResponse({ error: "Année non disponible" }, 400);
+      const trop = (e) => jsonResponse({ error: "Les encaissements sont trop nombreux pour être lus en une fois. Rechargez la page.", decouper: true }, 409);
+      if (b.mois !== undefined) { // lot 2, n° 7 : un mois, ou un morceau de mois
+        const mois = String(b.mois), n = b.morceaux === undefined ? 1 : Number(b.morceaux), k = b.morceau === undefined ? 0 : Number(b.morceau);
+        if (!lxUrssafMoisALire(annee).includes(mois) || ![1, 2, 4, 8, 16, 32].includes(n) || !Number.isInteger(k) || k < 0 || k >= n) return jsonResponse({ error: "Mois non disponible" }, 400);
+        try { return jsonResponse({ ok: true, annee, a_lire: lxUrssafMoisALire(annee), ...(await lxUrssafMorceau(env, mois, k, n)), releve_le: new Date().toISOString() }); }
+        catch (e) {
+          if (e.trop) return trop(e);
+          try { await reportWorkerError(env, "admin:stripe-urssaf", e, { annee, mois }, "warning"); } catch (_) {}
+          return jsonResponse({ error: "Les encaissements n'ont pas pu être lus chez Stripe. Réessayez dans quelques minutes." }, 502);
+        }
+      }
       const garde = _lxUrssafCache.get(annee);
       if (garde && Date.now() - garde.at < (b.actualiser === true ? 10000 : LX_URSSAF_DUREE)) return jsonResponse({ ok: true, ...garde.data });
       try {
@@ -3547,6 +3617,7 @@ async function handleAdminStripe(request, env) {
         if (!data.incomplet && !data.classement_incomplet) _lxUrssafCache.set(annee, { at: Date.now(), data }); else _lxUrssafCache.delete(annee);
         return jsonResponse({ ok: true, ...data });
       } catch (e) {
+        if (e.trop) return trop(e);
         try { await reportWorkerError(env, "admin:stripe-urssaf", e, { annee }, "warning"); } catch (_) {}
         return jsonResponse({ error: "Les encaissements n'ont pas pu être lus chez Stripe. Réessayez dans quelques minutes." }, 502);
       }
