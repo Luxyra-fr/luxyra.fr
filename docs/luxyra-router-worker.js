@@ -1411,6 +1411,11 @@ async function lxWebhookTraiter(request, env) {
           if (Number(data.amount_paid || 0) > 0 && await lxTraceStripeUneFois(env, "PAIEMENT_COMPTE_SUSPENDU", salonId, `${saEur(data.amount_paid)} € reçus (facture ${data.number || data.id || "?"}) : compte laissé suspendu`, data.id || event.id)) {
             try { await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rpc/notify_admins`, { method: "POST", headers: _sbHeaders(env), body: JSON.stringify({ p_event_type: "payment_failed", p_title: "Paiement reçu d'un compte suspendu", p_body: `${_avantPaiement.nom || "Établissement"} : ${saEur(data.amount_paid)} €. Le compte reste suspendu ; mettez la facturation en pause ou réactivez-le.`, p_url: "/admin.html?tab=revenus&sub=stripe", p_payload: {} }) }); } catch (_) {}
           }
+        } else if (await lxAbonnementTermine(env, _avantPaiement, subId)) {
+          // 28/12/2026 (lot 2) : paiement arrivé APRÈS la résiliation : le statut ne change pas ; noté une fois au journal et signalé
+          if (Number(data.amount_paid || 0) > 0 && await lxTraceStripeUneFois(env, "PAIEMENT_ABONNEMENT_TERMINE", salonId, `${saEur(data.amount_paid)} € reçus (facture ${data.number || data.id || "?"}) pour un abonnement déjà terminé : statut du compte inchangé (${_avantPaiement.status})`, data.id || event.id)) {
+            try { await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rpc/notify_admins`, { method: "POST", headers: _sbHeaders(env), body: JSON.stringify({ p_event_type: "payment_failed", p_title: "Paiement reçu après la fin d'un abonnement", p_body: `${_avantPaiement.nom || "Établissement"} : ${saEur(data.amount_paid)} €. Le compte n'est pas rouvert ; vérifiez dans Stripe s'il faut rembourser.`, p_url: "/admin.html?tab=revenus&sub=stripe", p_payload: {} }) }); } catch (_) {}
+          }
         } else await lxEcrireEtablissement(env, salonId, { status: "active", past_due_since: null });
 
         // === BONUS 150 SMS one-shot au 1er paiement Pro (LIVE uniquement) ===
@@ -1562,6 +1567,12 @@ async function lxWebhookTraiter(request, env) {
         // Marquer past_due + horodater (sert au cron de relance + suspension auto)
         // 26/12/2026 (n° 6) : un compte suspendu par l'administration ne redevient pas « impayé » (l'impayé garde l'accès à l'application)
         const _avantEchec = await lxLireEtablissement(env, pfSalonId);
+        // 28/12/2026 (lot 2) : un compte résilié ou fermé n'est jamais rouvert par un échec (« impayé » garde l'accès), ni un compte dont
+        // l'abonnement en cours est un autre. Pas de relance par e-mail : l'abonnement est terminé.
+        if (_avantEchec && (_avantEchec.status === "cancelled" || await lxAbonnementTermine(env, _avantEchec, subId, true))) {
+          await lxTraceStripeUneFois(env, "ECHEC_ABONNEMENT_TERMINE", pfSalonId, `Paiement refusé (facture ${data.number || data.id || "?"}) pour un abonnement terminé ou pas encore actif : statut du compte inchangé (${_avantEchec.status})`, data.id || event.id);
+          break;
+        }
         if (!lxSuspenduParAdmin(_avantEchec)) await lxEcrireEtablissement(env, pfSalonId, {
           status: "past_due",
           past_due_since: new Date().toISOString()
@@ -1615,6 +1626,9 @@ async function lxWebhookTraiter(request, env) {
           console.log(`[ignored] subscription.updated pour ${data.id} ≠ sub active ${salon.stripe_subscription_id} du salon ${salonId}`);
           break;
         }
+        // 28/12/2026 (lot 2) : compte résilié : une modification renvoyée en retard ne lui rend ni forfait ni site (un réabonnement passe par
+        // checkout.session.completed)
+        if (salon && salon.status === "cancelled") break;
         // FIX 2026-10-09 : le prix Fondateur est un forfait Pro (avant : il repassait le salon en Essentiel
         // à chaque évènement Stripe). Un prix inconnu ne change plus le forfait.
         const newPlan = (priceId === CONFIG.PRICE_PRO || priceId === CONFIG.PRICE_PRO_FOUNDER) ? "pro"
@@ -2866,8 +2880,8 @@ function saPlanDuPrix(priceId) {
   return "autre";
 }
 async function saListe(env, chemin, max = 500, compte = null) {
-  const out = []; let after = null;
-  for (let i = 0; i < 10 && out.length < max; i++) {
+  const out = []; let after = null; // 28/12/2026 (lot 2) : « max » est respecté (avant : 10 pages au plus, soit 1 000 lignes, sans le dire)
+  for (let i = 0; i < Math.ceil(max / 100) && out.length < max; i++) {
     const sep = chemin.includes("?") ? "&" : "?";
     const r = await stripeAPI(env, `${chemin}${sep}limit=100${after ? "&starting_after=" + after : ""}`, null, "GET", compte);
     if (!r || !Array.isArray(r.data)) { if (r && r.error) throw new Error(r.error.message || "Stripe"); break; }
@@ -2878,14 +2892,28 @@ async function saListe(env, chemin, max = 500, compte = null) {
   }
   return out;
 }
+// 28/12/2026 (lot 2) : abonnements en cours seulement, toutes les pages : les abonnements terminés, de plus en plus nombreux, ne sont pas relus.
+// Un abonnement qui change d'état pendant la lecture n'est compté qu'une fois.
+const SA_ABOS_MAX = 5000;
+async function saAbonnementsEnCours(env) {
+  const l = await Promise.all(["active", "past_due", "trialing", "unpaid"].map((st) => saListe(env, `subscriptions?status=${st}&expand[]=data.discounts`, SA_ABOS_MAX)));
+  const vus = new Map(); l.forEach((x) => x.forEach((s) => vus.set(s.id, s)));
+  const out = [...vus.values()]; out.incomplet = l.some((x) => x.incomplet);
+  return out;
+}
 async function saSalons(env) {
   const r = await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/salons?select=id,nom,plan,status,is_free,is_founder,stripe_customer_id,stripe_subscription_id,stripe_connect_id,stripe_connect_status`, { headers: _sbHeaders(env) });
   return r.ok ? await r.json() : [];
 }
 async function saSalonsLus(env) { // 27/12/2026 (m3) : null si la liste n'a pas pu être lue (saSalons rend une liste vide)
   try {
-    const r = await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/salons?select=id,nom,plan,status,is_free,is_founder,stripe_customer_id,stripe_subscription_id,stripe_connect_id,stripe_connect_status`, { headers: _sbHeaders(env) });
-    const j = r.ok ? await r.json() : null; return Array.isArray(j) ? j : null;
+    const tous = []; // 28/12/2026 (lot 2) : par pages de 1 000, plafond d'une réponse de la base
+    for (let i = 0; i < 20; i++) {
+      const r = await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/salons?select=id,nom,plan,status,is_free,is_founder,stripe_customer_id,stripe_subscription_id,stripe_connect_id,stripe_connect_status&order=id&limit=1000&offset=${i * 1000}`, { headers: _sbHeaders(env) });
+      const j = r.ok ? await r.json() : null; if (!Array.isArray(j)) return null;
+      tous.push(...j); if (j.length < 1000) return tous;
+    }
+    return null;
   } catch (_) { return null; }
 }
 async function saLog(env, action, salonId, details) {
@@ -2927,19 +2955,23 @@ async function saRemisesCompleter(env, subs) {
   }
   return illisibles;
 }
+// 28/12/2026 (lot 2) : durée d'une période de facturation, en mois (trimestre = 3, année = 12), pour ramener chaque montant au mois
+function saMoisParPeriode(p) {
+  const n = Math.max(1, Number(p?.recurring?.interval_count) || 1);
+  return n * ({ year: 12, week: 12 / 52, day: 12 / 365 }[p?.recurring?.interval] || 1);
+}
 function saMontantMensuel(sub) {
   let t = 0;
+  const periode = saMoisParPeriode(sub.items?.data?.[0]?.price);
   for (const it of (sub.items?.data || [])) {
-    const p = it.price || {}; const q = Number(it.quantity || 1);
-    let m = Number(p.unit_amount || 0) * q;
-    if (p.recurring?.interval === "year") m = m / 12;
-    t += m;
+    const p = it.price || {}; const q = it.quantity == null ? 1 : Number(it.quantity);
+    t += Number(p.unit_amount ?? p.unit_amount_decimal ?? 0) * q / saMoisParPeriode(p);
   }
   for (const d of saRemises(sub)) {
     const c = saCouponDe(d) || {};
     if (d.end && d.end * 1000 < Date.now()) continue;
     if (c.percent_off) t = t * (1 - c.percent_off / 100);
-    else if (c.amount_off) t = Math.max(0, t - c.amount_off);
+    else if (c.amount_off) t = Math.max(0, t - c.amount_off / periode); // remise en euros : par facture
   }
   return t;
 }
@@ -2978,6 +3010,7 @@ async function lxRevenuCalculer(env, subs, salons) {
   let erreur = "";
   if (!salons) erreur = "liste des établissements illisible, revenu mensuel non calculé";
   else { const n = await saRemisesCompleter(env, subs); if (n) erreur = `remise illisible chez Stripe pour ${n} abonnement(s), revenu mensuel non calculé`; }
+  if (!erreur && subs && subs.incomplet) erreur = `plus de ${SA_ABOS_MAX.toLocaleString("fr-FR")} abonnements chez Stripe, liste lue en partie, revenu mensuel non calculé`;
   const r = lxRevenuMensuel(subs, salons || []);
   return erreur ? { total: null, avant_remise: null, abonnements: null, impayes: null, erreur, pauses: r.pauses } : r;
 }
@@ -3498,7 +3531,7 @@ async function handleAdminStripe(request, env) {
 
     // 26/12/2026 (n° 18) : revenu mensuel seul (lecture seule), pour « Aujourd'hui » et « Revenus »
     if (op === "revenu") {
-      const [subsR, salonsR] = await Promise.all([saListe(env, "subscriptions?status=all&expand[]=data.discounts", 1000), saSalonsLus(env)]);
+      const [subsR, salonsR] = await Promise.all([saAbonnementsEnCours(env), saSalonsLus(env)]);
       const revenu = await lxRevenuCalculer(env, subsR, salonsR);
       return jsonResponse({ ok: !revenu.erreur, revenu, releve_le: new Date().toISOString() });
     }
@@ -3522,7 +3555,7 @@ async function handleAdminStripe(request, env) {
     if (op === "overview") {
       const [balance, subs, payouts, disputes, openInv, salons, whs, direct] = await Promise.all([
         stripeAPI(env, "balance", null, "GET"),
-        saListe(env, "subscriptions?status=all&expand[]=data.discounts", 1000),
+        saListe(env, "subscriptions?status=all&expand[]=data.discounts", SA_ABOS_MAX),
         stripeAPI(env, "payouts?limit=12", null, "GET"),
         stripeAPI(env, "disputes?limit=50", null, "GET"),
         stripeAPI(env, "invoices?status=open&limit=50", null, "GET"),
@@ -3548,7 +3581,8 @@ async function handleAdminStripe(request, env) {
         const pid = s.items?.data?.[0]?.price?.id;
         compte[saPlanDuPrix(pid)]++;
       }
-      const revenu = await lxRevenuCalculer(env, subs, salons);
+      // 28/12/2026 (lot 2) : liste coupée (abonnements terminés compris) : le revenu mensuel est calculé sur les seuls abonnements en cours
+      const revenu = await lxRevenuCalculer(env, subs.incomplet ? await saAbonnementsEnCours(env) : subs, salons);
       const eur = (arr) => (arr || []).filter((x) => x.currency === "eur").reduce((a, x) => a + x.amount, 0);
       const litiges = (disputes?.data || []).filter((d) => ["needs_response", "warning_needs_response", "under_review", "warning_under_review"].includes(d.status)).map((d) => ({
         id: d.id, montant: saEur(d.amount), raison: d.reason, statut: d.status,
@@ -3566,7 +3600,7 @@ async function handleAdminStripe(request, env) {
         paiements_clientes: { charges_directes: !!direct, webhook_connect: whConnect, dernier_evenement: dernierConnect,
           webhooks: (whs?.data || []).map((w) => ({ url: w.url, statut: w.status, evenements: (w.enabled_events || []).length, liste: (w.enabled_events || []).slice(0, 12) })) },
         solde: { disponible: saEur(eur(balance?.available)), en_attente: saEur(eur(balance?.pending)) },
-        abonnements: { actifs, impayes, fin_de_periode: finPeriode, nouveaux_mois: nouveaux, departs_mois: departs, par_forfait: compte, mrr: revenu.total }, revenu,
+        abonnements: { actifs, impayes, fin_de_periode: finPeriode, nouveaux_mois: nouveaux, departs_mois: departs, par_forfait: compte, mrr: revenu.total, incomplet: !!subs.incomplet }, revenu,
         virements: (payouts?.data || []).map((p) => ({ id: p.id, montant: saEur(p.amount), statut: p.status, arrivee: new Date(p.arrival_date * 1000).toISOString().slice(0, 10) })),
         litiges, factures_impayees: factures,
         salons_connect: (salons || []).filter((s) => s.stripe_connect_id).map((s) => ({ id: s.id, nom: s.nom, statut: s.stripe_connect_status })),
@@ -5623,8 +5657,15 @@ async function updateSalonPlan(env, salonId, plan, subscriptionId, customerId) {
   let _nouveau = null;
   try { _nouveau = await stripeAPI(env, `subscriptions/${encodeURIComponent(subscriptionId)}`, null, "GET"); } catch (_) { _nouveau = null; }
   const _nouveauLu = !!(_nouveau && !_nouveau.error && _nouveau.id);
+  // 28/12/2026 (lot 2) : compte résilié et abonnement illisible : impossible de distinguer un réabonnement d'un renvoi ancien -> Stripe renvoie l'évènement
+  if (!_nouveauLu && salon && salon.status === "cancelled" && !lxStripeAbsent(_nouveau)) throw lxARejouer(`Abonnement ${subscriptionId} illisible chez Stripe, compte résilié : rien n'est modifié`);
   if (_nouveauLu && (_nouveau.status === "canceled" || _nouveau.status === "incomplete_expired")) {
     await reportWorkerError(env, "worker:abonnement-double", new Error("Évènement de paiement ignoré : l'abonnement " + subscriptionId + " est déjà « " + _nouveau.status + " » (rejeu ou doublon déjà traité)"), { salon_id: salonId, subscription: subscriptionId }, "warning");
+    return false;
+  }
+  // 28/12/2026 (lot 2) : page de paiement ouverte avant une fermeture définitive : l'établissement reste fermé
+  if (salon && salon.ferme_le) {
+    await reportWorkerError(env, "worker:stripe-activation", new Error("Abonnement payé par un établissement fermé définitivement : l'arrêter et le rembourser dans Stripe"), { salon_id: salonId, subscription: subscriptionId, plan }, "critical");
     return false;
   }
   try {
@@ -5688,6 +5729,21 @@ async function lxEcrireEtablissement(env, salonId, champs) {
   if (r && r.ok) return;
   if (!r || r.status >= 500 || r.status === 429) throw lxARejouer(`Établissement ${salonId} non mis à jour (HTTP ${r ? r.status : "réseau"})`);
   await reportWorkerError(env, "worker:stripe-webhook", new Error(`Établissement non mis à jour : refus de la base (HTTP ${r.status})`), { salon_id: salonId, champs: Object.keys(champs) }, "critical");
+}
+// 28/12/2026 (lot 2) : l'évènement concerne-t-il un abonnement TERMINÉ ? Un paiement ou un échec arrivé après la résiliation ne doit pas
+// rouvrir le compte. Lu chez Stripe seulement en cas de doute (compte résilié, ou abonnement différent de celui du compte) : un
+// réabonnement volontaire a un abonnement vivant, il continue de rouvrir le compte. Stripe illisible -> évènement renvoyé, rien n'est décidé.
+function lxStripeAbsent(r) { return !!(r && r.error && (String(r.error.code || "") === "resource_missing" || Number(r.error.http_status) === 404)); }
+async function lxAbonnementTermine(env, salon, subId, echec) {
+  if (!salon) return false;
+  if (salon.ferme_le) return true;
+  const autre = !!(subId && salon.stripe_subscription_id && salon.stripe_subscription_id !== subId);
+  if (salon.status !== "cancelled" && !autre) return false; // cas normal : comportement inchangé, aucune lecture en plus
+  if (!subId) return true; // compte résilié, facture sans abonnement
+  const s = await stripeAPI(env, `subscriptions/${encodeURIComponent(subId)}`, null, "GET").catch(() => null);
+  if (s && s.id === subId) return echec ? !["active", "trialing", "past_due"].includes(String(s.status)) : ["canceled", "incomplete_expired"].includes(String(s.status)); // un échec ne compte que pour un abonnement déjà en route
+  if (lxStripeAbsent(s)) return true;
+  throw lxARejouer(`Abonnement ${subId} illisible chez Stripe : rien n'est modifié`);
 }
 // 27/12/2026 (m2) : une seule trace par objet Stripe, même si l'évènement est renvoyé. Rend true si la trace vient d'être écrite.
 // Garantie par la base (index unique action + cible, 3_suspension_retour_essai.sql) ; lecture préalable et mémoire en complément.
