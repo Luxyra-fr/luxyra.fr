@@ -452,7 +452,7 @@ function lxBandeauReplier(replie, init){
 }
 function lxAttEdOuvrir(){
   var txt=lxAtt.volet1(new Date());
-  var _m=lxMfaModale('<h2 style="color:var(--gold);margin:0 0 6px">Attestation de conformité de la caisse — volet 1 (éditeur)</h2><div style="font-size:12px;color:var(--text2);margin-bottom:8px">Modèle officiel BOI-LETTRE-000242. Version '+saEsc(LX_ATT.versionMajeure)+' (logiciel '+saEsc(LX_ATT.versionLogiciel)+'). Une fois signé, ce texte ne peut plus être modifié.</div>'+
+  var _m=lxMfaModale('<h2 style="font:600 20px/1.25 var(--titre);margin:0 0 6px">Attestation de conformité de la caisse, volet 1 (éditeur)</h2><div style="font-size:12px;color:var(--text2);margin-bottom:8px">Modèle officiel BOI-LETTRE-000242. Version '+saEsc(LX_ATT.versionMajeure)+' (logiciel '+saEsc(LX_ATT.versionLogiciel)+'). Une fois signé, ce texte ne peut plus être modifié.</div>'+
     '<div style="text-align:left;max-height:50vh;overflow:auto;font-size:14px;line-height:1.55;background:var(--bg3);border-radius:10px;padding:12px">'+saEsc(txt).split("\n\n").map(function(x){return '<p style="margin:0 0 10px">'+x+'</p>';}).join('')+'</div>'+
     '<input id="lxAttEdNom" value="'+saEsc(LX_ATT.editeur.representant)+'" style="width:100%;margin-top:10px">'+
     '<label style="min-height:44px;display:flex;gap:8px;text-align:left;font-size:12px;margin-top:8px"><input type="checkbox" id="lxAttEdOk"> Je suis le représentant légal de l’éditeur et je signe électroniquement ce volet 1.</label>'+
@@ -3428,7 +3428,7 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
       +'<th style="text-align:left;padding:9px 12px;color:var(--text3);font-size:12px">Sévérité</th>'
       +'<th style="text-align:left;padding:9px 12px;color:var(--text3);font-size:12px">Source</th>'
       +'<th style="text-align:left;padding:9px 12px;color:var(--text3);font-size:12px">Message</th>'
-      +'<th style="text-align:left;padding:9px 12px;color:var(--text3);font-size:12px">Path</th>'
+      +'<th style="text-align:left;padding:9px 12px;color:var(--text3);font-size:12px">Adresse</th>'
       +'<th style="text-align:right;padding:9px 12px;color:var(--text3);font-size:12px">Quand</th>'
       +'</tr></thead><tbody>';
     var sevColors = { critical:'var(--red)', error:'var(--orange)', warning:'var(--orange)' };
@@ -3458,12 +3458,12 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
     h+='<div style="background:var(--bg2);border:1px solid var(--border);border-radius:12px;overflow:hidden">';
     h+='<table style="width:100%;border-collapse:collapse;font-size:12px">';
     h+='<thead style="background:var(--bg3)"><tr>'
-      +'<th style="text-align:left;padding:8px 12px;color:var(--text3);font-size:12px">REQUÊTE</th>'
+      +'<th style="text-align:left;padding:8px 12px;color:var(--text3);font-size:12px">Opération</th>'
       +'<th style="text-align:center;padding:8px 12px;color:var(--text3);font-size:12px">Appels</th>'
-      +'<th style="text-align:right;padding:8px 12px;color:var(--text3);font-size:12px">MOY (ms)</th>'
+      +'<th style="text-align:right;padding:8px 12px;color:var(--text3);font-size:12px">Moyenne (ms)</th>'
       +'<th style="text-align:right;padding:8px 12px;color:var(--text3);font-size:12px">Maximum (ms)</th>'
-      +'<th style="text-align:right;padding:8px 12px;color:var(--text3);font-size:12px">TOTAL (ms)</th>'
-      +'<th style="text-align:right;padding:8px 12px;color:var(--text3);font-size:12px">% DB</th>'
+      +'<th style="text-align:right;padding:8px 12px;color:var(--text3);font-size:12px">Total (ms)</th>'
+      +'<th style="text-align:right;padding:8px 12px;color:var(--text3);font-size:12px">Part du temps</th>'
       +'</tr></thead><tbody>';
     slowQueries.forEach(function(q){
       var meanColor = q.mean_ms > 1000 ? 'var(--red)' : (q.mean_ms > 500 ? 'var(--orange)' : 'var(--orange)');
@@ -3693,7 +3693,7 @@ function rLegalPage(){
   return h;
 }
 function rSystemPage(){
-  var h='<div class="topbar"><h1>Système <span>État des services</span> <button class="tb-btn" data-lx-click="loadSystemHealth()" style="margin-left:12px">'+lxIc('relire')+'Actualiser</button></h1></div>';
+  var h='<div class="topbar"><h1>Système <span>État des services</span></h1><button type="button" class="tb-btn" data-lx-click="loadSystemHealth()">'+lxIc('relire')+'Actualiser</button></div>';
   h+='<div id="systemHealthBox"><div style="padding:30px;text-align:center;color:var(--text3)">Chargement…</div></div>';
   setTimeout(loadSystemHealth, 50);
   return h;
@@ -3766,7 +3766,7 @@ async function loadSystemHealth(){
 
     html += '<div style="margin-top:14px;padding:10px 14px;background:rgba(212,168,67,.06);border:1px solid rgba(212,168,67,.2);border-radius:8px;font-size:12px;color:var(--text3)">';
     html += 'État vérifié automatiquement toutes les 30 minutes. ';
-    html += 'Cliquer <strong>'+lxIc('relire')+'Actualiser</strong> pour relire l\'état actuel.';
+    html += 'Touchez « Actualiser » pour relire l’état actuel.';
     html += '</div>';
 
     box.innerHTML = html;
@@ -5151,7 +5151,7 @@ async function smsChargerRevenus(d){
     if(reel && m===depuis) nbs=Math.max(nbs, Number(envois[m])||0);
     var cout=C.cout!=null?nbs*C.cout:null, marge=cout!=null?p.eur-cout:null;
     T.eur+=p.eur; T.nb+=p.nb; T.sms+=nbs; if(cout!=null) T.cout+=cout;
-    h+='<tr><td>'+lxMois(m)+'</td><td>'+(p.nb?saEsc(p.nb)+' ('+saEsc(p.sms)+' SMS)':'—')+'</td><td>'+saE(p.eur)+'</td><td>'+nbs+(reel?'':' <span title="avant le 09/10/2026 : nombre de messages, un message long a pu compter double" style="color:var(--text2)">environ</span>')+'</td><td>'+(cout!=null?saE(cout):'?')+'</td><td style="font-weight:800;color:'+(marge==null?'inherit':marge<0?'var(--red)':'var(--green)')+'">'+(marge!=null?saE(marge):'?')+'</td></tr>';
+    h+='<tr><td>'+lxMois(m)+'</td><td>'+(p.nb?saEsc(p.nb)+' ('+saEsc(p.sms)+' SMS)':'—')+'</td><td>'+saE(p.eur)+'</td><td>'+(reel?'':'<span title="avant le 09/10/2026 : nombre de messages, un message long a pu compter double" style="color:var(--text2)">environ</span> ')+lxNb(nbs)+'</td><td>'+(cout!=null?saE(cout):'?')+'</td><td style="font-weight:800;color:'+(marge==null?'inherit':marge<0?'var(--red)':'var(--green)')+'">'+(marge!=null?saE(marge):'?')+'</td></tr>';
   });
   var mT=C.cout!=null?T.eur-T.cout:null;
   h+='<tr style="font-weight:900"><td>Total</td><td>'+T.nb+'</td><td>'+saE(T.eur)+'</td><td>'+T.sms+'</td><td>'+(C.cout!=null?saE(T.cout):'?')+'</td><td style="color:'+(mT==null?'inherit':mT<0?'var(--red)':'var(--green)')+'">'+(mT!=null?saE(mT):'?')+'</td></tr></table></div>';
@@ -5205,7 +5205,7 @@ function brevoRendu(){
   var T={free:"Gratuit",payAsYouGo:"Crédits e-mail à la consommation",subscription:"Abonnement e-mail",reseller:"Revendeur"};
   var ep=d.emailPlans||[];
   h+='<div style="font-size:12px;margin-bottom:6px"><b>Abonnement e-mail :</b> '+(ep.length?ep.map(function(p){
-    return saEsc(T[p.type]||p.type)+' : <b>'+(p.credits==null?'?':saEsc(nf(p.credits)))+'</b>'+(p.creditsType?' <span style="color:var(--text3)">('+saEsc(p.creditsType)+')</span>':'')+(p.endDate?' <span style="color:var(--text3)">jusqu\'au '+saEsc(saD(p.endDate))+'</span>':'');
+    return saEsc(T[p.type]||p.type)+' : <b>'+(p.credits==null?'?':saEsc(nf(p.credits)))+'</b>'+(p.creditsType?' <span style="color:var(--text3)">('+saEsc({sendLimit:'envois par jour',payAsYouGo:'à la consommation'}[p.creditsType]||p.creditsType)+')</span>':'')+(p.endDate?' <span style="color:var(--text3)">jusqu\'au '+saEsc(saD(p.endDate))+'</span>':'');
   }).join(' · '):'<span style="color:var(--text3)">aucun abonnement e-mail indiqué</span>')+'</div>';
   var a=d.account||{};
   h+='<div style="font-size:12px;color:var(--text3)">Compte Brevo : '+saEsc(a.companyName||"—")+' · '+saEsc(a.email||"—")
