@@ -76,8 +76,8 @@
       el.innerHTML='<div class="sub">Confirmation du paiement…</div>';
       var fin={}; try{ fin=await (await fetch("/api/stripe/acompte-finalize",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({session_id:p.get("session_id"),rdv_id:d.rdv_id})})).json(); }catch(e){}
       // 28/12/2026 (7.0.16) : paiement reçu mais non enregistré (équipe prévenue), ou déjà remboursé -> la phrase du serveur, jamais le bouton « Payer »
-      if(fin&&(fin.a_traiter||fin.rembourse)){ history.replaceState({},"","/acompte.html?t="+encodeURIComponent(t)); aTraiter(fin.error); return; }
-      if(fin&&fin.en_cours){ aTraiter(fin.error); return; } // adresse gardée : recharger la page fait un nouvel essai
+      if(fin&&(fin.code==="paiement_a_traiter"||fin.code==="paiement_rembourse")){ history.replaceState({},"","/acompte.html?t="+encodeURIComponent(t)); aTraiter(fin.error); return; }
+      if(fin&&fin.code==="paiement_en_cours"){ aTraiter(fin.error); return; } // adresse gardée : recharger la page fait un nouvel essai
       d=await charger(); if(!d) return;
       history.replaceState({},"","/acompte.html?t="+encodeURIComponent(t));
     }

@@ -312,6 +312,8 @@ async function finalizeCheckoutReturn(token, sessionId){
       body:JSON.stringify({token:token, session_id:sessionId})
     });
     var data=await r.json().catch(function(){ return {}; });
+    // 28/12/2026 (7.0.16) : alerte pas encore écrite -> phrase du serveur (adresse gardée : recharger la page fait un nouvel essai)
+    if(data && data.code==="paiement_en_cours"){ lxPaiementATraiter(data.error); return; }
     // 2026-10-14 audit : 202 = paiement reçu, confirmation en cours (webhook Stripe) ; 5xx avec
     // paiement_recu = paiement reçu mais enregistrement à reprendre -> on attend la confirmation.
     if(r.status===202 || (r.status>=500 && data && data.paiement_recu)){
@@ -391,6 +393,9 @@ function lxAttendreConfirmation(token, sessionId){
           var f=await fetch("/api/rdv-demande/finalize",{ method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({token:token, session_id:sessionId}) });
           var fd=await f.json().catch(function(){ return {}; });
           if(f.status===200 && fd && fd.ok){ _lxAttente=null; await fetchProposal(); return; }
+          // 28/12/2026 (7.0.16) : paiement non enregistré ou remboursé -> la phrase du serveur, jamais « elle vous parviendra par e-mail »
+          if(fd && fd.code==="paiement_rembourse"){ _lxAttente=null; renderV2Rembourse(fd.error); return; }
+          if(fd && (fd.code==="paiement_a_traiter"||fd.code==="paiement_en_cours")){ _lxAttente=null; lxPaiementATraiter(fd.error); return; }
         }catch(_){}
       }
       _lxAttente=null; renderAttenteExpiree(); return;
