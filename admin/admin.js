@@ -1594,7 +1594,7 @@ var CHAT_MSGS=[], CHAT_NOTES=[], CHAT_DRAFT={}, CHAT_NOTE_MODE=false, CHAT_FICHI
     CHAT_PRO_ECRIT=0, CHAT_PRO_LU=null, CHAT_PRO_PRESENT=false, CHAT_TYPING_ENVOYE=0, CHAT_CTX={}, CHAT_URLS={}, CHAT_RT_TYPES=null,
     CHAT_STATS=null, CHAT_RECH=null, CHAT_MOBILE_CTX=false, CHAT_URL_CONV_LU=false, CHAT_AC={liste:[],i:0,ouvert:false};
 var CHAT_TYPES_OK={"image/png":"png","image/jpeg":"jpg","image/webp":"webp","application/pdf":"pdf"};
-var CHAT_FILTRES=[['nonlus','Non lus'],['escalades','Escaladés'],['ouverts','Ouverts'],['attente','En attente du pro'],['resolus','Résolus'],['tous','Tous']];
+var CHAT_FILTRES=[['nonlus','Non lus'],['escalades','Transmis par l’assistant'],['ouverts','Ouverts'],['attente','En attente de l’établissement'],['resolus','Résolus'],['tous','Tous']];
 
 async function loadChatConvs(){
   if(!_sb||!_online)return;
@@ -1628,19 +1628,19 @@ function chatListeVisible(){
 }
 function chatStatutBadge(c){
   if(!c) return '';
-  var m={open:['Ouvert','var(--orange)'],waiting:['En attente du pro','var(--blue)'],resolved:['Résolu','var(--text3)']}[c.status]||[c.status,'var(--text3)'];
-  return '<span style="font-size:12px;padding:1px 7px;border-radius:8px;border:1px solid '+m[1]+';color:'+m[1]+';white-space:nowrap">'+saEsc(m[0])+'</span>';
+  var m={open:['Ouvert','orange'],waiting:['En attente de l’établissement','blue'],resolved:['Résolu','gris']}[c.status]||[c.status,'gris'];
+  return '<span class="badge badge-'+m[1]+'">'+saEsc(m[0])+'</span>';
 }
-function chatDuree(min){ if(min==null||isNaN(min)) return '—'; min=Number(min); if(min<60) return Math.round(min)+' min'; if(min<1440) return (Math.round(min/6)/10)+' h'; return (Math.round(min/144)/10)+' j'; }
+function chatDuree(min){ if(min==null||isNaN(min)) return '—'; min=Number(min); if(min<60) return Math.round(min)+'\u00a0min'; if(min<1440) return lxNb(Math.round(min/6)/10,1)+'\u00a0h'; return lxNb(Math.round(min/144)/10,1)+'\u00a0j'; }
 function chatDepuis(d){ if(!d) return '—'; return chatDuree((Date.now()-new Date(d).getTime())/60000); }
 
 function rChat(){
   var vue=window.CHAT_VUE||'boite';
-  var h='<div class="topbar"><h1>Support <span>boîte de réception</span></h1><div style="display:flex;gap:6px;flex-wrap:wrap">';
-  [['boite','Boîte'],['types','Réponses types'],['revue','Revue du bot'],['stats','Statistiques']].forEach(function(t){
-    h+='<button class="tb-btn'+(vue===t[0]?' primary':'')+'" data-lx-click="chatVue(\''+saJs(t[0])+'\')">'+t[1]+'</button>';
+  var h='<div class="topbar"><h1>Boîte de réception</h1></div><div class="lx-onglets" id="chatVues" role="group" aria-label="Vues du support">';
+  [['boite','Boîte'],['types','Réponses types'],['revue','Revue de l’assistant'],['stats','Statistiques']].forEach(function(t){
+    h+='<button type="button" class="'+(vue===t[0]?'active':'')+'" data-lx-click="chatVue(\''+saJs(t[0])+'\')">'+t[1]+'</button>';
   });
-  h+='</div></div>';
+  h+='</div>';
   if(vue==='types') return h+chatRTypesPage();
   if(vue==='revue') return h+chatRevuePage();
   if(vue==='stats') return h+chatStatsPage();
@@ -1651,34 +1651,20 @@ function chatVue(v){ window.CHAT_VUE=v; render(); }
 function chatBoite(){
   var convs=window.CHAT_CONVS||[], f=window.CHAT_FILTER;
   var h='<div id="chatStats" style="margin-bottom:10px">'+chatStatsMini()+'</div>';
-  h+='<div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;align-items:center">';
+  h+='<div class="lx-puces" role="group" aria-label="Filtres des conversations">';
   CHAT_FILTRES.forEach(function(kv){
     var n=chatFiltrer(convs,kv[0]).length;
-    h+='<button class="tb-btn'+(f===kv[0]?' primary':'')+'" data-lx-click="lxChatFiltre(\''+saJs(kv[0])+'\')">'+kv[1]+(kv[0]!=='tous'&&kv[0]!=='resolus'&&n?' <b>'+n+'</b>':'')+'</button>';
+    h+='<button type="button" aria-pressed="'+(f===kv[0])+'" class="'+(f===kv[0]?'active':'')+'" data-lx-click="lxChatFiltre(\''+saJs(kv[0])+'\')">'+kv[1]+(kv[0]!=='tous'&&kv[0]!=='resolus'&&n?' <b>'+n+'</b>':'')+'</button>';
   });
-  h+='<button class="tb-btn" title="Actualiser" data-lx-click="lxChatRecharger()">🔄</button></div>';
-  h+='<div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap">';
-  h+='<input type="text" id="chatSearchSalon" placeholder="Filtrer par établissement ou sujet…" value="'+saEsc(window.CHAT_SALON_SEARCH||'')+'" data-lx-input="lxChatSalonRech(this.value)" style="flex:1;min-width:180px">';
-  h+='<input type="text" id="chatSearchMsg" placeholder="Rechercher dans les messages (Entrée)" value="'+saEsc(CHAT_RECH?CHAT_RECH.q:'')+'" data-lx-keydown="lxChatRechEntree(event,this)" style="flex:1;min-width:180px">';
+  h+='<button type="button" class="btn ic" title="Actualiser" aria-label="Actualiser les conversations" data-lx-click="lxChatRecharger()">'+lxIc('relire')+'</button></div>';
+  h+='<div class="chatRech"><div class="search-box">'+lxIc('recherche')+'<input type="text" id="chatSearchSalon" aria-label="Filtrer par établissement ou sujet" placeholder="Filtrer par établissement ou sujet…" value="'+saEsc(window.CHAT_SALON_SEARCH||'')+'" data-lx-input="lxChatSalonRech(this.value)"></div>';
+  h+='<div class="search-box">'+lxIc('recherche')+'<input type="text" id="chatSearchMsg" aria-label="Rechercher dans les messages" placeholder="Rechercher dans les messages (Entrée)…" value="'+saEsc(CHAT_RECH?CHAT_RECH.q:'')+'" data-lx-keydown="lxChatRechEntree(event,this)"></div></div>';
+  h+='<div class="chatG'+(CHAT_MOBILE_CTX?' ctx':'')+(window.CHAT_ACTIVE?' conv':'')+'" id="chatG">';
+  h+='<div class="chatListCol" id="chatList">'+chatListeHtml()+'</div>';
+  h+='<div class="chatThreadCol" id="chatThreadCol">'+chatThreadColHtml()+'</div>';
+  h+='<div class="chatCtxCol" id="chatCtx">'+chatCtxHtml()+'</div>';
   h+='</div>';
-  h+='<style>'
-    +'.chatG{display:grid;grid-template-columns:300px minmax(0,1fr) 290px;gap:12px;height:calc(100vh - 300px);min-height:480px}'
-    +'.chatG>div{min-height:0}.chatIt{padding:10px 12px;border-bottom:1px solid var(--border);cursor:pointer}.chatIt:hover{background:var(--bg3)}.chatIt.act{background:var(--gold-bg);box-shadow:inset 3px 0 0 var(--gold)}'
-    +'.chatBul{max-width:78%;padding:8px 12px;border-radius:12px;font-size:14px;color:var(--text);word-wrap:break-word}'
-    +'.chatPj{display:inline-block;margin:6px 6px 0 0;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--bg2);vertical-align:top}.chatPj img{display:block;max-width:220px;max-height:180px;object-fit:contain;cursor:zoom-in}'
-    +'.chatPj a{display:block;padding:8px 10px;color:var(--gold);font-size:12px;text-decoration:none}'
-    +'#chatAc{position:absolute;bottom:100%;left:0;right:0;max-height:220px;overflow:auto;background:var(--bg2);border:1px solid var(--gold);border-radius:10px;z-index:20;box-shadow:0 -6px 20px rgba(0,0,0,.4)}'
-    +'#chatAc div{padding:8px 10px;cursor:pointer;font-size:12px;border-bottom:1px solid var(--border)}#chatAc div.sel{background:var(--gold-bg2)}'
-    +'.chatKbd{font-family:var(--mono);font-size:12px;padding:1px 5px;border:1px solid var(--border);border-radius:4px;color:var(--text3)}'
-    +'@media(max-width:1200px){.chatG{grid-template-columns:270px minmax(0,1fr)}.chatG>.chatCtxCol{display:none}.chatG.ctx>.chatCtxCol{display:block;position:fixed;right:8px;top:70px;bottom:8px;width:min(330px,92vw);z-index:50;box-shadow:0 10px 40px rgba(0,0,0,.6)}.chatCtxBtn{display:inline-block!important}}'
-    +'@media(max-width:900px){.chatG{grid-template-columns:1fr;height:calc(100vh - 230px)}.chatG>.chatListCol{display:'+(window.CHAT_ACTIVE?'none':'block')+'}.chatG>.chatThreadCol{display:'+(window.CHAT_ACTIVE?'flex':'none')+'}.chatBack{display:inline-block!important}.chatBul{max-width:90%}.chatPj img{max-width:160px}#chatKbdAide{display:none}}'
-    +'</style>';
-  h+='<div class="chatG'+(CHAT_MOBILE_CTX?' ctx':'')+'" id="chatG">';
-  h+='<div class="card chatListCol" id="chatList" style="overflow-y:auto;padding:0">'+chatListeHtml()+'</div>';
-  h+='<div class="card chatThreadCol" style="display:flex;flex-direction:column;padding:0;min-width:0" id="chatThreadCol">'+chatThreadColHtml()+'</div>';
-  h+='<div class="card chatCtxCol" id="chatCtx" style="overflow-y:auto;padding:12px;font-size:12px">'+chatCtxHtml()+'</div>';
-  h+='</div>';
-  h+='<div id="chatKbdAide" style="margin-top:6px;font-size:12px;color:var(--text3)"><span class="chatKbd">j</span>/<span class="chatKbd">k</span> conversation suivante / précédente · <span class="chatKbd">r</span> répondre · <span class="chatKbd">e</span> résoudre · <span class="chatKbd">/</span> réponses types · <span class="chatKbd">Ctrl</span>+<span class="chatKbd">Entrée</span> envoyer · <span class="chatKbd">Échap</span> quitter le champ</div>';
+  h+='<div id="chatKbdAide" class="lx-mini"><span class="chatKbd">j</span> <span class="chatKbd">k</span> conversation suivante ou précédente · <span class="chatKbd">r</span> répondre · <span class="chatKbd">e</span> résoudre · <span class="chatKbd">/</span> réponses types · <span class="chatKbd">Ctrl</span> + <span class="chatKbd">Entrée</span> envoyer · <span class="chatKbd">Échap</span> quitter le champ</div>';
   setTimeout(function(){ chatApresRendu(); },30);
   return h;
 }
@@ -1696,15 +1682,15 @@ function chatApresRendu(){
 function chatStatsMini(){
   var s=CHAT_STATS;
   if(!s) return '<div style="font-size:12px;color:var(--text3)">Statistiques…</div>';
-  function c(t,v,col){ return '<div style="background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:8px 12px;min-width:110px;flex:1"><div style="font-size:12px;color:var(--text2)">'+t+'</div><div style="font-size:16px;font-weight:800;margin-top:2px;color:'+(col||'var(--text)')+'">'+v+'</div></div>'; }
+  function c(t,v,col){ return '<div class="kpi"><div class="kpi-label">'+t+'</div><div style="font-size:16px;font-weight:600'+(col?';color:'+col:'')+'">'+v+'</div></div>'; }
   var sem=(s.par_semaine||[]); var der=sem.length?sem[sem.length-1].n:0;
-  return '<div style="display:flex;gap:8px;flex-wrap:wrap">'
-    +c('À traiter',saEsc(s.ouvertes||0)+' <span style="font-size:12px;color:var(--text3)">+ '+saEsc(s.en_attente_pro||0)+' en attente</span>',(s.ouvertes?'var(--orange)':null))
+  return '<div class="kpi-row" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">'
+    +c('À traiter',lxNb(s.ouvertes||0)+' <span class="lx-mini">+ '+lxNb(s.en_attente_pro||0)+' en attente</span>',(s.ouvertes?'var(--orange)':null))
     +c('Non lus',saEsc(s.non_lus||0),(s.non_lus?'var(--red)':null))
     +c('Plus ancienne attente',s.plus_ancienne_attente?saEsc(chatDepuis(s.plus_ancienne_attente)):'—',(s.plus_ancienne_attente&&(Date.now()-new Date(s.plus_ancienne_attente))>4*3600e3?'var(--red)':null))
-    +c('1re réponse (médiane)',saEsc(chatDuree(s.premiere_reponse_min_med)))
+    +c('Première réponse (médiane)',saEsc(chatDuree(s.premiere_reponse_min_med)))
     +c('Résolution (médiane)',s.resolution_h_med==null?'—':saEsc(chatDuree(s.resolution_h_med*60)))
-    +c('Cette semaine',saEsc(der)+' conv.')
+    +c('Cette semaine',lxPl(der,'conversation'))
     +'</div>';
 }
 async function chatChargerStats(rendre){
@@ -1715,12 +1701,12 @@ async function chatChargerStats(rendre){
 
 function chatListeHtml(){
   if(CHAT_RECH){
-    var h='<div style="padding:8px 12px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:6px"><b style="font-size:12px">Résultats pour « '+saEsc(CHAT_RECH.q)+' »</b><button class="tb-btn" data-lx-click="lxChatRechEffacer()">✕</button></div>';
+    var h='<div style="padding:8px 12px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:6px"><b>Résultats pour « '+saEsc(CHAT_RECH.q)+' »</b><button type="button" class="tb-btn ic" title="Effacer la recherche" aria-label="Effacer la recherche" data-lx-click="lxChatRechEffacer()">'+lxIc('fermer')+'</button></div>';
     if(CHAT_RECH.charge) return h+'<div style="padding:16px;color:var(--text3);font-size:12px">Recherche…</div>';
     if(CHAT_RECH.err) return h+'<div style="padding:16px;color:var(--red);font-size:12px">'+saEsc(CHAT_RECH.err)+'</div>';
     if(!CHAT_RECH.res.length) return h+'<div style="padding:16px;color:var(--text3);font-size:12px">Aucun message trouvé.</div>';
     CHAT_RECH.res.forEach(function(x){
-      h+='<div class="chatIt'+(window.CHAT_ACTIVE===x.conversation_id?' act':'')+'" data-lx-click="openChatConv(\''+saJs(x.conversation_id)+'\',\''+saJs(x.salon_id)+'\')"><div style="display:flex;justify-content:space-between;gap:6px"><b style="font-size:12px">'+saEsc(chatNomSalon(x.salon_id))+'</b><span style="font-size:12px;color:var(--text3)">'+saEsc(fmtD(x.le))+'</span></div><div style="font-size:12px;color:var(--text2);margin-top:3px">'+(x.source==='note'?'':x.source==='bot'?'':x.source==='admin'?'↩️ ':'')+saEsc(x.extrait)+'</div></div>';
+      h+='<button type="button" class="chatIt'+(window.CHAT_ACTIVE===x.conversation_id?' act':'')+'" data-lx-click="openChatConv(\''+saJs(x.conversation_id)+'\',\''+saJs(x.salon_id)+'\')"><span style="display:flex;justify-content:space-between;gap:6px"><b>'+saEsc(chatNomSalon(x.salon_id))+'</b><span class="lx-mini">'+saEsc(fmtD(x.le))+'</span></span><span class="lx-mini">'+(x.source==='note'?'Note interne : ':x.source==='bot'?'Assistant : ':x.source==='admin'?'Vous : ':'')+saEsc(x.extrait)+'</span></button>';
     });
     return h;
   }
@@ -1728,11 +1714,11 @@ function chatListeHtml(){
   if(!l.length) return '<div style="padding:24px;text-align:center;color:var(--text3);font-size:14px">Aucune conversation</div>';
   return l.map(function(c){
     var u=c.unread_count_admin||0;
-    return '<div class="chatIt'+(window.CHAT_ACTIVE===c.id?' act':'')+'" data-conv="'+saEsc(c.id)+'" data-lx-click="openChatConv(\''+saJs(c.id)+'\',\''+saJs(c.salon_id)+'\')">'
-      +'<div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><div style="font-weight:'+(u?'800':'600')+';font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1">'+saEsc(chatNomSalon(c.salon_id))+'</div>'+(u?'<span class="sb-badge">'+saEsc(u)+'</span>':'')+'</div>'
-      +'<div style="font-size:12px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px">'+saEsc(c.subject||'Conversation')+'</div>'
-      +'<div style="display:flex;gap:5px;align-items:center;margin-top:4px;flex-wrap:wrap">'+chatStatutBadge(c)+(c.escalade_bot&&c.status!=='resolved'?'<span title="Le bot a passé la main" style="font-size:12px;color:var(--red)">escaladé</span>':'')+(c.bot_active?'<span style="font-size:12px;color:var(--blue)">bot actif</span>':'')+'<span style="font-size:12px;color:var(--text3);margin-left:auto">'+saEsc(chatDepuis(c.last_message_at||c.created_at))+'</span></div>'
-      +'</div>';
+    return '<button type="button" class="chatIt'+(window.CHAT_ACTIVE===c.id?' act':'')+'"'+(window.CHAT_ACTIVE===c.id?' aria-current="true"':'')+' data-conv="'+saEsc(c.id)+'" data-lx-click="openChatConv(\''+saJs(c.id)+'\',\''+saJs(c.salon_id)+'\')">'
+      +'<span style="display:flex;gap:6px"><b style="flex:1;min-width:0;overflow-wrap:anywhere">'+saEsc(chatNomSalon(c.salon_id))+'</b>'+(u?'<span class="sb-badge" title="Messages non lus">'+saEsc(u)+'</span>':'')+'</span>'
+      +'<span style="color:var(--text2)">'+saEsc(c.subject||'Conversation')+'</span>'
+      +'<span style="display:flex;gap:6px;align-items:center;margin-top:5px;flex-wrap:wrap">'+chatStatutBadge(c)+(c.escalade_bot&&c.status!=='resolved'?'<span class="badge badge-red" title="L’assistant a transmis la conversation à l’équipe">Transmis</span>':'')+(c.bot_active?'<span class="badge badge-blue">Assistant actif</span>':'')+'<span class="lx-mini" style="margin-left:auto">il y a '+saEsc(chatDepuis(c.last_message_at||c.created_at))+'</span></span>'
+      +'</button>';
   }).join('');
 }
 function chatRenderListe(){ var el=document.getElementById('chatList'); if(el) el.innerHTML=chatListeHtml(); }
@@ -1746,36 +1732,62 @@ async function chatRechercher(q){
 }
 
 function chatThreadColHtml(){
-  if(!window.CHAT_ACTIVE) return '<div style="flex:1;display:flex;align-items:center;justify-content:center;color:var(--text3);font-size:14px;padding:20px;text-align:center">Sélectionne une conversation<br><span style="font-size:12px">(ou <span class="chatKbd">j</span> pour ouvrir la première)</span></div>';
+  if(!window.CHAT_ACTIVE) return '<div style="flex:1;display:flex;align-items:center;justify-content:center;color:var(--text3);font-size:14px;padding:20px;text-align:center">Sélectionnez une conversation<br><span class="lx-hide-mobile" style="font-size:12px">(ou <span class="chatKbd">j</span> pour ouvrir la première)</span></div>';
   var c=chatConv(window.CHAT_ACTIVE)||{};
-  var h='<div id="chatHead" style="padding:8px 12px;border-bottom:1px solid var(--border)">'+chatHeadHtml(c)+'</div>';
-  h+='<div id="chatThread" style="flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px"><div style="color:var(--text3);font-size:12px">Chargement…</div></div>';
+  var h='<div id="chatHead">'+chatHeadHtml(c)+'</div>';
+  h+='<div id="chatThread"><div class="lx-mini">Chargement…</div></div>';
   h+='<div id="chatTyping" style="min-height:16px;padding:0 14px;font-size:12px;color:var(--gold)"></div>';
-  h+='<div style="border-top:1px solid var(--border);padding:8px 10px">';
-  h+='<div style="display:flex;gap:6px;margin-bottom:6px;align-items:center;flex-wrap:wrap"><button id="chatModeRep" class="tb-btn'+(CHAT_NOTE_MODE?'':' primary')+'" data-lx-click="chatMode(false)">↩️ Réponse</button><button id="chatModeNote" class="tb-btn'+(CHAT_NOTE_MODE?' primary':'')+'" data-lx-click="chatMode(true)">Note interne</button><span style="font-size:12px;color:var(--text3)">'+(CHAT_NOTE_MODE?'Visible uniquement par l’équipe Luxyra':'« / » pour une réponse type')+'</span></div>';
+  var _vide=!((CHAT_DRAFT[window.CHAT_ACTIVE]||"").trim());
+  h+='<div class="chatSaisie'+(CHAT_NOTE_MODE?' note':'')+'">';
+  h+='<div class="lx-onglets" role="group" aria-label="Type de message"><button type="button" id="chatModeRep" class="'+(CHAT_NOTE_MODE?'':'active')+'" data-lx-click="chatMode(false)">Réponse</button><button type="button" id="chatModeNote" class="'+(CHAT_NOTE_MODE?'active':'')+'" data-lx-click="chatMode(true)">'+lxIc('cadenas')+'Note interne</button><span class="lx-mini lx-hide-mobile" style="margin:auto 0 auto auto">'+(CHAT_NOTE_MODE?'Visible uniquement par l’équipe Luxyra':'« / » pour une réponse type')+'</span></div>';
   h+='<div id="chatFichiers" style="display:flex;gap:6px;flex-wrap:wrap"></div>';
   h+='<div id="chatIaProp"></div>'; // 02/11/2026 : proposition « Corriger » / « Améliorer »
-  h+='<div style="display:flex;gap:6px;align-items:flex-end;position:relative">';
-  h+='<label class="tb-btn" title="Joindre une image ou un PDF (5 Mo max)" style="cursor:pointer;padding:9px 10px">📎<input type="file" id="chatFile" accept="image/png,image/jpeg,image/webp,application/pdf" multiple style="display:none" data-lx-change="lxChatFichiers(this)"></label>';
-  h+='<div style="flex:1;position:relative"><div id="chatAc" style="display:none"></div><textarea id="chatInput" rows="1" maxlength="4000" placeholder="'+(CHAT_NOTE_MODE?'Note interne…':'Réponse… (Ctrl+Entrée pour envoyer)')+'" style="width:100%;resize:none;max-height:180px;padding:10px;border-radius:8px;border:1px solid '+(CHAT_NOTE_MODE?'var(--orange)':'var(--border)')+';background:'+(CHAT_NOTE_MODE?'rgba(251,146,60,.07)':'var(--bg3)')+';color:var(--text);font-family:var(--f1);font-size:14px" data-lx-input="chatSurSaisie(this)" data-lx-keydown="chatTouchesSaisie(event)" data-lx-paste="chatColler(event)"></textarea></div>';
-  h+='<div style="display:flex;flex-direction:column;gap:4px"><div style="display:flex;gap:4px"><button class="tb-btn chat-ia" id="chatIaCorr" '+(((CHAT_DRAFT[window.CHAT_ACTIVE]||"").trim())?'':'disabled ')+'title="Corriger les fautes (orthographe, accents, ponctuation) sans reformuler" data-lx-click="chatIa(\'corriger\')">Corriger</button><button class="tb-btn chat-ia" id="chatIaAmel" '+(((CHAT_DRAFT[window.CHAT_ACTIVE]||"").trim())?'':'disabled ')+'title="Même sens, phrase plus claire et plus professionnelle" data-lx-click="chatIa(\'ameliorer\')">Améliorer</button></div><button class="tb-btn primary" id="chatSendBtn" data-lx-click="sendChatMsg()">Envoyer</button></div></div></div>';
+  h+='<div style="position:relative"><div id="chatAc" style="display:none"></div><textarea id="chatInput" rows="2" maxlength="4000" aria-label="'+(CHAT_NOTE_MODE?'Note interne':'Votre réponse')+'" placeholder="'+(CHAT_NOTE_MODE?'Visible uniquement par l’équipe Luxyra…':'Votre réponse…')+'" data-lx-input="chatSurSaisie(this)" data-lx-keydown="chatTouchesSaisie(event)" data-lx-paste="chatColler(event)"></textarea></div>';
+  h+='<div class="chatBas"><label class="tb-btn ic" title="Joindre une image ou un PDF (5 Mo maximum)">'+lxIc('trombone')+'<input type="file" id="chatFile" aria-label="Joindre une image ou un PDF (5 Mo maximum)" accept="image/png,image/jpeg,image/webp,application/pdf" multiple data-lx-change="lxChatFichiers(this)"></label>';
+  h+='<button type="button" class="tb-btn chat-ia lx-hide-mobile" id="chatIaCorr" '+(_vide?'disabled ':'')+'title="Corriger les fautes (orthographe, accents, ponctuation) sans reformuler" data-lx-click="chatIa(\'corriger\')">'+lxIc('plume')+'Corriger</button><button type="button" class="tb-btn chat-ia lx-hide-mobile" id="chatIaAmel" '+(_vide?'disabled ':'')+'title="Même sens, phrase plus claire et plus professionnelle" data-lx-click="chatIa(\'ameliorer\')">'+lxIc('plume')+'Améliorer</button>';
+  h+='<button type="button" class="tb-btn chatTel" style="flex:1" data-lx-click="lxChatRedaction()">'+lxIc('plume')+'Aide à la rédaction</button>';
+  h+='<button type="button" class="tb-btn primary" id="chatSendBtn" data-lx-click="sendChatMsg()">Envoyer</button></div></div>';
   return h;
 }
+var CHAT_STATUTS=[['open','Ouvert'],['waiting','En attente de l’établissement'],['resolved','Résolu']];
+function chatStatutOptions(c){ return CHAT_STATUTS.map(function(o){ return '<option value="'+o[0]+'"'+(c.status===o[0]?' selected':'')+'>'+o[1]+'</option>'; }).join(''); }
 function chatHeadHtml(c){
-  var h='<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">';
-  h+='<button class="chatBack tb-btn" data-lx-click="lxChatFermer()">←</button>';
-  h+='<div style="flex:1;min-width:140px"><div style="font-weight:800;font-size:14px">'+saEsc(chatNomSalon(c.salon_id))+'</div><div style="font-size:12px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+saEsc(c.subject||'Conversation')+(CHAT_PRO_PRESENT?' · <span style="color:var(--green)">● en ligne dans la conversation</span>':'')+'</div></div>';
-  h+='<select id="chatStatut" data-lx-change="chatChangerStatut(this.value)">';
-  [['open','Ouvert'],['waiting','En attente du pro'],['resolved','Résolu']].forEach(function(o){ h+='<option value="'+o[0]+'"'+(c.status===o[0]?' selected':'')+'>'+o[1]+'</option>'; });
-  h+='</select>';
-  if(c.bot_active===false) h+='<button class="tb-btn" title="Le bot répondra de nouveau aux prochains messages du pro" data-lx-click="chatReactiverBot()">Réactiver le bot</button>';
-  else h+='<span style="font-size:12px;color:var(--blue)">bot actif</span>';
-  if(c.status!=='resolved') h+='<button class="tb-btn" title="Résoudre (e)" data-lx-click="resolveChatConv()">✓ Résolu</button>';
-  h+='<button class="tb-btn chatCtxBtn" data-lx-click="lxChatCtx(2)">Établissement</button>';
-  h+='</div>';
-  if(c.escalade_bot&&c.status!=='resolved') h+='<div style="margin-top:6px;font-size:12px;color:var(--red)">Passé à un humain '+saEsc(c.escalade_le?('le '+new Date(c.escalade_le).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})):'')+' — '+saEsc({bot:'le bot n’avait pas la réponse',demande_pro:'demandé par le pro',erreur_bot:'erreur du bot',piece_jointe:'capture envoyée (le bot ne voit pas les images)'}[c.escalade_motif]||'')+'</div>';
+  var h='<div class="chatHd"><button type="button" class="tb-btn ic chatTel" title="Revenir aux conversations" aria-label="Revenir aux conversations" data-lx-click="lxChatFermer()">'+lxIc('gauche')+'</button>';
+  h+='<div class="n"><h3>'+saEsc(chatNomSalon(c.salon_id))+'</h3><div class="lx-mini">'+saEsc(c.subject||'Conversation')+'</div>'+(CHAT_PRO_PRESENT?'<div class="lx-mini ok">Présent dans la conversation</div>':'')+'</div>';
+  h+='<button type="button" class="tb-btn ic chatTel" title="Statut, assistant et établissement" aria-label="Statut, assistant et établissement" aria-haspopup="dialog" data-lx-click="lxChatOptions()">'+lxIc('points')+'</button>';
+  h+='<div class="lx-li lx-hide-mobile"><select id="chatStatut" aria-label="Statut de la conversation" data-lx-change="chatChangerStatut(this.value)">'+chatStatutOptions(c)+'</select>';
+  if(c.bot_active===false) h+='<button type="button" class="tb-btn" title="L’assistant répondra de nouveau aux prochains messages de l’établissement" data-lx-click="chatReactiverBot()">'+lxIc('assistant')+'Réactiver l’assistant</button>';
+  else h+='<span class="badge badge-blue">Assistant actif</span>';
+  if(c.status!=='resolved') h+='<button type="button" class="tb-btn" title="Marquer comme résolue (touche e)" data-lx-click="resolveChatConv()">'+lxIc('valide')+'Résolu</button>';
+  h+='<button type="button" class="tb-btn chatCtxBtn" data-lx-click="lxChatCtx(2)">Établissement</button></div></div>';
+  if(c.escalade_bot&&c.status!=='resolved') h+='<div class="lx-mini at" style="margin-top:6px">Transmis à l’équipe'+(c.escalade_le?' le '+saEsc(lxFmtParis(c.escalade_le,true)):'')+saEsc({bot:', l’assistant n’avait pas la réponse',demande_pro:', à la demande de l’établissement',erreur_bot:', après une erreur de l’assistant',piece_jointe:', après l’envoi d’une image (l’assistant ne lit pas les images)'}[c.escalade_motif]||'')+'</div>';
   return h;
 }
+// Téléphone (28/12/2026, n° 33) : les commandes de la conversation et l'aide à la rédaction sont dans deux fenêtres.
+function lxChatOptions(){
+  var c=chatConv(window.CHAT_ACTIVE); if(!c) return;
+  var h='<label class="lx-ch" style="margin-bottom:10px">Statut<select data-lx-change="lxChatOption(\'statut\',this.value)">'+chatStatutOptions(c)+'</select></label>';
+  var o=function(v,ic,t){ return '<button type="button" class="lx-opt" data-lx-click="lxChatOption(\''+v+'\')">'+lxIc(ic)+t+'</button>'; };
+  if(c.status!=='resolved') h+=o('resoudre','valide','Marquer comme résolue');
+  h+=c.bot_active===false?o('assistant','assistant','Réactiver l’assistant automatique'):'<div class="lx-opt" style="cursor:default">'+lxIc('assistant')+'Assistant automatique actif</div>';
+  h+=o('etablissement','fiche','Voir les informations de l’établissement');
+  _lxAdminOpenModal(_lxAdminShellHtml({title:'Conversation',body:h}));
+}
+function lxChatRedaction(){
+  var t=document.getElementById('chatInput'), vide=!(t&&t.value.trim())||!!CHAT_IA.enCours;
+  var o=function(v,ic,x,d){ return '<button type="button" class="lx-opt" '+(d?'disabled style="opacity:.6" ':'')+'data-lx-click="lxChatOption(\''+v+'\')">'+lxIc(ic)+x+'</button>'; };
+  _lxAdminOpenModal(_lxAdminShellHtml({title:'Aide à la rédaction',body:(vide?'<p class="lx-mini">Écrivez d’abord votre message pour le corriger ou l’améliorer.</p>':'')+o('corriger','plume','Corriger les fautes, sans reformuler',vide)+o('ameliorer','plume','Améliorer la phrase, même sens',vide)+(CHAT_NOTE_MODE?'':o('types','fiche','Insérer une réponse type'))}));
+}
+function lxChatOption(v,x){
+  _lxAdminCloseModal();
+  if(v==='statut') return chatChangerStatut(x);
+  if(v==='resoudre') return resolveChatConv();
+  if(v==='assistant') return chatReactiverBot();
+  if(v==='etablissement') return lxChatCtx(1);
+  if(v==='corriger'||v==='ameliorer') return chatIa(v);
+  if(v==='types') return chatOuvrirTypes();
+}
+function chatOuvrirTypes(){ var t=document.getElementById('chatInput'); if(!t) return; t.focus(); t.value=(t.value&&!/\s$/.test(t.value)?t.value+' ':t.value)+'/'; t.setSelectionRange(t.value.length,t.value.length); chatSurSaisie(t); }
 function chatRenderHead(){ var el=document.getElementById('chatHead'); var c=chatConv(window.CHAT_ACTIVE); if(el&&c) el.innerHTML=chatHeadHtml(c); }
 function chatMode(note){ CHAT_NOTE_MODE=!!note; var i=document.getElementById('chatInput'); if(i) CHAT_DRAFT[window.CHAT_ACTIVE]=i.value; var col=document.getElementById('chatThreadCol'); if(col){ col.innerHTML=chatThreadColHtml(); loadChatThread(); var j=document.getElementById('chatInput'); if(j){ j.value=CHAT_DRAFT[window.CHAT_ACTIVE]||''; j.focus(); } chatRenderFichiers(); } }
 
@@ -1799,7 +1811,7 @@ async function resolveChatConv(){ if(!window.CHAT_ACTIVE) return; await chatChan
 async function reopenChatConv(){ if(!window.CHAT_ACTIVE) return; await chatChangerStatut('open'); }
 async function chatReactiverBot(){
   var c=chatConv(window.CHAT_ACTIVE); if(!c) return;
-  if(!(await lxConfirm('Réactiver le bot ? Il répondra de nouveau aux prochains messages de cet établissement dans cette conversation.'))) return;
+  if(!(await lxConfirm('L’assistant automatique répondra de nouveau aux prochains messages de cet établissement dans cette conversation.',{titre:'Réactiver l’assistant',ok:'Réactiver'}))) return;
   if(await chatMajConv({bot_active:true,escalade_bot:false,escalade_motif:null,escalade_le:null})){
     saJournal(c.salon_id,'SUPPORT_BOT_REACTIVE','Conversation '+c.id);
     chatRenderHead(); chatRenderListe();
@@ -1865,18 +1877,18 @@ function chatRenderThread(){
   var luPro=CHAT_PRO_LU?new Date(CHAT_PRO_LU).getTime():0;
   var jour='';
   el.innerHTML=items.length?items.map(function(it){
-    var m=it.m, dt=new Date(it.d), j=dt.toLocaleDateString('fr-FR',{weekday:'short',day:'2-digit',month:'2-digit'});
+    var m=it.m, dt=new Date(it.d), j=dt.toLocaleDateString('fr-FR',{weekday:'long',day:'2-digit',month:'2-digit',year:'numeric'});
     var sep=''; if(j!==jour){ jour=j; sep='<div style="align-self:center;font-size:12px;color:var(--text3);margin:6px 0">'+saEsc(j)+'</div>'; }
     var hh=dt.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
-    if(it.t==='n') return sep+'<div class="chatBul" style="align-self:flex-end;background:rgba(251,146,60,.08);border:1px dashed var(--orange)"><div style="font-size:12px;font-weight:800;color:var(--orange);margin-bottom:3px">Note interne · invisible du pro</div><div style="white-space:pre-line">'+saEsc(m.contenu||'')+'</div><div style="font-size:12px;color:var(--text2);margin-top:4px;text-align:right">'+hh+'</div></div>';
+    if(it.t==='n') return sep+'<div class="chatBul nt"><em>Note interne, invisible pour l’établissement</em><div style="white-space:pre-line">'+saEsc(m.contenu||'')+'</div><time>'+hh+'</time></div>';
     var mine=(m.sender==='admin'), bot=(m.sender==='bot');
     var lu=mine&&(m.read_by_client||(luPro&&luPro>=dt.getTime()));
-    var ticks=mine?' <span style="color:'+(lu?'var(--blue)':'var(--text3)')+';font-weight:700" title="'+(lu?'Lu par le pro':'Envoyé')+'">'+(lu?'✓✓':'✓')+'</span>':'';
-    var auteur=mine?'':(bot?'<div style="font-size:12px;font-weight:800;color:var(--blue);margin-bottom:3px">Bot'+(m.bot_avis===-1?' · <span style="color:var(--red)">pas utile</span>':m.bot_avis===1?' · <span style="color:var(--green)">utile</span>':'')+'</div>':'<div style="font-size:12px;font-weight:800;color:var(--gold);margin-bottom:3px">Établissement</div>');
+    var ticks=mine?' · '+(lu?'Lu':'Envoyé'):'';
+    var auteur=mine?'':(bot?'<em>Assistant automatique'+(m.bot_avis===-1?' · jugé pas utile':m.bot_avis===1?' · jugé utile':'')+'</em>':'<em>Établissement</em>');
     var txt=saEsc(m.message||''); if(bot) txt=txt.replace(/\*\*([^*\n]{1,120})\*\*/g,'<strong>$1</strong>');
-    return sep+'<div class="chatBul" style="align-self:'+(mine?'flex-end':'flex-start')+';background:'+(mine?'var(--gold-bg2)':(bot?'rgba(79,195,247,.08)':'var(--bg3)'))+(bot?';border:1px dashed rgba(79,195,247,.35)':'')+'">'+auteur+(txt?'<div style="white-space:pre-line">'+txt+'</div>':'')+chatPiecesHtml(m.pieces)+'<div style="font-size:12px;color:var(--text2);margin-top:4px;text-align:right">'+hh+ticks+'</div></div>';
+    return sep+'<div class="chatBul'+(mine?' moi':(bot?' as':''))+'">'+auteur+(txt?'<div style="white-space:pre-line">'+txt+'</div>':'')+chatPiecesHtml(m.pieces)+'<time>'+hh+ticks+'</time></div>';
   }).join(''):'<div style="color:var(--text3);font-size:12px">Aucun message.</div>';
-  if((window.CHAT_MSGS_TOTAL||0)>CHAT_MSGS.length) el.insertAdjacentHTML('afterbegin','<div style="text-align:center;margin:6px 0"><button class="tb-btn" data-lx-click="lxChatPlus()">Messages plus anciens ('+(window.CHAT_MSGS_TOTAL-CHAT_MSGS.length)+')</button></div>');
+  if((window.CHAT_MSGS_TOTAL||0)>CHAT_MSGS.length) el.insertAdjacentHTML('afterbegin','<div style="text-align:center;margin:6px 0"><button class="tb-btn" data-lx-click="lxChatPlus()">'+lxPl(window.CHAT_MSGS_TOTAL-CHAT_MSGS.length,'message plus ancien','messages plus anciens')+'</button></div>');
   chatSignerPieces(el);
   if(bas||!el.dataset.vu){ el.scrollTop=el.scrollHeight; el.dataset.vu='1'; }
 }
@@ -1886,8 +1898,8 @@ function chatPiecesHtml(p){
   return '<div>'+p.map(function(x){
     var ch=String(x&&x.chemin||''); if(!/^[0-9a-f-]{36}\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(png|jpe?g|webp|pdf)$/i.test(ch)) return '';
     var nom=saEsc(x.nom||'pièce jointe'), taille=x.taille?' · '+Math.max(1,Math.round(x.taille/1024))+' Ko':'';
-    if(x.type==='application/pdf') return '<span class="chatPj"><a href="#" data-pj="'+saEsc(ch)+'" data-lx-click="chatOuvrirPiece(this.dataset.pj);return false">'+nom+saEsc(taille)+'</a></span>';
-    return '<span class="chatPj" title="'+nom+'"><img alt="'+nom+'" data-pj="'+saEsc(ch)+'" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lx-click="chatOuvrirPiece(this.dataset.pj)"></span>';
+    if(x.type==='application/pdf') return '<button type="button" class="chatPj" data-pj="'+saEsc(ch)+'" data-lx-click="chatOuvrirPiece(this.dataset.pj)">'+lxIc('fiche')+nom+saEsc(taille)+'</button>';
+    return '<button type="button" class="chatPj" title="'+nom+'" aria-label="Ouvrir l’image '+nom+'" data-pj="'+saEsc(ch)+'" data-lx-click="chatOuvrirPiece(this.dataset.pj)"><img alt="" data-pj="'+saEsc(ch)+'" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></button>';
   }).join('')+'</div>';
 }
 async function chatUrlsSignees(chemins){
@@ -1942,7 +1954,7 @@ function chatColler(ev){
 }
 function chatRenderFichiers(){
   var el=document.getElementById('chatFichiers'); if(!el) return;
-  el.innerHTML=CHAT_FICHIERS.map(function(x,i){ return '<span style="font-size:12px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:3px 8px;margin-bottom:6px">'+(x.type==='application/pdf'?'':'')+saEsc(x.nom)+' <a href="#" data-lx-click="lxChatRetirerFichier('+saNum(i)+');return false" style="color:var(--red);text-decoration:none">✕</a></span>'; }).join('');
+  el.innerHTML=CHAT_FICHIERS.map(function(x,i){ return '<span style="font-size:12px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:3px 8px;margin-bottom:6px">'+(x.type==='application/pdf'?'':'')+saEsc(x.nom)+' <button type="button" class="lx-lien" data-lx-click="lxChatRetirerFichier('+saNum(i)+')">Retirer</button></span>'; }).join('');
 }
 function chatUuid(){ if(window.crypto&&crypto.randomUUID) return crypto.randomUUID(); var b=crypto.getRandomValues(new Uint8Array(16)); b[6]=(b[6]&15)|64; b[8]=(b[8]&63)|128; var h=Array.prototype.map.call(b,function(x){return ('0'+x.toString(16)).slice(-2);}).join(''); return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20); }
 async function chatTeleverser(salonId,convId){
@@ -2006,7 +2018,7 @@ function chatIaAfficher(){
   var zone=document.getElementById('chatIaProp'); if(!zone) return;
   var same=CHAT_IA.propose.trim()===CHAT_IA.original.trim();
   var rendu=(CHAT_IA.mode==='corriger')?chatIaDiffHtml(CHAT_IA.original,CHAT_IA.propose):saEsc(CHAT_IA.propose).replace(/\n/g,'<br>');
-  var titre=(CHAT_IA.mode==='corriger')?(same?'Aucune faute trouvée ✓':'Proposition corrigée — '+(CHAT_IA.nbCorr||0)+' correction'+((CHAT_IA.nbCorr||0)>1?'s':'')):'Proposition améliorée';
+  var titre=(CHAT_IA.mode==='corriger')?(same?'Aucune faute trouvée':'Proposition corrigée : '+lxPl(CHAT_IA.nbCorr||0,'correction')):'Proposition améliorée';
   var h='<div style="margin:6px 0;padding:10px;border:1.5px solid var(--gold);border-radius:10px;background:rgba(212,168,67,.07)">';
   h+='<div style="font-size:12px;color:var(--gold);font-weight:800;margin-bottom:6px">'+titre+'</div>';
   h+='<div style="font-size:14px;line-height:1.5;margin-bottom:8px">'+rendu+'</div>';
@@ -2122,7 +2134,7 @@ function chatInstallerClavier(){
       setTimeout(function(){ var it=document.querySelector('.chatIt.act'); if(it&&it.scrollIntoView) it.scrollIntoView({block:'nearest'}); },60);
     } else if(k==='r'&&window.CHAT_ACTIVE){ e.preventDefault(); if(CHAT_NOTE_MODE) chatMode(false); var t=document.getElementById('chatInput'); if(t) t.focus(); }
     else if(k==='e'&&window.CHAT_ACTIVE){ e.preventDefault(); resolveChatConv(); }
-    else if(k==='/'&&window.CHAT_ACTIVE){ e.preventDefault(); var t2=document.getElementById('chatInput'); if(t2){ t2.focus(); t2.value=(t2.value&&!/\s$/.test(t2.value)?t2.value+' ':t2.value)+'/'; t2.setSelectionRange(t2.value.length,t2.value.length); chatSurSaisie(t2); } }
+    else if(k==='/'&&window.CHAT_ACTIVE){ e.preventDefault(); chatOuvrirTypes(); }
   });
 }
 // ---- Realtime privé (saisie en cours / lu / présence) : aucune écriture en base ----
@@ -2142,7 +2154,7 @@ async function chatRejoindreCanal(conv){
 }
 function chatQuitterCanal(){ if(CHAT_RT){ try{ _sb.removeChannel(CHAT_RT); }catch(e){} } CHAT_RT=null; CHAT_RT_CONV=null; CHAT_PRO_PRESENT=false; }
 function chatDiffuser(ev,payload){ try{ if(CHAT_RT) CHAT_RT.send({type:'broadcast',event:ev,payload:Object.assign({qui:'admin'},payload||{})}); }catch(e){} }
-function chatAfficherSaisie(){ var el=document.getElementById('chatTyping'); if(el) el.textContent=(Date.now()-CHAT_PRO_ECRIT<4000)?'L’établissement est en train d’écrire…':''; }
+function chatAfficherSaisie(){ var el=document.getElementById('chatTyping'); if(el) el.textContent=(Date.now()-CHAT_PRO_ECRIT<4000)?'L’établissement écrit…':''; }
 
 // ---- Contexte du salon ----
 function chatCtxHtml(){
@@ -2150,32 +2162,32 @@ function chatCtxHtml(){
   if(!window.CHAT_ACTIVE||!sid) return '<div style="color:var(--text3)">Le contexte de l’établissement s’affiche ici.</div>';
   var d=CHAT_CTX[sid]&&CHAT_CTX[sid].d;
   var s=gSalon(sid)||{};
-  var h='<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px"><b style="font-size:14px">'+saEsc(s.nom||chatNomSalon(sid))+'</b><button class="tb-btn chatCtxBtn" data-lx-click="lxChatCtx(0)">✕</button></div>';
-  h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px"><button class="tb-btn" data-lx-click="openD(\''+saJs(sid)+'\')">Fiche établissement</button>';
+  var h='<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px"><h3 style="font:600 16px var(--titre);color:var(--gold)">'+saEsc(s.nom||chatNomSalon(sid))+'</h3><button type="button" class="tb-btn ic chatCtxBtn" title="Fermer" aria-label="Fermer les informations de l’établissement" data-lx-click="lxChatCtx(0)">'+lxIc('fermer')+'</button></div>';
+  h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px"><button class="tb-btn" data-lx-click="openD(\''+saJs(sid)+'\')">'+lxIc('fiche')+'Fiche</button>';
   var cust=(d&&d.salon&&d.salon.stripe_customer_id)||s.stripeCust;
-  if(cust&&/^cus_[A-Za-z0-9]+$/.test(cust)) h+='<a class="tb-btn" style="font-size:12px;text-decoration:none" target="_blank" rel="noopener" href="https://dashboard.stripe.com/customers/'+encodeURIComponent(cust)+'">Stripe ↗</a>';
+  if(cust&&/^cus_[A-Za-z0-9]+$/.test(cust)) h+='<a class="tb-btn" style="font-size:12px;text-decoration:none" target="_blank" rel="noopener" href="https://dashboard.stripe.com/customers/'+encodeURIComponent(cust)+'">'+lxIc('euro')+'Stripe</a>';
   h+='</div>';
   if(!d) return h+'<div style="color:var(--text3)">Chargement…</div>';
   if(d.error) return h+'<div style="color:var(--red)">'+saEsc(d.error)+'</div>';
   var x=d.salon||{};
-  function l(k,v){ return '<div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid var(--border)"><span style="color:var(--text2)">'+k+'</span><span style="text-align:right">'+v+'</span></div>'; }
+  function l(k,v){ return '<div class="dp-field"><span class="k">'+k+'</span><span class="v">'+v+'</span></div>'; }
   h+=l('Forfait',planB(x.plan||'essential')+(x.is_free?' <span class="badge badge-green">offert</span>':''));
   h+=l('Statut',statusB(x.status||'active')+(x.ferme_le?' <span class="badge badge-red">fermé</span>':''));
-  if(x.trial_end){ var jr=Math.ceil((new Date(x.trial_end)-Date.now())/864e5); h+=l('Fin d’essai',saEsc(fmtD(x.trial_end))+(x.status==='trial'?' <b style="color:'+(jr<=3?'var(--red)':'var(--text)')+'">('+(jr>=0?'J-'+jr:'dépassée')+')</b>':'')); }
-  h+=l('Abonnement',x.stripe_subscription_id?(x.cancelled_at?'<span style="color:var(--red)">résilié le '+saEsc(fmtD(x.cancelled_at))+'</span>':'<span style="color:var(--green)">actif</span>'):(x.is_free?'offert':'—'));
+  if(x.trial_end){ var jr=Math.ceil((new Date(x.trial_end)-Date.now())/864e5); h+=l('Fin d’essai',saEsc(fmtD(x.trial_end))+(x.status==='trial'?' <b style="color:'+(jr<=3?'var(--red)':'var(--text)')+'">('+(jr>=0?lxPl(jr,'jour restant'):'dépassée')+')</b>':'')); }
+  h+=l('Abonnement',x.stripe_subscription_id?(x.cancelled_at?'<span style="color:var(--red)">résilié le '+saEsc(fmtD(x.cancelled_at))+'</span>':'<span style="color:var(--green)">Actif</span>'):(x.is_free?'Offert':'—'));
   if(x.free_until) h+=l('Offert jusqu’au',saEsc(fmtD(x.free_until)));
-  h+=l('Caisse',x.mode_caisse==='reel'?'réelle':'mode test');
-  h+=l('Dernière activité',saEsc(d.derniere_activite?chatDepuis(d.derniere_activite):'—'));
+  h+=l('Caisse',x.mode_caisse==='reel'?'Réelle':'Mode test');
+  h+=l('Dernière activité',saEsc(d.derniere_activite?'Il y a '+chatDepuis(d.derniere_activite):'—'));
   h+=l('Dernier ticket',saEsc(d.dernier_ticket?fmtD(d.dernier_ticket):'—'));
-  if(d.score!=null){ var dl=(d.score_7j!=null)?d.score-d.score_7j:null; h+=l('Santé',' <b style="color:'+(d.score<40?'var(--red)':d.score<70?'var(--orange)':'var(--green)')+'">'+saEsc(d.score)+'/100</b>'+(dl!=null&&dl!==0?' <span style="color:'+(dl<0?'var(--red)':'var(--green)')+'">'+(dl>0?'+':'')+saEsc(dl)+' en 7 j</span>':'')); }
+  if(d.score!=null){ var dl=(d.score_7j!=null)?d.score-d.score_7j:null; h+=l('Santé',' <b style="color:'+(d.score<40?'var(--red)':d.score<70?'var(--orange)':'var(--green)')+'">'+saEsc(d.score)+' sur 100</b>'+(dl!=null&&dl!==0?' <span style="color:'+(dl<0?'var(--red)':'var(--green)')+'">'+(dl>0?'+':'')+saEsc(dl)+' en 7 jours</span>':'')); }
   h+=l('Inscrit le',saEsc(fmtD(x.created_at)));
   h+=l('Conversations',saEsc(d.conversations||0));
   var er=(d.erreurs||[]).concat((d.journal||[]).map(function(j){ return {source:'journal',niveau:j.action,message:j.details,le:j.le}; }));
   er.sort(function(a,b){ return new Date(b.le)-new Date(a.le); });
-  h+='<div style="margin-top:10px;font-weight:700">Erreurs récentes (14 j)</div>';
-  if(!er.length) h+='<div style="color:var(--green);margin-top:4px">✓ Aucune vraie erreur</div>';
+  h+='<div style="margin-top:10px;font-weight:700">Erreurs récentes sur 14 jours</div>';
+  if(!er.length) h+='<div style="color:var(--green);margin-top:4px">Aucune vraie erreur</div>';
   er.slice(0,10).forEach(function(e){
-    h+='<div style="margin-top:6px;padding:6px 8px;border-radius:8px;background:var(--bg3);border-left:3px solid '+(e.niveau==='critical'?'var(--red)':'var(--orange)')+'"><div style="font-size:12px;color:var(--text3)">'+saEsc(new Date(e.le).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))+' · '+saEsc(e.source)+' · '+saEsc(e.niveau)+'</div><div style="word-break:break-word">'+saEsc(String(e.message||'').slice(0,240))+'</div></div>';
+    h+='<div style="margin-top:6px;padding:6px 8px;border-radius:8px;background:var(--bg3);border-left:3px solid '+(e.niveau==='critical'?'var(--red)':'var(--orange)')+'"><div style="font-size:12px;color:var(--text3)">'+saEsc(lxFmtParis(e.le,true))+' · '+(e.source==='journal'?'Journal · '+saEsc(lxActionLib(e.niveau)):saEsc({critical:'grave',error:'erreur',warning:'à surveiller',info:'information'}[e.niveau]||e.niveau))+'</div><div style="word-break:break-word">'+saEsc(String(e.message||'').slice(0,240))+'</div></div>';
   });
   return h;
 }
@@ -2192,15 +2204,15 @@ async function chatChargerCtx(sid){
 // ---- Onglet « Réponses types » (support_reponses_types, admin uniquement) ----
 function chatRTypesPage(){
   setTimeout(chatRTypesCharger,30);
-  return '<div class="card"><h3>Réponses types</h3><div style="font-size:12px;color:var(--text2);margin-bottom:10px;line-height:1.5">Dans la réponse, tapez <b>/</b> puis le raccourci (ex. <code>/capture</code>) et Entrée. Variables remplacées à l’insertion : <code>{prenom}</code> (prénom du gérant), <code>{salon}</code> (nom de l’établissement).</div><div style="margin-bottom:10px"><button class="tb-btn" data-lx-click="chatRTypesEditer(null)">+ Nouvelle réponse type</button></div><div id="chatRtBox" style="font-size:14px;color:var(--text3)">Chargement…</div></div>';
+  return '<div class="card"><h3>Réponses types</h3><div style="font-size:12px;color:var(--text2);margin-bottom:10px;line-height:1.5">Dans la réponse, tapez <b>/</b> puis le raccourci (par exemple <code>/capture</code>) et Entrée. À l’insertion, <code>{prenom}</code> est remplacé par le prénom du gérant et <code>{salon}</code> par le nom de l’établissement.</div><div style="margin-bottom:10px"><button class="tb-btn" data-lx-click="chatRTypesEditer(null)">+ Nouvelle réponse type</button></div><div id="chatRtBox" style="font-size:14px;color:var(--text3)">Chargement…</div></div>';
 }
 async function chatRTypesCharger(){
   var box=document.getElementById('chatRtBox'); if(!box) return;
   var l=await chatChargerRTypes(true);
   if(l.erreur){ box.innerHTML=lxErreurLecture("réponses types","chatRTypesCharger()"); return; }
   if(!l.length){ box.innerHTML='<i>Aucune réponse type.</i>'; return; }
-  box.innerHTML='<table style="width:100%;border-collapse:collapse">'+l.map(function(x,i){
-    return '<tr style="border-top:1px solid var(--border)'+(x.actif===false?';opacity:.5':'')+'"><td style="padding:6px 8px;font-family:var(--mono);font-size:12px;white-space:nowrap">/'+saEsc(x.raccourci)+'</td><td style="padding:6px 8px"><b>'+saEsc(x.titre)+'</b><div style="font-size:12px;color:var(--text3);max-width:560px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+saEsc(String(x.contenu).slice(0,200))+'</div></td><td style="padding:6px 8px;font-size:12px">'+saEsc(x.ordre)+'</td><td style="padding:6px 8px;white-space:nowrap"><button class="tb-btn" data-lx-click="chatRTypesEditer('+saNum(i)+')">✏️</button> <button class="tb-btn" data-lx-click="chatRTypesSupprimer('+saNum(i)+')">🗑</button></td></tr>';
+  box.innerHTML='<table><tr><th>Raccourci</th><th>Réponse</th><th>Ordre</th><th></th></tr>'+l.map(function(x,i){
+    return '<tr><td class="lx-code">/'+saEsc(x.raccourci)+'</td><td><b>'+saEsc(x.titre)+'</b>'+(x.actif===false?' <span class="badge badge-gris">Inactive</span>':'')+'<small class="lx-mini">'+saEsc(String(x.contenu).slice(0,200))+'</small></td><td>'+saEsc(x.ordre)+'</td><td><div class="td-actions"><button type="button" class="tb-btn" data-lx-click="chatRTypesEditer('+saNum(i)+')">Modifier</button><button type="button" class="tb-btn danger" data-lx-click="chatRTypesSupprimer('+saNum(i)+')">Supprimer</button></div></td></tr>';
   }).join('')+'</table>';
 }
 function chatRTypesEditer(i){
@@ -2246,7 +2258,7 @@ async function chatRTypesSupprimer(i){
 var CHAT_REVUE=null;
 function chatRevuePage(){
   setTimeout(chatRevueCharger,30);
-  return '<div id="chatRevueBox" class="card" style="font-size:14px;color:var(--text3)">Chargement…</div>';
+  return '<div id="chatRevueBox" class="card">Chargement…</div>';
 }
 async function chatRevueCharger(){
   var box=document.getElementById('chatRevueBox'); if(!box) return;
@@ -2258,18 +2270,18 @@ async function chatRevueCharger(){
     var h='<h3 style="margin:14px 0 4px">'+titre+' <span style="color:var(--text3);font-weight:400">('+l.length+')</span></h3><div style="font-size:12px;color:var(--text3);margin-bottom:6px">'+aide+'</div>';
     if(!l.length) return h+'<div style="color:var(--green);font-size:12px">Rien à revoir.</div>';
     l.forEach(function(x,i){
-      h+='<div style="padding:8px 10px;margin-bottom:6px;border:1px solid var(--border);border-radius:10px;background:var(--bg3);color:var(--text)"><div style="font-size:12px;color:var(--text3)">'+saEsc(x.salon||'')+' · '+saEsc(new Date(x.le).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))+(x.motif?' · '+saEsc(x.motif):'')+'</div>'
-        +'<div style="margin-top:3px;white-space:pre-line"><b>Q :</b> '+saEsc(x.question||'—')+'</div>'
-        +(x.reponse?'<div style="margin-top:3px;white-space:pre-line;color:var(--text2)"><b>Bot :</b> '+saEsc(String(x.reponse).slice(0,400))+'</div>':'')
-        +'<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button class="tb-btn" data-lx-click="chatRevueAjouterKb(\''+saJs(cle)+'\','+saNum(i)+')">Ajouter à la base du bot</button><button class="tb-btn" data-lx-click="lxChatOuvrirBoite(\''+saJs(x.conversation_id)+'\',\''+saJs(x.salon_id)+'\')">Ouvrir la conversation</button></div></div>';
+      h+='<div style="padding:8px 10px;margin-bottom:6px;border:1px solid var(--border);border-radius:10px;background:var(--bg3);color:var(--text)"><div style="font-size:12px;color:var(--text3)">'+saEsc(x.salon||'')+' · '+saEsc(lxFmtParis(x.le,true))+(x.motif?' · '+saEsc({bot:'l’assistant n’avait pas la réponse',demande_pro:'à la demande de l’établissement',erreur_bot:'erreur de l’assistant',piece_jointe:'image envoyée'}[x.motif]||x.motif):'')+'</div>'
+        +'<div style="margin-top:3px;white-space:pre-line"><b>Question :</b> '+saEsc(x.question||'—')+'</div>'
+        +(x.reponse?'<div style="margin-top:3px;white-space:pre-line;color:var(--text2)"><b>Assistant :</b> '+saEsc(String(x.reponse).slice(0,400))+'</div>':'')
+        +'<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button class="tb-btn" data-lx-click="chatRevueAjouterKb(\''+saJs(cle)+'\','+saNum(i)+')">Ajouter à la base de l’assistant</button><button class="tb-btn" data-lx-click="lxChatOuvrirBoite(\''+saJs(x.conversation_id)+'\',\''+saJs(x.salon_id)+'\')">Ouvrir la conversation</button></div></div>';
     });
     return h;
   }
   box.style.color='var(--text)';
-  box.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div style="font-size:12px;color:var(--text2)">30 derniers jours · '+saEsc(CHAT_REVUE.avis_positifs||0)+' réponse(s) jugée(s) utile(s) 👍</div><button class="tb-btn" data-lx-click="chatRevueCharger()">↻ Actualiser</button></div>'
-    +bloc('Passages de main','escalades','Le bot n’avait pas la réponse (ou le pro a demandé un humain, ou a envoyé une capture).')
-    +bloc('Réponses jugées inutiles','avis_negatifs','Le pro a cliqué « » sous la réponse du bot.')
-    +bloc('Questions restées sans réponse','sans_reponse','Message du pro sans aucune réponse (bot ou équipe) depuis plus de 30 min.');
+  box.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div style="font-size:12px;color:var(--text2)">30 derniers jours · '+lxPl(CHAT_REVUE.avis_positifs||0,'réponse jugée utile','réponses jugées utiles')+'</div><button class="tb-btn" data-lx-click="chatRevueCharger()">'+lxIc('relire')+'Actualiser</button></div>'
+    +bloc('Conversations transmises à l’équipe','escalades','L’assistant n’avait pas la réponse, ou l’établissement a demandé un interlocuteur, ou a envoyé une image.')
+    +bloc('Réponses jugées inutiles','avis_negatifs','L’établissement a jugé la réponse de l’assistant inutile.')
+    +bloc('Questions restées sans réponse','sans_reponse','Message de l’établissement sans aucune réponse, de l’assistant ou de l’équipe, depuis plus de 30 minutes.');
 }
 function chatRevueAjouterKb(cle,i){
   var x=(CHAT_REVUE&&CHAT_REVUE[cle]||[])[i]; if(!x) return;
@@ -2290,14 +2302,14 @@ function chatStatsPage(){
   var s=CHAT_STATS;
   if(!s) return '<div class="card" style="color:var(--text3)">Chargement…</div>';
   var sem=s.par_semaine||[], max=Math.max.apply(null,[1].concat(sem.map(function(x){return x.n;})));
-  var h='<div class="card"><h3>Support — 30 derniers jours</h3><div style="display:flex;gap:10px;flex-wrap:wrap;margin:10px 0">'
-    +saCarte('1re réponse humaine',saEsc(chatDuree(s.premiere_reponse_min_med)),'médiane · moyenne '+saEsc(chatDuree(s.premiere_reponse_min_moy)))
+  var h='<div class="card"><h3>Support, 30 derniers jours</h3><div style="display:flex;gap:10px;flex-wrap:wrap;margin:10px 0">'
+    +saCarte('Première réponse de l’équipe',saEsc(chatDuree(s.premiere_reponse_min_med)),'médiane · moyenne '+saEsc(chatDuree(s.premiere_reponse_min_moy)))
     +saCarte('Résolution',s.resolution_h_med==null?'—':saEsc(chatDuree(s.resolution_h_med*60)),'médiane · moyenne '+(s.resolution_h_moy==null?'—':saEsc(chatDuree(s.resolution_h_moy*60))))
-    +saCarte('Conversations',saEsc(s.conversations||0),saEsc(s.escaladees||0)+' passées à un humain · '+saEsc(s.traitees_par_bot_seul||0)+' réglées par le bot seul')
-    +saCarte('File d’attente',saEsc(s.ouvertes||0),saEsc(s.en_attente_pro||0)+' en attente du pro · '+saEsc(s.non_lus||0)+' non lus',(s.ouvertes?'var(--orange)':null))
-    +saCarte('Plus ancienne attente',s.plus_ancienne_attente?saEsc(chatDepuis(s.plus_ancienne_attente)):'—','message du pro sans réponse humaine')
-    +'</div><div style="font-weight:700;margin:14px 0 6px">Conversations par semaine (8 semaines)</div><div style="display:flex;gap:8px;align-items:flex-end;height:120px">';
-  sem.forEach(function(x){ h+='<div style="flex:1;text-align:center;font-size:12px;color:var(--text3)"><div style="font-size:12px;color:var(--text)">'+saEsc(x.n)+'</div><div style="background:var(--gold);border-radius:4px 4px 0 0;height:'+Math.round(90*x.n/max)+'px"></div><div>'+saEsc(String(x.semaine).slice(5))+'</div></div>'; });
+    +saCarte('Conversations',saEsc(s.conversations||0),lxPl(s.escaladees||0,'transmise')+' à l’équipe · '+lxPl(s.traitees_par_bot_seul||0,'réglée')+' par l’assistant seul')
+    +saCarte('File d’attente',saEsc(s.ouvertes||0),lxNb(s.en_attente_pro||0)+' en attente de l’établissement · '+lxPl(s.non_lus||0,'non lu'),(s.ouvertes?'var(--orange)':null))
+    +saCarte('Plus ancienne attente',s.plus_ancienne_attente?saEsc(chatDepuis(s.plus_ancienne_attente)):'—','message de l’établissement sans réponse de l’équipe')
+    +'</div><div style="font-weight:700;margin:14px 0 6px">Conversations par semaine, sur 8 semaines</div><div style="display:flex;gap:8px;align-items:flex-end;height:120px">';
+  sem.forEach(function(x){ h+='<div style="flex:1;text-align:center;font-size:12px;color:var(--text3)"><div style="font-size:12px;color:var(--text)">'+saEsc(x.n)+'</div><div style="background:var(--gold);border-radius:4px 4px 0 0;height:'+Math.round(90*x.n/max)+'px"></div><div>'+saEsc(lxJour(x.semaine).slice(0,5))+'</div></div>'; });
   if(!sem.length) h+='<div style="color:var(--text3)">Aucune conversation.</div>';
   return h+'</div></div>';
 }
@@ -7040,7 +7052,7 @@ function lxChatSalonRech(v){ window.CHAT_SALON_SEARCH=v; chatRenderListe(); }
 function lxChatRechEntree(e,el){ if(e.key==='Enter'){ e.preventDefault(); chatRechercher(el.value); } }
 function lxChatRechEffacer(){ CHAT_RECH=null; chatRenderListe(); }
 function lxChatFichiers(el){ chatAjouterFichiers(el.files); el.value=''; }
-function lxChatFermer(){ window.CHAT_ACTIVE=null; chatQuitterCanal(); render(); }
+function lxChatFermer(){ CHAT_MOBILE_CTX=false; window.CHAT_ACTIVE=null; chatQuitterCanal(); render(); }
 function lxChatCtx(m){ CHAT_MOBILE_CTX=(m===2)?!CHAT_MOBILE_CTX:!!m; var g=document.getElementById('chatG'); if(g) g.classList.toggle('ctx',CHAT_MOBILE_CTX); }
 function lxChatPlus(){ window.CHAT_LIMITE=(window.CHAT_LIMITE||300)+300; loadChatThread(); }
 function lxChatRetirerFichier(i){ CHAT_FICHIERS.splice(i,1); chatRenderFichiers(); }
@@ -7093,7 +7105,7 @@ function lxOuvrirLien(u){ if(/^(mailto|tel):/i.test(String(u||''))) window.open(
 // event.stopPropagation() et return false. Tout le reste est refusé (et signalé en console).
 var LX_ACTIONS=Object.create(null);
 // liste blanche générée à partir des attributs data-lx-* du panneau (lot B) ; toute nouvelle action doit y être ajoutée
-['lxFenFermer','lxActionsOuvrir','lxActionChoisie','lxRechFermer','addModal','addSmsCredits','addSmsCreditsCustom','annAction','asAction','asAjouterEtiquette','asAjouterNote','asChargerSupport','asExport','asGroupe','asOnglet','asRepondreSupport','asRetirerEtiquette','asSauverRappel','asSel','asSelTout','asSet','asVoirApp','brevoCharger','brevoSauverReglages','chatAcChoisir','chatChangerStatut','chatColler','chatMode','chatOuvrirPiece','chatRTypesEditer','chatRTypesSupprimer','chatReactiverBot','chatRevueAjouterKb','chatRevueCharger','chatSurSaisie','chatTouchesSaisie','chatVue','chatIa','chatIaGarder','chatIaReprendre','chatIaUtiliser','closeDetail','closeMod','createFromDem','delDem','delMig','doAdminLogout','doAdminLogoutPartout','doLogin','doSaveLegal','editLegal','editUserId','emBasculer','emEditer','emSauver','emSupprimer','kbEditer','loadAppConfigEditor','loadSystemHealth','lxARCharger','lxARDetail','lxARTraiter','lxAlerteOuvrir','lxTdbNcTous','lxFicheAbonnement','lxPrelevementCharger','lxPrelevementReprendre','lxSupportOuvrir','lxRevenuRelire','lxAnaCacheClear','lxAppliquerSiret','lxAsActionMenu','lxAsFiltres','lxAsRech','lxAsSelVider','lxAttEdOuvrir','lxAttEdVoir','lxAttRelanceBasculer','lxAutoFixPgrst','lxBandeauReplier','lxBasculerSuivant','lxBonsCharger','lxCdAccord','lxCdAnnuler','lxCdEnvoyer','lxCdOuvrir','lxCdPlus','lxChatCtx','lxChatFermer','lxChatFichiers','lxChatFiltre','lxChatOuvrirBoite','lxChatPlus','lxChatRechEffacer','lxChatRechEntree','lxChatRecharger','lxChatRetirerFichier','lxChatSalonRech','lxCloseErrorDetail','lxClotJour','lxClotPlus','lxClotSalon','lxContratHash','lxCopier','lxDesinsCharger','lxEmailStatsCharger','lxExportNf525','lxFermerSiFond','lxJF','lxJournalCharger','lxJournalPlus','lxLienCopier','lxLienMail','lxLienMaj','lxMarkResolvedManual','lxMfaActiver','lxMfaBandeauReplier','lxMfaFermer','lxModeAvanceBasculer','lxOfferMonths','lxOuvrirDoc','lxOuvrirLien','lxPoserRendre','lxPushDisable','lxPushEnable','lxPushPlusTard','lxPushTest','lxPushToggleEtRendre','lxRaccourci','lxRechAller','lxRechSalon','lxRechercheOuvrir','lxRequestClaudeFix','lxRetentionLancer','lxRetirerId','lxRetirerProche','lxRgpdCharger','lxSaAction','lxRecharger','lxListesReessayer','lxClotRelire','asGroupeArreter','emCharger','chatRTypesCharger','asChargerNotes','asChargerJournal','lxSauvCharger','lxScDrag','lxScDragEnd','lxScDrop','lxScMove','lxScSurvol','lxSelectionner','lxSetGroupedPeriod','lxShowErrorDetail','lxSidebarBascule','lxSmsSimul','lxSnoozeSignature','lxSuiviEtape','lxSuiviRappelEffacer','lxTdbCharger','lxTdbPlusMemo','lxTdbRessayer','lxTestMigrationPush','lxToggle1000','lxVerifierSiret','nav','openChatConv','openD','rMonitoringRefresh','resetDocs','resetSmsCredits','resolveChatConv','saChargerOverview','saChargerSalon','saExportFactures','saForfait','saLienInscription','saRelancer','saRembourser','saRemise','saveAppConfig','saveFreePlan','saveNotes','sendChatMsg','showMigrationMessage','showSalonContrat','admConditionsParticulieres','smsAjuster','smsBloquer','smsHistorique','smsSauverReglages','toggleDocLock','toggleDrawerFull','updDem','updMig','verifSalon','lxAller'].forEach(function(k){ LX_ACTIONS[k]=1; });
+['lxFenFermer','lxChatOptions','lxChatRedaction','lxChatOption','lxActionsOuvrir','lxActionChoisie','lxRechFermer','addModal','addSmsCredits','addSmsCreditsCustom','annAction','asAction','asAjouterEtiquette','asAjouterNote','asChargerSupport','asExport','asGroupe','asOnglet','asRepondreSupport','asRetirerEtiquette','asSauverRappel','asSel','asSelTout','asSet','asVoirApp','brevoCharger','brevoSauverReglages','chatAcChoisir','chatChangerStatut','chatColler','chatMode','chatOuvrirPiece','chatRTypesEditer','chatRTypesSupprimer','chatReactiverBot','chatRevueAjouterKb','chatRevueCharger','chatSurSaisie','chatTouchesSaisie','chatVue','chatIa','chatIaGarder','chatIaReprendre','chatIaUtiliser','closeDetail','closeMod','createFromDem','delDem','delMig','doAdminLogout','doAdminLogoutPartout','doLogin','doSaveLegal','editLegal','editUserId','emBasculer','emEditer','emSauver','emSupprimer','kbEditer','loadAppConfigEditor','loadSystemHealth','lxARCharger','lxARDetail','lxARTraiter','lxAlerteOuvrir','lxTdbNcTous','lxFicheAbonnement','lxPrelevementCharger','lxPrelevementReprendre','lxSupportOuvrir','lxRevenuRelire','lxAnaCacheClear','lxAppliquerSiret','lxAsActionMenu','lxAsFiltres','lxAsRech','lxAsSelVider','lxAttEdOuvrir','lxAttEdVoir','lxAttRelanceBasculer','lxAutoFixPgrst','lxBandeauReplier','lxBasculerSuivant','lxBonsCharger','lxCdAccord','lxCdAnnuler','lxCdEnvoyer','lxCdOuvrir','lxCdPlus','lxChatCtx','lxChatFermer','lxChatFichiers','lxChatFiltre','lxChatOuvrirBoite','lxChatPlus','lxChatRechEffacer','lxChatRechEntree','lxChatRecharger','lxChatRetirerFichier','lxChatSalonRech','lxCloseErrorDetail','lxClotJour','lxClotPlus','lxClotSalon','lxContratHash','lxCopier','lxDesinsCharger','lxEmailStatsCharger','lxExportNf525','lxFermerSiFond','lxJF','lxJournalCharger','lxJournalPlus','lxLienCopier','lxLienMail','lxLienMaj','lxMarkResolvedManual','lxMfaActiver','lxMfaBandeauReplier','lxMfaFermer','lxModeAvanceBasculer','lxOfferMonths','lxOuvrirDoc','lxOuvrirLien','lxPoserRendre','lxPushDisable','lxPushEnable','lxPushPlusTard','lxPushTest','lxPushToggleEtRendre','lxRaccourci','lxRechAller','lxRechSalon','lxRechercheOuvrir','lxRequestClaudeFix','lxRetentionLancer','lxRetirerId','lxRetirerProche','lxRgpdCharger','lxSaAction','lxRecharger','lxListesReessayer','lxClotRelire','asGroupeArreter','emCharger','chatRTypesCharger','asChargerNotes','asChargerJournal','lxSauvCharger','lxScDrag','lxScDragEnd','lxScDrop','lxScMove','lxScSurvol','lxSelectionner','lxSetGroupedPeriod','lxShowErrorDetail','lxSidebarBascule','lxSmsSimul','lxSnoozeSignature','lxSuiviEtape','lxSuiviRappelEffacer','lxTdbCharger','lxTdbPlusMemo','lxTdbRessayer','lxTestMigrationPush','lxToggle1000','lxVerifierSiret','nav','openChatConv','openD','rMonitoringRefresh','resetDocs','resetSmsCredits','resolveChatConv','saChargerOverview','saChargerSalon','saExportFactures','saForfait','saLienInscription','saRelancer','saRembourser','saRemise','saveAppConfig','saveFreePlan','saveNotes','sendChatMsg','showMigrationMessage','showSalonContrat','admConditionsParticulieres','smsAjuster','smsBloquer','smsHistorique','smsSauverReglages','toggleDocLock','toggleDrawerFull','updDem','updMig','verifSalon','lxAller'].forEach(function(k){ LX_ACTIONS[k]=1; });
 var LX_SEULES=Object.create(null);
 ['asAction','lxActionChoisie','lxPrelevementReprendre','saRembourser','resetSmsCredits','lxSaAction','saveFreePlan','saRemise','saForfait','lxRetentionLancer','emSupprimer','delDem','delMig','lxExportNf525','doAdminLogoutPartout','smsAjuster','smsBloquer','addSmsCredits','addSmsCreditsCustom','lxOfferMonths','verifSalon','toggleDocLock','resetDocs','lxAppliquerSiret','doSaveLegal','editUserId','lxAsActionMenu','asGroupe','saExportFactures','lxMarkResolvedManual','lxARTraiter','chatRTypesSupprimer','kbEditer','saveAppConfig','annAction','updDem','updMig','createFromDem','asVoirApp'].forEach(function(k){ LX_SEULES[k]=1; });
 // ===== 03/11/2026 — 📈 Audience & clients (mesure d'audience sans cookie + comptes clients) =====
