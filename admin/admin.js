@@ -59,7 +59,7 @@ cadeau:'<path class="f" d="M4.500 11h15v9h-15z"/><path d="M3.500 7.500h17V11h-17
 plume:'<path class="f" d="m4 20 1-5L16 4l4 4L9 19z"/><path d="m13.500 6.500 4 4"/>',grand:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',petit:'<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>',copier:'<rect class="f" x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/>',
 menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',cadenas:'<rect class="f" x="5" y="10.500" width="14" height="10" rx="2"/><path d="M8 10.500V8a4 4 0 0 1 8 0v2.500"/>',alerte:'<path class="f" d="M12 4 2.800 19.500h18.400z"/><path d="M12 10v4.500M12 17v.1"/>',
 assistant:'<rect class="f" x="4.500" y="8" width="15" height="11" rx="3"/><path d="M12 8V4.500M9 13v1M15 13v1"/>',sortie:'<path class="f" d="M13 4H5v16h8z"/><path d="M10 12h10m-3.500-3.500L20 12l-3.500 3.500"/>',relire:'<path d="M19.500 12a7.500 7.500 0 1 1-2.200-5.300L20 9.500M20 4.500v5h-5"/>',valide:'<circle class="f" cx="12" cy="12" r="8.500"/><path d="m8 12 3 3 5-6"/>',site:'<circle class="f" cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c5 5 5 12 0 17M12 3.500c-5 5-5 12 0 17"/>'};
-LX_ICONES.corbeille='<path class="f" d="M6 8h12l-1 12H7z"/><path d="M4 8h16M9.5 8V4.5h5V8M10 12v5M14 12v5"/>'; LX_ICONES.interdit='<circle class="f" cx="12" cy="12" r="8.5"/><path d="m6.500 6.500 11 11"/>'; LX_ICONES.outil='<path class="f" d="M14.500 5.500a4.500 4.500 0 0 0-5.700 5.700L4 16v4h4l4.800-4.800a4.500 4.500 0 0 0 5.700-5.700L15.500 12.500l-2.500-1-1-2.500z"/>'; LX_ICONES.livre='<path class="f" d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M9 8h6M9 12h6"/>';
+LX_ICONES.affichage='<circle cx="12" cy="12" r="8.5"/><path class="f" d="M12 3.500a8.500 8.500 0 0 1 0 17z"/>'; LX_ICONES.corbeille='<path class="f" d="M6 8h12l-1 12H7z"/><path d="M4 8h16M9.5 8V4.5h5V8M10 12v5M14 12v5"/>'; LX_ICONES.interdit='<circle class="f" cx="12" cy="12" r="8.5"/><path d="m6.500 6.500 11 11"/>'; LX_ICONES.outil='<path class="f" d="M14.500 5.500a4.500 4.500 0 0 0-5.700 5.700L4 16v4h4l4.800-4.800a4.500 4.500 0 0 0 5.700-5.700L15.500 12.500l-2.500-1-1-2.500z"/>'; LX_ICONES.livre='<path class="f" d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M9 8h6M9 12h6"/>';
 function lxIc(n){ return LX_ICONES[n]?'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">'+LX_ICONES[n]+'</svg>':''; }
 // En-tête commun à toutes les fenêtres : titre et croix (l'action de fermeture passe par la liste blanche)
 function lxFenTitre(titre, fermer){ return '<div class="lx-fen-t"><h2>'+saEsc(titre)+'</h2>'+(fermer?'<button type="button" class="btn ic" aria-label="Fermer" title="Fermer" data-lx-click="'+fermer+'">'+lxIc("fermer")+'</button>':'')+'</div>'; }
@@ -235,7 +235,7 @@ async function lxRenderPushDevices(){
   var _ep=window._lxAdminPushEndpoint||null;
   try{ if(!_ep && await lxPushSupported()){ var _rg=await navigator.serviceWorker.getRegistration("/admin/"); var _sb2=_rg&&await _rg.pushManager.getSubscription(); _ep=_sb2?_sb2.endpoint:null; } }catch(_){}
   var _ceDev=_ep?devs.filter(function(d){return d.endpoint===_ep;})[0]:null;
-  var _etat='<div style="padding:8px 10px;margin-bottom:8px;font-size:12px;'+(_ceDev?'background:rgba(74,222,128,.1);color:var(--green)">Cet appareil est inscrit depuis le '+lxFmtParis(_ceDev.created_at,true)+(_ceDev.last_used_at?' · dernière notification envoyée le '+lxFmtParis(_ceDev.last_used_at,true):''):'background:rgba(248,113,113,.1);color:var(--red)">Cet appareil n’est pas inscrit (ou son abonnement a expiré) : touchez « Activer cet appareil ».')+'</div>';
+  var _etat='<div style="padding:8px 10px;margin-bottom:8px;font-size:12px;'+(_ceDev?'background:var(--green-bg);color:var(--green)">Cet appareil est inscrit depuis le '+lxFmtParis(_ceDev.created_at,true)+(_ceDev.last_used_at?' · dernière notification envoyée le '+lxFmtParis(_ceDev.last_used_at,true):''):'background:var(--red-bg);color:var(--red)">Cet appareil n’est pas inscrit (ou son abonnement a expiré) : touchez « Activer cet appareil ».')+'</div>';
   if(!devs.length){box.innerHTML=_etat+'<div style="padding:10px;color:var(--text3)">Aucun appareil enregistré. Cliquez sur <b>Activer cet appareil</b> ci-dessous.</div>';return;}
   var EV=[["events_admin_reply","Chat support"],["events_new_signup","Inscriptions"],["events_critical","Erreurs / alertes"],["events_payment_failed","Paiements"],["events_migration","Migrations"]];
   var h="";
@@ -270,7 +270,7 @@ async function lxPushNeedsBanner(){
 }
 var curPage="tableau";window._currentTab="tableau";
 // Tarifs par défaut, écrasés au load par loadPlansFromConfig() qui lit app_config
-var PLANS=[{id:"essential",nom:"Essentiel",prix:14.99,couleur:"var(--blue)"},{id:"pro",nom:"Pro",prix:24.99,couleur:"var(--gold)"}];
+var PLANS=[{id:"essential",nom:"Essentiel",prix:14.99,couleur:"var(--barre-bleue)"},{id:"pro",nom:"Pro",prix:24.99,couleur:"var(--barre)"}];
 // 28/12/2026 (lot 2, n° 66) : le coût d'achat des SMS est gardé dans une table fermée (app_config est lisible par tous). Fonction absente de la base :
 // valeur de app_config, comme avant.
 var LX_CFG_PRIVEES=["sms_cost_brevo_eur"];
@@ -512,7 +512,7 @@ async function lxAttEdVoir(){
 // ===== AUTH =====
 // 26/12/2026 (revue, n° 48) : témoin RÉEL de la liaison : chaque échange avec la base dit s'il a abouti
 var _lxLiaison=true;
-function lxLiaisonPoser(ok){ _lxLiaison=!!ok; var st=document.getElementById("onlineStatus"); if(!st) return; var bon=_lxLiaison&&navigator.onLine!==false; st.textContent=bon?"En ligne":"Hors connexion"; st.style.color=bon?"":"var(--orange)"; }
+function lxLiaisonPoser(ok){ _lxLiaison=!!ok; var st=document.getElementById("onlineStatus"); if(!st) return; var bon=_lxLiaison&&navigator.onLine!==false; st.textContent=bon?"En ligne":"Hors connexion"; st.style.color=bon?"":"var(--menu-alerte)"; }
 function lxFetchTemoin(u,o){ return fetch(u,o).then(function(r){ lxLiaisonPoser(true); if(r.status===401||r.status===403) setTimeout(lxSessionVerifier,0); return r; },function(e){ if(!(e&&e.name==="AbortError")) lxLiaisonPoser(false); throw e; }); }
 // 28/12/2026 (lot 2, n° 24 et 25) : UNE seule façon d'interroger nos adresses /api/… : délai maximal, réponse toujours rendue (jamais d'exception).
 // « reseau » : aucune réponse reçue ; pour une écriture, le résultat est alors INCONNU (elle a pu aboutir).
@@ -612,7 +612,7 @@ async function lxChargerPanneau(){
 var LX_LECTURES={salons:"établissements",suivi:"suivi des établissements",conversations:"conversations",reglages:"réglages",raccourcis:"raccourcis",demandes:"demandes d’essai",inscriptions:"inscriptions",migrations:"demandes de migration"};
 function lxLecturesDire(){
   var L=_online?Object.keys(LX_LECTURES).filter(function(k){ return window._LECT[k]; }):[], d=document.getElementById("lxLectures"); if(d) d.remove(); if(!L.length) return;
-  d=document.createElement("div"); d.id="lxLectures"; d.setAttribute("role","alert"); d.style.cssText="position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:10030;width:min(520px,calc(100vw - 24px));box-sizing:border-box;background:var(--bg2);border:1px solid var(--orange);padding:12px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;box-shadow:0 8px 30px rgba(0,0,0,.5)";
+  d=document.createElement("div"); d.id="lxLectures"; d.setAttribute("role","alert"); d.style.cssText="position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:10030;width:min(520px,calc(100vw - 24px));box-sizing:border-box;background:var(--bg2);border:1px solid var(--orange);padding:12px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;box-shadow:0 8px 30px var(--ombre)";
   d.innerHTML='<div style="flex:1 1 240px;font-size:14px"><b>Lecture impossible</b> : '+saEsc(L.map(function(k){ return LX_LECTURES[k]; }).join(", "))+'. Les pages concernées peuvent être incomplètes.</div><button type="button" class="tb-btn primary" data-lx-click="lxListesReessayer()">Réessayer</button><button type="button" class="tb-btn" data-lx-click="lxRetirerId(\'lxLectures\')">Fermer</button>'; document.body.appendChild(d);
 }
 function lxEcranPanne(){
@@ -872,6 +872,10 @@ var LX_MENU=[
 // par la recherche Ctrl+K, les alertes et les liens directs).
 function lxModeAvance(){ try{ return localStorage.getItem('lx_mode_avance')==='1'; }catch(e){ return false; } }
 function lxModeAvanceBasculer(){ try{ localStorage.setItem('lx_mode_avance', lxModeAvance()?'0':'1'); }catch(e){} toast(lxModeAvance()?'Mode avancé activé : pages techniques visibles.':'Mode avancé désactivé.'); lxMenuRendu(); if(typeof render==='function') render(); }
+// 28/12/2026 : affichage sombre (par défaut) ou clair, mémorisé sur cet appareil ; posé avant le premier affichage par admin-affichage.js
+function lxAffichageClair(){ return document.documentElement.getAttribute('data-affichage')==='clair'; }
+function lxAffichageBasculer(){ window.lxAffichagePoser(lxAffichageClair()?'sombre':'clair', true); lxMenuRendu(); }
+window.addEventListener('storage', function(e){ if(e.key!=='lx_admin_affichage'||!_online) return; window.lxAffichagePoser(e.newValue, false); lxMenuRendu(); }); // même choix dans les autres fenêtres ouvertes
 function lxSubsVisibles(sec, sub){ var av=lxModeAvance(); return sec.subs.filter(function(x){ return !x.avance || av || x.id===sub; }); }
 var DEFAULT_SUB={tableau:null,audience:null,salons:'liste',revenus:'mrr',communication:'chat',diffusion:'sms',qualite:'areparer',croissance:'reglages'};
 // Anciennes adresses (favoris, raccourcis enregistrés, liens des notifications push) -> nouvelles pages
@@ -989,6 +993,7 @@ function lxMenuRendu(){
   });
   var o='<button type="button" class="sb-item" data-lx-click="lxRechercheOuvrir()" title="Rechercher (Ctrl+K ou /)">'+lxIc('recherche')+'<span>Rechercher</span><span class="lx-kbd">Ctrl K</span></button>'
     +'<button type="button" class="sb-item" data-lx-click="lxModeAvanceBasculer()" aria-pressed="'+(lxModeAvance()?'true':'false')+'" title="Afficher ou masquer les pages techniques">'+lxIc('reglage')+'<span>Mode avancé : '+(lxModeAvance()?'activé':'désactivé')+'</span></button>';
+  o+='<button type="button" class="sb-item" data-lx-click="lxAffichageBasculer()" aria-pressed="'+(lxAffichageClair()?'true':'false')+'" aria-label="Affichage : '+(lxAffichageClair()?'clair, passer en sombre':'sombre, passer en clair')+'" title="Passer en affichage '+(lxAffichageClair()?'sombre':'clair')+'">'+lxIc('affichage')+'<span>Affichage : '+(lxAffichageClair()?'clair':'sombre')+'</span></button>';
   var ot=document.getElementById('sbOutils'); if(ot&&ot.innerHTML!==o) ot.innerHTML=o;
   var col=el.querySelector('.sb-subs'), haut=col?col.scrollTop:0; el.innerHTML=h; lxVersionPied(); if(bande) bande.classList.toggle('avec',avecSubs);
   if(focA){ var fb=[].slice.call(bande.querySelectorAll('[data-lx-click]')).filter(function(x){ return x.getAttribute('data-lx-click')===focA; })[0]; if(fb&&document.activeElement!==fb) try{ fb.focus({preventScroll:true}); }catch(_e){} } // la place au clavier est gardée
@@ -1204,12 +1209,12 @@ function svgMRR(data){
     }else{
       // Mesuré à 0 € (réel) : trait plein au sol pour le distinguer du "pas de données".
       var y0=H-P;
-      bars+='<line x1="'+x+'" y1="'+y0+'" x2="'+(x+bw)+'" y2="'+y0+'" stroke="var(--gold)" stroke-width="2" opacity="0.7"><title>'+d.label+': '+fmtM(0)+' (mesuré)</title></line>';
+      bars+='<line x1="'+x+'" y1="'+y0+'" x2="'+(x+bw)+'" y2="'+y0+'" stroke="var(--barre)" stroke-width="2" opacity="0.7"><title>'+d.label+': '+fmtM(0)+' (mesuré)</title></line>';
     }
     if(uneSurDeux(i)) labels+='<text x="'+(x+bw/2)+'" y="'+(H-12)+'" text-anchor="middle" fill="var(--text3)" font-size="12" font-family="var(--mono)">'+d.label+'</text>';
   });
   var legend='<div style="font-size:12px;color:var(--text3);margin-top:8px;line-height:1.6">'+(anyData?'Barre dorée : revenu mesuré · trait doré : 0 € mesuré · ':'')+'pointillé gris : pas de données (mois antérieurs au suivi mensuel, démarré en mai 2026).</div>';
-  return '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;display:block"><defs><linearGradient id="gold-grad" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--gold)"/><stop offset="1" stop-color="#b8960f"/></linearGradient></defs>'+bars+labels+values+'</svg>'+legend;
+  return '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;display:block"><defs><linearGradient id="gold-grad" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--barre)"/><stop offset="1" stop-color="var(--barre2)"/></linearGradient></defs>'+bars+labels+values+'</svg>'+legend;
 }
 // Raccourcis
 window.ADMIN_SHORTCUTS=[];
@@ -2025,7 +2030,7 @@ async function chatIa(mode){
   if(!txt){ chatIaEtat(); return; }
   if(CHAT_IA.enCours) return;
   CHAT_IA={ mode:mode, original:txt, propose:"", enCours:true }; chatIaEtat();
-  zone.innerHTML='<div style="margin:6px 0;padding:10px;border:1px solid rgba(212,168,67,.4);font-size:12px;color:var(--gold)">'+(mode==='corriger'?'Correction en cours…':'Amélioration en cours…')+'</div>';
+  zone.innerHTML='<div style="margin:6px 0;padding:10px;border:1px solid var(--gold2);font-size:12px;color:var(--gold)">'+(mode==='corriger'?'Correction en cours…':'Amélioration en cours…')+'</div>';
   try{
     var jt=await lxAdminJeton();
     var r=await fetch((window.SUPABASE_URL||"https://kxdgjtvrkwugbifgppai.supabase.co")+"/functions/v1/lx-texte-support",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+jt,"apikey":SUPABASE_KEY},body:JSON.stringify({mode:mode,texte:txt})});
@@ -2042,7 +2047,7 @@ function chatIaAfficher(){
   var same=CHAT_IA.propose.trim()===CHAT_IA.original.trim();
   var rendu=(CHAT_IA.mode==='corriger')?chatIaDiffHtml(CHAT_IA.original,CHAT_IA.propose):saEsc(CHAT_IA.propose).replace(/\n/g,'<br>');
   var titre=(CHAT_IA.mode==='corriger')?(same?'Aucune faute trouvée':'Proposition corrigée : '+lxPl(CHAT_IA.nbCorr||0,'correction')):'Proposition améliorée';
-  var h='<div style="margin:6px 0;padding:10px;border:1.5px solid var(--gold);background:rgba(212,168,67,.07)">';
+  var h='<div style="margin:6px 0;padding:10px;border:1.5px solid var(--gold);background:var(--gold-bg)">';
   h+='<div style="font-size:12px;color:var(--gold);font-weight:800;margin-bottom:6px">'+titre+'</div>';
   h+='<div style="font-size:14px;line-height:1.5;margin-bottom:8px">'+rendu+'</div>';
   h+='<textarea id="chatIaTexte" rows="3" maxlength="4000" style="width:100%" title="Vous pouvez retoucher le texte avant de l\'envoyer">'+saEsc(CHAT_IA.propose)+'</textarea>';
@@ -2332,7 +2337,7 @@ function chatStatsPage(){
     +saCarte('File d’attente',saEsc(s.ouvertes||0),lxNb(s.en_attente_pro||0)+' en attente de l’établissement · '+lxPl(s.non_lus||0,'non lu'),(s.ouvertes?'var(--orange)':null))
     +saCarte('Plus ancienne attente',s.plus_ancienne_attente?saEsc(chatDepuis(s.plus_ancienne_attente)):'—','message de l’établissement sans réponse de l’équipe')
     +'</div><div style="font-weight:700;margin:14px 0 6px">Conversations par semaine, sur 8 semaines</div><div style="display:flex;gap:8px;align-items:flex-end;height:120px">';
-  sem.forEach(function(x){ h+='<div style="flex:1;text-align:center;font-size:12px;color:var(--text3)"><div style="font-size:12px;color:var(--text)">'+saEsc(x.n)+'</div><div style="background:var(--gold);height:'+Math.round(90*x.n/max)+'px"></div><div>'+saEsc(lxJour(x.semaine).slice(0,5))+'</div></div>'; });
+  sem.forEach(function(x){ h+='<div style="flex:1;text-align:center;font-size:12px;color:var(--text3)"><div style="font-size:12px;color:var(--text)">'+saEsc(x.n)+'</div><div style="background:var(--barre);height:'+Math.round(90*x.n/max)+'px"></div><div>'+saEsc(lxJour(x.semaine).slice(0,5))+'</div></div>'; });
   if(!sem.length) h+='<div style="color:var(--text3)">Aucune conversation.</div>';
   return h+'</div></div>';
 }
@@ -2679,7 +2684,7 @@ async function rMonitoringRefresh(){
     var echecs = {}; lus.forEach(function(x){ if(!x[0] || x[0].error) echecs[x[1]] = 1; });
     container.innerHTML = _renderMonitoringHTML(rowsS, rowsR, rowsP, rowsServer, rowsCron, rowsGrouped, rowsAnomalies, rowsQuotas, rowsSlowQ, rowsTopEp, rowsIntegrations, rowsFixQueue, echecs);
   } catch(e){
-    container.innerHTML = '<div style="padding:30px;background:rgba(244,67,54,.08);border:1px solid rgba(244,67,54,.25);color:var(--red)">'
+    container.innerHTML = '<div style="padding:30px;background:var(--red-bg);border:1px solid var(--red);color:var(--red)">'
       + '<div style="font-weight:800;margin-bottom:8px;font-size:16px">Erreur chargement</div>'
       + '<div style="font-size:14px">'+saEsc(e.message||e)+'</div>'
       + '</div>';
@@ -2711,7 +2716,7 @@ window.lxShowErrorDetail = async function(signature){
   if(!modal){
     modal = document.createElement('div');
     modal.id = 'lxErrorDetailModal';
-    modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(4px)';
+    modal.style.cssText = 'position:fixed;inset:0;background:var(--voile);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(4px)';
     modal.onclick = function(e){ if(e.target===modal) lxCloseErrorDetail(); };
     document.body.appendChild(modal);
   }
@@ -2760,7 +2765,7 @@ window.lxShowErrorDetail = async function(signature){
           resource_404:'var(--text2)', push_subscription:'var(--text2)', unknown:'var(--text2)'
         };
         var kColor = kindColors[cls.kind] || 'var(--text2)';
-        html += '<div style="margin-bottom:18px;padding:14px;background:'+kColor+'11;border:1px solid '+kColor+'44;border-left:4px solid '+kColor+';">';
+        html += '<div style="margin-bottom:18px;padding:14px;background:var(--bg3);border:1px solid var(--border);border-left:4px solid '+kColor+';">';
         html += '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px">';
         html += '<div style="font-weight:700;color:'+kColor+';font-size:14px">'+_esc(cls.human_title||'')+'</div>';
         html += '<span style="font-size:12px;padding:2px 8px;background:var(--bg3);color:'+kColor+';font-family:var(--code);font-weight:800">'+_esc(cls.kind||'')+'</span>';
@@ -3095,7 +3100,7 @@ function _lxMonitoringEnClair(serverErrs, publicErrs, recent, incomplet){
 function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHealth, grouped, anomalies, quotas, slowQueries, topEndpoints, integrations, fixQueue, echecs){
   echecs = echecs || {};
   var _illisibles = Object.keys(echecs);
-  var _nonLu = function(t){ return '<div style="margin-top:24px;padding:16px;background:rgba(255,152,0,.08);border:1px solid rgba(255,152,0,.35);font-size:14px;color:var(--orange)"><strong>'+t+'</strong> · Lecture impossible pour le moment : état inconnu.</div>'; };
+  var _nonLu = function(t){ return '<div style="margin-top:24px;padding:16px;background:var(--orange-bg);border:1px solid var(--orange);font-size:14px;color:var(--orange)"><strong>'+t+'</strong> · Lecture impossible pour le moment : état inconnu.</div>'; };
   publicErrs = publicErrs || [];
   serverErrs = serverErrs || [];
   // === Stats globales (KPI cards) ===
@@ -3124,7 +3129,7 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
   // Queue des demandes envoyées à Claude (visible depuis tel)
   fixQueue = fixQueue || [];
   if(fixQueue.length > 0){
-    h+='<div style="margin-bottom:20px;padding:14px 16px;background:rgba(212,168,67,.08);border:1px solid rgba(212,168,67,.3);">';
+    h+='<div style="margin-bottom:20px;padding:14px 16px;background:var(--gold-bg);border:1px solid var(--gold2);">';
     h+='<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px">';
     h+='<h2 style="margin:0;font-size:16px;color:var(--gold)">Demandes envoyées à Claude ('+fixQueue.length+')</h2>';
     h+='<span style="font-size:12px;color:var(--text3)">Sera traité à la prochaine session de travail</span>';
@@ -3133,8 +3138,8 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
       var clsTitle = (fq.classification && fq.classification.human_title) || 'Erreur';
       var since = fq.requested_at ? lxFmtParis(fq.requested_at,true) : '—';
       var statusBadge = fq.status==='in_progress'
-        ? '<span style="padding:2px 8px;background:rgba(255,152,0,.15);color:var(--orange);font-size:12px;font-weight:800">En cours</span>'
-        : '<span style="padding:2px 8px;background:rgba(212,168,67,.15);color:var(--gold);font-size:12px;font-weight:800">En attente</span>';
+        ? '<span style="padding:2px 8px;background:var(--orange-bg);color:var(--orange);font-size:12px;font-weight:800">En cours</span>'
+        : '<span style="padding:2px 8px;background:var(--gold-bg);color:var(--gold);font-size:12px;font-weight:800">En attente</span>';
       h+='<div style="padding:10px 12px;background:var(--bg2);margin-bottom:6px">';
       h+='<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">';
       h+='<div style="font-weight:700;font-size:14px;color:var(--text2)">'+_esc(clsTitle)+'</div>';
@@ -3148,10 +3153,10 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
     });
     h+='</div>';
   }
-  if(_illisibles.length) h+='<div role="alert" style="padding:16px;background:rgba(255,152,0,.08);border:1px solid rgba(255,152,0,.35);margin-bottom:20px;font-size:14px;color:var(--orange)"><strong>Lecture impossible</strong> : '+saEsc(_illisibles.join(', '))+'. Les chiffres ci-dessous sont incomplets.</div>';
+  if(_illisibles.length) h+='<div role="alert" style="padding:16px;background:var(--orange-bg);border:1px solid var(--orange);margin-bottom:20px;font-size:14px;color:var(--orange)"><strong>Lecture impossible</strong> : '+saEsc(_illisibles.join(', '))+'. Les chiffres ci-dessous sont incomplets.</div>';
   // Bandeau "tout va bien" si zéro erreur 24h
   if(ok){
-    h+='<div style="padding:20px;background:linear-gradient(135deg,rgba(76,175,80,.15),rgba(76,175,80,.05));border:1px solid rgba(76,175,80,.35);margin-bottom:20px;display:flex;align-items:center;gap:14px">';
+    h+='<div style="padding:20px;background:var(--green-bg);border:1px solid var(--green);margin-bottom:20px;display:flex;align-items:center;gap:14px">';
     h+='<div style="font-size:26px">✅</div>';
     h+='<div><div style="font-weight:800;color:var(--green);font-size:16px">Aucune erreur sur 24 heures</div><div style="font-size:12px;color:var(--text3);margin-top:2px">Tous les établissements fonctionnent normalement</div></div>';
     h+='</div>';
@@ -3199,13 +3204,13 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
     integrations.forEach(function(it){
       var st = it.status||'no_data';
       var stColor = st==='ok' ? 'var(--green)' : (st==='stale' ? 'var(--orange)' : (st==='down' ? 'var(--red)' : 'var(--text2)'));
-      var stBg = st==='ok' ? 'rgba(102,187,106,.08)' : (st==='stale' ? 'rgba(255,213,79,.08)' : (st==='down' ? 'rgba(239,83,80,.08)' : 'rgba(158,158,158,.06)'));
+      var stBg = st==='ok' ? 'var(--green-bg)' : (st==='stale' ? 'var(--gold-bg)' : (st==='down' ? 'var(--red-bg)' : 'var(--bg3)'));
       var stIcon = st==='ok' ? '✓' : (st==='stale' ? '⏱' : (st==='down' ? '✕' : '?'));
       var stLabel = st==='ok' ? 'OK' : (st==='stale' ? 'Périmé' : (st==='down' ? 'En panne' : 'Pas de données'));
       var svcLabels = { supabase_db:'Base de données', stripe_api:'Stripe', brevo_api:'Brevo', cloudflare_worker:'Routage du site' };
       var svcName = svcLabels[it.service] || it.service;
       var lastCheckTxt = it.last_check_at ? lxFmtParis(it.last_check_at,true) : '—';
-      h+='<div style="padding:14px;background:'+stBg+';border:1px solid '+stColor+'33;">';
+      h+='<div style="padding:14px;background:'+stBg+';border:1px solid var(--border);">';
       h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">';
       h+='<div style="font-weight:700;font-size:14px;color:var(--text2)">'+_esc(svcName)+'</div>';
       h+='<div style="font-size:12px;font-weight:800;color:'+stColor+';padding:2px 8px;background:'+stColor+'22">'+stIcon+' '+stLabel+'</div>';
@@ -3257,7 +3262,7 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
   // === FIX 2026-05-17 nuit : Activité inhabituelle (silence = bug) ===
   anomalies = anomalies || [];
   if(anomalies.length > 0){
-    h+='<div style="margin-bottom:24px;padding:18px;background:rgba(255,152,0,.08);border:1px solid rgba(255,152,0,.3)">';
+    h+='<div style="margin-bottom:24px;padding:18px;background:var(--orange-bg);border:1px solid var(--orange)">';
     h+='<h2 style="font-size:16px;margin:0 0 12px;color:var(--orange)">Activité inhabituelle détectées ('+anomalies.length+')</h2>';
     h+='<div style="font-size:12px;color:var(--text3);margin-bottom:12px">Un silence inhabituel est aussi un signe : l’activité du jour est comparée à la moyenne de 14 jours.</div>';
     anomalies.forEach(function(a){
@@ -3274,7 +3279,7 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
   // === FIX 2026-05-17 nuit : Quotas / coûts ===
   quotas = quotas || [];
   if(quotas.length > 0){
-    h+='<div style="margin-bottom:24px;padding:18px;background:rgba(255,213,79,.05);border:1px solid rgba(255,213,79,.25)">';
+    h+='<div style="margin-bottom:24px;padding:18px;background:var(--gold-bg);border:1px solid var(--gold2)">';
     h+='<h2 style="font-size:16px;margin:0 0 12px;color:var(--orange)">Limites et ressources surveillées ('+quotas.length+')</h2>';
     quotas.forEach(function(q){
       var sevColor = q.severity==='critical' ? 'var(--red)' : (q.severity==='error'?'var(--orange)':'var(--orange)');
@@ -3315,7 +3320,7 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
       +'</tr></thead><tbody>';
     grouped.forEach(function(g){
       var sevColor = g.severity_max==='critical' ? 'var(--red)' : (g.severity_max==='error'?'var(--orange)':(g.severity_max==='warning'?'var(--orange)':'var(--text2)'));
-      var sevBg = g.severity_max==='critical' ? 'rgba(239,83,80,.1)' : (g.severity_max==='error'?'rgba(255,152,0,.1)':(g.severity_max==='warning'?'rgba(255,213,79,.1)':'rgba(158,158,158,.1)'));
+      var sevBg = g.severity_max==='critical' ? 'var(--red-bg)' : (g.severity_max==='error'?'var(--orange-bg)':(g.severity_max==='warning'?'var(--gold-bg)':'var(--bg3)'));
       var srcLabel = g.source_type==='audit_log'?'Application':(g.source_type==='server_errors'?'Services':'Pages publiques');
       var msgShort = (g.msg||'').length>80 ? g.msg.slice(0,80)+'…' : (g.msg||'—');
       var firstShort = g.first_seen ? lxFmtParis(g.first_seen,true) : '—';
@@ -3325,8 +3330,8 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
       var statusBadge = '';
       var rowBg = '';
       if(g.reopened){
-        statusBadge = '<span style="display:inline-block;margin-left:6px;padding:2px 6px;background:rgba(239,83,80,.18);color:var(--red);font-size:12px;font-weight:800" title="Cette erreur avait été marquée résolue, mais elle est réapparue.">Réapparue</span>';
-        rowBg = 'background:rgba(239,83,80,.04);';
+        statusBadge = '<span style="display:inline-block;margin-left:6px;padding:2px 6px;background:var(--red-bg);color:var(--red);font-size:12px;font-weight:800" title="Cette erreur avait été marquée résolue, mais elle est réapparue.">Réapparue</span>';
+        rowBg = 'background:var(--red-bg);';
       }
       h+='<tr style="'+rowBg+'">'
         +'<td><button type="button" class="lx-lien" title="Voir le détail de cette erreur" data-lx-click="lxShowErrorDetail(\''+sigEscaped+'\')">'+_esc(srcLabel)+'</button></td>'
@@ -3349,9 +3354,9 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
     h+='<div style="display:flex;flex-direction:column;gap:10px">';
     recent.slice(0, 30).forEach(function(r){
       // FIX 2026-05-15 : badge type d'erreur (JS_ERROR rouge / DB_ERROR orange / JS_CONSOLE_ERROR jaune)
-      var typeColor = 'var(--red)'; var typeLabel = 'Page'; var typeBg = 'rgba(239,83,80,.1)';
-      if(r.action_type === 'DB_ERROR'){ typeColor='var(--orange)'; typeLabel='Base'; typeBg='rgba(255,152,0,.1)'; }
-      else if(r.action_type === 'JS_CONSOLE_ERROR'){ typeColor='var(--orange)'; typeLabel='Navigateur'; typeBg='rgba(255,213,79,.1)'; }
+      var typeColor = 'var(--red)'; var typeLabel = 'Page'; var typeBg = 'var(--red-bg)';
+      if(r.action_type === 'DB_ERROR'){ typeColor='var(--orange)'; typeLabel='Base'; typeBg='var(--orange-bg)'; }
+      else if(r.action_type === 'JS_CONSOLE_ERROR'){ typeColor='var(--orange)'; typeLabel='Navigateur'; typeBg='var(--gold-bg)'; }
       h+='<div style="background:var(--bg2);border:1px solid var(--border);border-left:3px solid '+typeColor+';padding:12px 14px">';
       h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:12px;flex-wrap:wrap;gap:8px">';
       h+='<div><span style="display:inline-block;padding:2px 8px;background:'+typeBg+';color:'+typeColor+';font-size:12px;font-weight:800;margin-right:8px">'+typeLabel+'</span><strong style="color:var(--text)">'+_esc(r.salon_nom)+'</strong> <span style="color:var(--text3);margin-left:6px">'+_esc(r.operator_name||'?')+'</span></div>';
@@ -3397,8 +3402,8 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
       +'</tr></thead><tbody>';
     var LX_PAGES_PUB={index:'Accueil',tarifs:'Tarifs',pro:'Page Pro',inscription:'Inscription',compte:'Compte client',bons_cadeaux:'Bons cadeaux',recherche:'Recherche',site_salon:'Page d’un établissement',other:'Autre'};
     var sourceColors = {
-      index:'#3b82f6', tarifs:'#a855f7', pro:'#ec4899', inscription:'#10b981',
-      compte:'#f59e0b', bons_cadeaux:'#ef4444', recherche:'#06b6d4', site_salon:'#c8a84e', other:'#71717a'
+      index:'var(--cat1)', tarifs:'var(--cat2)', pro:'var(--cat3)', inscription:'var(--cat4)',
+      compte:'var(--cat5)', bons_cadeaux:'var(--cat6)', recherche:'var(--cat7)', site_salon:'var(--cat8)', other:'var(--cat9)'
     };
     for(var pi=0; pi<Math.min(publicErrs.length, 20); pi++){
       var pe = publicErrs[pi];
@@ -3417,7 +3422,7 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
     h+='<div style="font-size:12px;color:var(--text3);margin-top:8px">Erreurs relevées sur les pages publiques (accueil, tarifs, inscription…), sans lien avec un établissement.</div>';
   } else if(echecs['pages publiques']){ h+=_nonLu('Pages publiques');
   } else {
-    h+='<div style="margin-top:24px;padding:16px;background:rgba(76,175,80,.08);border:1px solid rgba(76,175,80,.25);font-size:14px;color:var(--green)"><strong>Pages publiques</strong> · Aucune erreur récente sur l’accueil, les tarifs, l’inscription, le compte, les bons cadeaux et la recherche.</div>';
+    h+='<div style="margin-top:24px;padding:16px;background:var(--green-bg);border:1px solid var(--green);font-size:14px;color:var(--green)"><strong>Pages publiques</strong> · Aucune erreur récente sur l’accueil, les tarifs, l’inscription, le compte, les bons cadeaux et la recherche.</div>';
   }
   // === Section "Erreurs serveur" — Worker Cloudflare, Edge functions Supabase, Cron ===
   if(serverErrs && serverErrs.length > 0){
@@ -3453,7 +3458,7 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
     h+='<div style="font-size:12px;color:var(--text3);margin-top:8px">Routage du site, traitements et tâches automatiques. Les erreurs graves déclenchent un e-mail d’alerte.</div>';
   } else if(echecs['erreurs des services']){ h+=_nonLu('Services');
   } else {
-    h+='<div style="margin-top:24px;padding:16px;background:rgba(76,175,80,.08);border:1px solid rgba(76,175,80,.25);font-size:14px;color:var(--green)"><strong>Services</strong> · Aucune erreur récente sur le routage du site, les traitements et les tâches automatiques.</div>';
+    h+='<div style="margin-top:24px;padding:16px;background:var(--green-bg);border:1px solid var(--green);font-size:14px;color:var(--green)"><strong>Services</strong> · Aucune erreur récente sur le routage du site, les traitements et les tâches automatiques.</div>';
   }
   // === FIX 2026-05-17 nuit : Opérations lentes de la base (pg_stat_statements) ===
   slowQueries = slowQueries || [];
@@ -3542,7 +3547,7 @@ function rAnalytics(sub){
   h+='<div class="card"><h3>Répartition par métier</h3>';
   Object.keys(byMetier).forEach(function(k){
     var pct=Math.round((byMetier[k]/Math.max(1,SALONS.filter(function(x){return !x.fermeLe;}).length))*100);
-    h+='<div style="margin:10px 0"><div style="display:flex;justify-content:space-between;font-size:14px;margin-bottom:4px"><span>'+saEsc(lxMetier(k))+'</span><span style="color:var(--gold)">'+lxNb(byMetier[k])+' ('+lxPct(pct)+')</span></div><div style="height:8px;background:var(--bg3);overflow:hidden"><div style="height:100%;width:'+pct+'%;background:var(--gold)"></div></div></div>';
+    h+='<div style="margin:10px 0"><div style="display:flex;justify-content:space-between;font-size:14px;margin-bottom:4px"><span>'+saEsc(lxMetier(k))+'</span><span style="color:var(--gold)">'+lxNb(byMetier[k])+' ('+lxPct(pct)+')</span></div><div style="height:8px;background:var(--bg3);overflow:hidden"><div style="height:100%;width:'+pct+'%;background:var(--barre)"></div></div></div>';
   });
   h+='</div>';
   return h;
@@ -3569,7 +3574,7 @@ function lxCohortesHtml(o){
   if(!o) return '<div class="card" style="color:var(--text3)">Chargement…</div>';
   if(o.err) return '<div class="card" style="border-color:var(--orange)"><b>Lecture impossible</b> : '+saEsc(o.err)+' <button class="tb-btn" data-lx-click="lxAnaCacheClear()">Réessayer</button></div>';
   var rows=o.lignes; if(!rows.length) return '<div class="card" style="text-align:center;padding:40px;color:var(--text3)">Aucune inscription à analyser.</div>';
-  function heat(p){if(p>=70)return 'background:var(--gold2);color:var(--sur-or)';if(p>=40)return 'background:rgba(212,175,55,.25)';if(p>=15)return 'background:rgba(212,175,55,.12)';return 'background:var(--bg3);color:var(--text3)';}
+  function heat(p){if(p>=70)return 'background:var(--gold2);color:var(--sur-or)';if(p>=40)return 'background:var(--gold-bg2)';if(p>=15)return 'background:var(--gold-bg)';return 'background:var(--bg3);color:var(--text3)';}
   var th=function(t,a){ return '<th style="text-align:'+a+';padding:10px 8px;color:var(--text3);font-weight:600">'+t+'</th>'; };
   var h='<div class="card" style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:14px"><thead><tr style="border-bottom:1px solid var(--border)">'+th('Mois','left')+th('Inscrits','right')+th('1 mois','center')+th('3 mois','center')+th('6 mois','center')+'</tr></thead><tbody>';
   var T={n:0,m1:[0,0],m3:[0,0],m6:[0,0]};
@@ -3651,7 +3656,7 @@ function rClotures(){
     h+='<tr><td>'+fmtD(z.date_cloture)+'</td>'
       +'<td>'+saEsc(z.num||'?')+'</td>'
       +'<td>'+saEsc(sa?sa.nom:'?')+'</td>'
-      +'<td>'+(_estTestZ(z)?'<span class="badge" style="background:rgba(255,152,0,.12);color:var(--orange)">test</span>':'<span class="badge badge-green">réelle</span>')+(z.mode_caisse?'':'<div style="font-size:12px;color:var(--text3)">déduit</div>')+'</td>'
+      +'<td>'+(_estTestZ(z)?'<span class="badge" style="background:var(--orange-bg);color:var(--orange)">test</span>':'<span class="badge badge-green">réelle</span>')+(z.mode_caisse?'':'<div style="font-size:12px;color:var(--text3)">déduit</div>')+'</td>'
       +'<td style="font-family:var(--mono);color:var(--gold)">'+fmtM(z.total_ca||0)+'</td>'
       +'<td style="font-family:var(--mono);color:var(--text3)">'+fmtM(z.total_ht||0)+'</td>'
       +'<td>'+saEsc(z.nb_tickets||0)+'</td>'
@@ -3768,14 +3773,14 @@ async function loadSystemHealth(){
     html += '<div class="kpi-sub">Liaison permanente avec la base</div></div>';
     html += '</div>';
 
-    html += '<div style="margin-top:14px;padding:10px 14px;background:rgba(212,168,67,.06);border:1px solid rgba(212,168,67,.2);font-size:12px;color:var(--text3)">';
+    html += '<div style="margin-top:14px;padding:10px 14px;background:var(--gold-bg);border:1px solid var(--gold2);font-size:12px;color:var(--text3)">';
     html += 'État vérifié automatiquement toutes les 30 minutes. ';
     html += 'Touchez « Actualiser » pour relire l’état actuel.';
     html += '</div>';
 
     box.innerHTML = html;
   } catch(e){
-    box.innerHTML = '<div style="padding:20px;background:rgba(239,83,80,.08);border:1px solid rgba(239,83,80,.25);color:var(--red)">Erreur chargement : '+saEsc(e.message||e)+'</div>';
+    box.innerHTML = '<div style="padding:20px;background:var(--red-bg);border:1px solid var(--red);color:var(--red)">Erreur chargement : '+saEsc(e.message||e)+'</div>';
   }
 }
 
@@ -3972,9 +3977,9 @@ async function emEnvoyerUn(charge){
 window._GRP=null; // {titre, fait, total, arret}
 function asGroupeAvance(fait){
   var G=window._GRP, el=document.getElementById("lxGrp"); if(!G){ if(el) el.remove(); return; } G.fait=fait;
-  if(!el){ el=document.createElement("div"); el.id="lxGrp"; el.setAttribute("role","status"); el.style.cssText="position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:10040;width:min(440px,calc(100vw - 24px));box-sizing:border-box;background:var(--bg2);border:1px solid var(--gold);padding:14px 16px;box-shadow:0 8px 30px rgba(0,0,0,.5)"; document.body.appendChild(el); }
+  if(!el){ el=document.createElement("div"); el.id="lxGrp"; el.setAttribute("role","status"); el.style.cssText="position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:10040;width:min(440px,calc(100vw - 24px));box-sizing:border-box;background:var(--bg2);border:1px solid var(--gold);padding:14px 16px;box-shadow:0 8px 30px var(--ombre)"; document.body.appendChild(el); }
   var pc=Math.round(fait*100/Math.max(1,G.total));
-  el.innerHTML='<div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><b style="font-size:14px">'+saEsc(G.titre)+' : '+saNum(fait)+' sur '+saNum(G.total)+'</b><button type="button" class="tb-btn" data-lx-click="asGroupeArreter()"'+(G.arret?' disabled':'')+'>'+(G.arret?'Arrêt en cours…':'Arrêter')+'</button></div><div role="progressbar" aria-label="'+saEsc(G.titre)+'" aria-valuemin="0" aria-valuemax="'+saNum(G.total)+'" aria-valuenow="'+saNum(fait)+'" style="height:8px;background:var(--bg4);overflow:hidden;margin:8px 0 6px"><i style="display:block;height:100%;width:'+pc+'%;background:var(--gold)"></i></div><div style="font-size:12px;color:var(--text2)">Gardez cette page ouverte jusqu’à la fin.</div>';
+  el.innerHTML='<div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><b style="font-size:14px">'+saEsc(G.titre)+' : '+saNum(fait)+' sur '+saNum(G.total)+'</b><button type="button" class="tb-btn" data-lx-click="asGroupeArreter()"'+(G.arret?' disabled':'')+'>'+(G.arret?'Arrêt en cours…':'Arrêter')+'</button></div><div role="progressbar" aria-label="'+saEsc(G.titre)+'" aria-valuemin="0" aria-valuemax="'+saNum(G.total)+'" aria-valuenow="'+saNum(fait)+'" style="height:8px;background:var(--bg4);overflow:hidden;margin:8px 0 6px"><i style="display:block;height:100%;width:'+pc+'%;background:var(--barre)"></i></div><div style="font-size:12px;color:var(--text2)">Gardez cette page ouverte jusqu’à la fin.</div>';
 }
 function asGroupeArreter(){ if(window._GRP){ window._GRP.arret=true; asGroupeAvance(window._GRP.fait); } }
 window.addEventListener("beforeunload",function(e){ if(window._GRP){ e.preventDefault(); e.returnValue=""; } });
@@ -4214,7 +4219,7 @@ function openD(id){
   // STRIPE CONNECT
   h+='<div class="dp-section"><div class="dp-label">'+lxIc('euro')+'Paiements en ligne</div>';
   var cSt=s.connectStatus||"not_started";
-  var cStMap={active:{c:"var(--green)",l:"Actif",bg:"rgba(45,154,94,.08)"},pending_verification:{c:"var(--gold)",l:"En vérification",bg:"rgba(200,168,78,.08)"},incomplete:{c:"var(--orange)",l:"Incomplet",bg:"rgba(255,152,0,.08)"},not_started:{c:"var(--text3)",l:"— Non configuré",bg:"rgba(255,255,255,.03)"},pending:{c:"var(--orange)",l:"En cours",bg:"rgba(255,152,0,.08)"}};
+  var cStMap={active:{c:"var(--green)",l:"Actif",bg:"var(--green-bg)"},pending_verification:{c:"var(--gold)",l:"En vérification",bg:"var(--gold-bg)"},incomplete:{c:"var(--orange)",l:"Incomplet",bg:"var(--orange-bg)"},not_started:{c:"var(--text3)",l:"— Non configuré",bg:"var(--bg3)"},pending:{c:"var(--orange)",l:"En cours",bg:"var(--orange-bg)"}};
   var cs=cStMap[cSt]||cStMap.not_started;
   h+='<div class="dp-field"><span class="k">Statut</span><span class="v" style="color:'+cs.c+';font-weight:700">'+cs.l+'</span></div>';
   if(s.connectId)h+='<div class="dp-field"><span class="k">Compte Stripe</span><span class="v"><a href="https://dashboard.stripe.com/connect/accounts/'+encodeURIComponent(s.connectId)+'" target="_blank" rel="noopener noreferrer" class="lx-lien">'+saEsc(s.connectId)+'</a></span></div>';
@@ -5029,7 +5034,7 @@ function lxCroissanceReelle(){
   (SALONS||[]).forEach(function(s){ if(!s.created) return; var k=lxMoisParis(s.created); if(idx[k]===undefined) return; mois[idx[k]].ins++; if(mrrOf(s)>0) mois[idx[k]].pay++; });
   var max=Math.max(1,Math.max.apply(null,mois.map(function(m){return m.ins;})));
   var h='';
-  mois.forEach(function(m){ h+='<div class="chart-bar-row"><div class="chart-bar-label">'+saEsc(m.l)+'</div><div class="chart-bar-track"><div class="chart-bar-fill" style="width:'+Math.max(m.ins?6:0,Math.round(m.ins*100/max))+'%;background:linear-gradient(90deg,var(--gold),var(--green))"></div></div><div class="chart-bar-val">'+lxPl(m.ins,'inscrit')+', '+lxPl(m.pay,'payant')+'</div></div>'; });
+  mois.forEach(function(m){ h+='<div class="chart-bar-row"><div class="chart-bar-label">'+saEsc(m.l)+'</div><div class="chart-bar-track"><div class="chart-bar-fill" style="width:'+Math.max(m.ins?6:0,Math.round(m.ins*100/max))+'%;background:linear-gradient(90deg,var(--barre),var(--barre-verte))"></div></div><div class="chart-bar-val">'+lxPl(m.ins,'inscrit')+', '+lxPl(m.pay,'payant')+'</div></div>'; });
   var hist=window._mrrHist||{}, ks=Object.keys(hist).sort(), vals=ks.map(function(k){return Number(hist[k])||0;});
   var nz=vals.filter(function(v){return v>0;}).length;
   if(ks.length>=3 && nz>=2){
@@ -5132,8 +5137,8 @@ function smsVueDash(d){
   var jours={}; (d.par_jour||[]).forEach(function(x){jours[x.jour]=x;});
   var max=1, L=[]; for(var i=29;i>=0;i--){ var dt=lxJourParis(Date.now()-i*86400000); var v=jours[dt]||{brevo:0,natif:0}; L.push([dt,v]); max=Math.max(max,v.brevo+v.natif); }
   h+='<div class="card" style="margin-bottom:14px"><h3>30 derniers jours</h3><div style="display:flex;align-items:flex-end;gap:3px;height:120px;margin-top:10px">';
-  L.forEach(function(p){ var v=p[1], hb=Math.round(v.brevo/max*110), hn=Math.round(v.natif/max*110); h+='<div title="'+new Date(p[0]).toLocaleDateString("fr-FR")+' : '+v.brevo+' Brevo, '+v.natif+' téléphone" style="flex:1;display:flex;flex-direction:column;justify-content:flex-end"><div style="height:'+hn+'px;background:var(--blue)"></div><div style="height:'+hb+'px;background:var(--gold);"></div></div>'; });
-  h+='</div><div style="font-size:12px;color:var(--text3);margin-top:6px"><span style="color:var(--gold)">■</span> Brevo (payants) &nbsp; <span style="color:var(--blue)">■</span> téléphone de l’établissement (gratuits)</div></div>';
+  L.forEach(function(p){ var v=p[1], hb=Math.round(v.brevo/max*110), hn=Math.round(v.natif/max*110); h+='<div title="'+new Date(p[0]).toLocaleDateString("fr-FR")+' : '+v.brevo+' Brevo, '+v.natif+' téléphone" style="flex:1;display:flex;flex-direction:column;justify-content:flex-end"><div style="height:'+hn+'px;background:var(--barre-bleue)"></div><div style="height:'+hb+'px;background:var(--barre);"></div></div>'; });
+  h+='</div><div style="font-size:12px;color:var(--text3);margin-top:6px"><span style="color:var(--barre)">■</span> Brevo (payants) &nbsp; <span style="color:var(--barre-bleue)">■</span> téléphone de l’établissement (gratuits)</div></div>';
   // Par type ce mois
   var ctx=d.par_contexte_mois||{}; var kk=Object.keys(ctx).sort(function(a,b){return ctx[b]-ctx[a];});
   h+='<div class="card" style="margin-bottom:14px"><h3>Par type ce mois</h3>'+(kk.length?kk.map(function(k){return '<div style="display:flex;justify-content:space-between;padding:4px 0;border-top:1px solid var(--border);font-size:14px"><span>'+saEsc(SMS_CTX[k]||k)+'</span><b>'+saEsc(ctx[k])+'</b></div>';}).join(""):'<div style="font-size:12px;color:var(--text3)">Aucun SMS ce mois</div>')+'</div>';
@@ -5203,7 +5208,7 @@ function brevoRendu(){
   h+=saCarte("Crédits Brevo disponibles − vendus",smsFr==null?"?":saEsc((smsFr-vendus>=0?"+":"")+nf(smsFr-vendus))+" SMS",manque?"recharge Brevo à prévoir":"couverture suffisante",smsFr==null?null:manque?"var(--red)":"var(--green)");
   h+='</div>';
   if(bas||manque){
-    h+='<div style="background:rgba(229,57,53,.12);border:1px solid var(--red);color:var(--red);padding:8px 10px;margin-bottom:10px;font-weight:700">'
+    h+='<div style="background:var(--red-bg);border:1px solid var(--red);color:var(--red);padding:8px 10px;margin-bottom:10px;font-weight:700">'
       +(bas?'Moins de '+saEsc(nf(C.seuil))+' SMS France restants chez Brevo. ':'')
       +(manque?'Les établissements détiennent plus de crédits ('+saEsc(nf(vendus))+') que le compte Brevo ne peut en envoyer (environ '+saEsc(nf(smsFr))+'). ':'')
       +'Recharger le compte Brevo.</div>';
@@ -5517,7 +5522,7 @@ async function loadAppConfigEditor(){ window._lxReglagesModifie=false;
     var html = '<div style="font-size:12px;color:var(--text3);margin-bottom:14px">Dernière modification : '+saEsc(updatedAt)+' par '+saEsc(updatedBy)+'</div>';
     fields.forEach(function(f){
       if(f.section){
-        html += '<div style="font-size:12px;font-weight:700;color:var(--gold);margin:14px 0 6px;padding-bottom:4px;border-bottom:1px solid rgba(212,168,67,.15)">'+f.section+'</div>';
+        html += '<div style="font-size:12px;font-weight:700;color:var(--gold);margin:14px 0 6px;padding-bottom:4px;border-bottom:1px solid var(--gold2)">'+f.section+'</div>';
         return;
       }
       html += '<div style="display:flex;align-items:center;gap:10px;padding:6px 0">';
@@ -5539,7 +5544,7 @@ async function loadAppConfigEditor(){ window._lxReglagesModifie=false;
     html += '</div>';
 
     // === BANDEAU IMPORTANT : changement de prix abonnement ===
-    html += '<div style="margin-top:20px;padding:16px;background:rgba(248,113,113,.08);border:1.5px solid rgba(248,113,113,.3);">';
+    html += '<div style="margin-top:20px;padding:16px;background:var(--red-bg);border:1.5px solid var(--red);">';
     html += '<div style="font-weight:800;color:var(--red);font-size:14px;margin-bottom:8px">Changer le prix d\'un abonnement Luxyra ?</div>';
     html += '<div style="font-size:12px;color:var(--text2);line-height:1.7">';
     html += 'Modifier ici le prix du forfait Essentiel ou Pro change <strong>seulement l’affichage</strong> (page des tarifs, e-mails, factures Luxyra). ';
@@ -5868,10 +5873,10 @@ function lxUrsJauge(titre,cumul,max,suite,ou){
 }
 function lxUrsCarteMois(){
   var m=lxUrsPrec(), a=Number(m.slice(0,4)), r=window._URS.an[a]||{err:'Relevé non lu.'}, x=lxUrsMois(m), dc=window._URS.decl&&window._URS.decl[m], sur=lxUrsSur(m), lim=lxUrsLimite(m);
-  var h='<div class="card" id="ursMois" style="border-color:rgba(212,168,67,.45);margin:0"><div style="font-size:12px;color:var(--text2)">À déclarer pour '+saEsc(lxUrsNom(m,true))+'</div>';
+  var h='<div class="card" id="ursMois" style="border-color:var(--gold2);margin:0"><div style="font-size:12px;color:var(--text2)">À déclarer pour '+saEsc(lxUrsNom(m,true))+'</div>';
   if(sur) h+='<div id="ursMontant" style="font-size:26px;font-weight:800;color:var(--gold);line-height:1.2;margin:4px 0">'+lxUrsEur(lxUrsArrondi(x.total))+'</div><div style="font-size:14px;color:var(--text2)">'+lxUrsE(x.total)+' encaissés · au plus tard le <b style="color:var(--text)">'+lxUrsJour(lim)+'</b></div>';
   else h+='<div id="ursMontant" style="font-size:26px;font-weight:800;color:var(--text2);margin:6px 0">Montant non calculé</div>'+lxUrsErreur(saEsc(r.err||(r.d&&r.d.incomplet?'Le relevé est incomplet : trop de mouvements à lire en une fois.':'Relevé non lu.'))+' Aucun montant n’est affiché plutôt qu’un montant faux.')+'<div style="font-size:14px;color:var(--text2)">À déclarer au plus tard le <b style="color:var(--text)">'+lxUrsJour(lim)+'</b></div>';
-  h+='<div style="font-size:14px;color:var(--text2);margin-top:8px">Case à remplir : <span style="color:var(--text);border:1px dashed rgba(212,168,67,.5);padding:1px 8px;display:inline-block">Prestations de services commerciales ou artisanales (BIC)</span></div>';
+  h+='<div style="font-size:14px;color:var(--text2);margin-top:8px">Case à remplir : <span style="color:var(--text);border:1px dashed var(--gold2);padding:1px 8px;display:inline-block">Prestations de services commerciales ou artisanales (BIC)</span></div>';
   if(sur&&lxUrsReserve(m)) h+='<div id="ursReserve">'+lxUrsErreur(saEsc(lxUrsReserve(m)))+'</div>';
   if(sur&&x.total<0) h+=lxUrsErreur('Les remboursements dépassent les encaissements de '+lxUrsE(-x.total)+'. La saisie ne peut pas être négative : vérifiez la marche à suivre sur votre espace URSSAF.');
   if(dc){ h+='<div id="ursDeclare" style="margin-top:12px;color:var(--green);font-weight:700">Déclaré le '+lxUrsJour(dc.declare_le,true)+' ('+lxUrsEur(dc.montant_arrondi)+')</div>'; if(sur&&dc.montant_arrondi!==lxUrsArrondi(x.total)) h+=lxUrsErreur('Le calcul donne aujourd’hui '+lxUrsEur(lxUrsArrondi(x.total))+', le montant noté est '+lxUrsEur(dc.montant_arrondi)+'. Vérifiez votre déclaration sur votre espace URSSAF.'); }
@@ -6050,7 +6055,7 @@ function _lxDesBarres(liste, cle, lib){
   if(!liste.length) return '<div style="padding:10px 0;color:var(--text3);font-size:14px">Aucune désinscription sur la période.</div>';
   return liste.map(function(x){ var n=Number(x.n)||0, pc=tot?Math.round(n*100/tot):0;
     return '<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;gap:10px;font-size:14px"><span>'+saEsc(lib(x))+'</span><span style="color:var(--text2);white-space:nowrap">'+n+' · '+pc+' %</span></div>'+
-      '<div style="height:8px;background:rgba(255,255,255,.06);margin-top:4px;overflow:hidden"><div style="height:100%;width:'+Math.max(2,Math.round(n*100/max))+'%;background:var(--gold);"></div></div></div>'; }).join('');
+      '<div style="height:8px;background:var(--bg4);margin-top:4px;overflow:hidden"><div style="height:100%;width:'+Math.max(2,Math.round(n*100/max))+'%;background:var(--barre);"></div></div></div>'; }).join('');
 }
 async function lxDesinsCharger(jours){
   window._lxDesinsJours=jours;
@@ -6277,7 +6282,7 @@ function editLegal(id){
   var s=gSalon(id);if(!s)return;
   var h='<div class="mbg" data-lx-click="closeMod()"><div class="mbox" data-lx-click="event.stopPropagation()">';
   h+=lxFenTitre('Informations légales et identité','closeMod()');
-  h+='<div style="background:rgba(212,168,67,.06);border:1px solid rgba(212,168,67,.2);padding:10px 12px;margin-bottom:14px;font-size:12px;color:var(--text2);line-height:1.5">';
+  h+='<div style="background:var(--gold-bg);border:1px solid var(--gold2);padding:10px 12px;margin-bottom:14px;font-size:12px;color:var(--text2);line-height:1.5">';
   h+='L’établissement ne peut pas modifier ces champs. Toute modification faite ici est reprise automatiquement dans son application, sur sa page publique, sur ses tickets de caisse, ses factures et ses exports comptables.';
   h+='</div>';
   // Identité salon (verrouillée côté app)
@@ -7123,7 +7128,7 @@ function lxOuvrirLien(u){ if(/^(mailto|tel):/i.test(String(u||''))) window.open(
 // event.stopPropagation() et return false. Tout le reste est refusé (et signalé en console).
 var LX_ACTIONS=Object.create(null);
 // liste blanche générée à partir des attributs data-lx-* du panneau (lot B) ; toute nouvelle action doit y être ajoutée
-['lxPageChoisie','lxFenFermer','lxChatOptions','lxChatRedaction','lxChatOption','lxActionsOuvrir','lxActionChoisie','lxRechFermer','addModal','addSmsCredits','addSmsCreditsCustom','annAction','asAction','asAjouterEtiquette','asAjouterNote','asChargerSupport','asExport','asGroupe','asOnglet','asRepondreSupport','asRetirerEtiquette','asSauverRappel','asSel','asSelTout','asSet','asVoirApp','brevoCharger','brevoSauverReglages','chatAcChoisir','chatChangerStatut','chatColler','chatMode','chatOuvrirPiece','chatRTypesEditer','chatRTypesSupprimer','chatReactiverBot','chatRevueAjouterKb','chatRevueCharger','chatSurSaisie','chatTouchesSaisie','chatVue','chatIa','chatIaGarder','chatIaReprendre','chatIaUtiliser','closeDetail','closeMod','createFromDem','delDem','delMig','doAdminLogout','doAdminLogoutPartout','doLogin','doSaveLegal','editLegal','editUserId','emBasculer','emEditer','emSauver','emSupprimer','kbEditer','loadAppConfigEditor','loadSystemHealth','lxARCharger','lxARDetail','lxARTraiter','lxAlerteOuvrir','lxTdbNcTous','lxFicheAbonnement','lxPrelevementCharger','lxPrelevementReprendre','lxSupportOuvrir','lxRevenuRelire','lxAnaCacheClear','lxAppliquerSiret','lxAsActionMenu','lxAsFiltres','lxAsRech','lxAsSelVider','lxAttEdOuvrir','lxAttEdVoir','lxAttRelanceBasculer','lxAutoFixPgrst','lxBandeauReplier','lxBasculerSuivant','lxBonsCharger','lxCdAccord','lxCdAnnuler','lxCdEnvoyer','lxCdOuvrir','lxCdPlus','lxChatCtx','lxChatFermer','lxChatFichiers','lxChatFiltre','lxChatOuvrirBoite','lxChatPlus','lxChatRechEffacer','lxChatRechEntree','lxChatRecharger','lxChatRetirerFichier','lxChatSalonRech','lxCloseErrorDetail','lxClotJour','lxClotPlus','lxClotSalon','lxContratHash','lxCopier','lxDesinsCharger','lxEmailStatsCharger','lxExportNf525','lxFermerSiFond','lxJF','lxJournalCharger','lxJournalPlus','lxLienCopier','lxLienMail','lxLienMaj','lxMarkResolvedManual','lxMfaActiver','lxMfaBandeauReplier','lxMfaFermer','lxModeAvanceBasculer','lxOfferMonths','lxOuvrirDoc','lxOuvrirLien','lxPoserRendre','lxPushDisable','lxPushEnable','lxPushPlusTard','lxPushTest','lxPushToggleEtRendre','lxRaccourci','lxRechAller','lxRechSalon','lxRechercheOuvrir','lxRequestClaudeFix','lxRetentionLancer','lxRetirerId','lxRetirerProche','lxRgpdCharger','lxSaAction','lxRecharger','lxListesReessayer','lxClotRelire','asGroupeArreter','emCharger','chatRTypesCharger','asChargerNotes','asChargerJournal','lxSauvCharger','lxScDrag','lxScDragEnd','lxScDrop','lxScMove','lxScSurvol','lxSelectionner','lxSetGroupedPeriod','lxShowErrorDetail','lxSidebarBascule','lxSmsSimul','lxSnoozeSignature','lxSuiviEtape','lxSuiviRappelEffacer','lxTdbCharger','lxTdbPlusMemo','lxTdbRessayer','lxTestMigrationPush','lxToggle1000','lxVerifierSiret','nav','openChatConv','openD','rMonitoringRefresh','resetDocs','resetSmsCredits','resolveChatConv','saChargerOverview','saChargerSalon','saExportFactures','saForfait','saLienInscription','saRelancer','saRembourser','saRemise','saveAppConfig','saveFreePlan','saveNotes','sendChatMsg','showMigrationMessage','showSalonContrat','admConditionsParticulieres','smsAjuster','smsBloquer','smsHistorique','smsSauverReglages','toggleDocLock','toggleDrawerFull','updDem','updMig','verifSalon','lxAller'].forEach(function(k){ LX_ACTIONS[k]=1; });
+['lxAffichageBasculer','lxPageChoisie','lxFenFermer','lxChatOptions','lxChatRedaction','lxChatOption','lxActionsOuvrir','lxActionChoisie','lxRechFermer','addModal','addSmsCredits','addSmsCreditsCustom','annAction','asAction','asAjouterEtiquette','asAjouterNote','asChargerSupport','asExport','asGroupe','asOnglet','asRepondreSupport','asRetirerEtiquette','asSauverRappel','asSel','asSelTout','asSet','asVoirApp','brevoCharger','brevoSauverReglages','chatAcChoisir','chatChangerStatut','chatColler','chatMode','chatOuvrirPiece','chatRTypesEditer','chatRTypesSupprimer','chatReactiverBot','chatRevueAjouterKb','chatRevueCharger','chatSurSaisie','chatTouchesSaisie','chatVue','chatIa','chatIaGarder','chatIaReprendre','chatIaUtiliser','closeDetail','closeMod','createFromDem','delDem','delMig','doAdminLogout','doAdminLogoutPartout','doLogin','doSaveLegal','editLegal','editUserId','emBasculer','emEditer','emSauver','emSupprimer','kbEditer','loadAppConfigEditor','loadSystemHealth','lxARCharger','lxARDetail','lxARTraiter','lxAlerteOuvrir','lxTdbNcTous','lxFicheAbonnement','lxPrelevementCharger','lxPrelevementReprendre','lxSupportOuvrir','lxRevenuRelire','lxAnaCacheClear','lxAppliquerSiret','lxAsActionMenu','lxAsFiltres','lxAsRech','lxAsSelVider','lxAttEdOuvrir','lxAttEdVoir','lxAttRelanceBasculer','lxAutoFixPgrst','lxBandeauReplier','lxBasculerSuivant','lxBonsCharger','lxCdAccord','lxCdAnnuler','lxCdEnvoyer','lxCdOuvrir','lxCdPlus','lxChatCtx','lxChatFermer','lxChatFichiers','lxChatFiltre','lxChatOuvrirBoite','lxChatPlus','lxChatRechEffacer','lxChatRechEntree','lxChatRecharger','lxChatRetirerFichier','lxChatSalonRech','lxCloseErrorDetail','lxClotJour','lxClotPlus','lxClotSalon','lxContratHash','lxCopier','lxDesinsCharger','lxEmailStatsCharger','lxExportNf525','lxFermerSiFond','lxJF','lxJournalCharger','lxJournalPlus','lxLienCopier','lxLienMail','lxLienMaj','lxMarkResolvedManual','lxMfaActiver','lxMfaBandeauReplier','lxMfaFermer','lxModeAvanceBasculer','lxOfferMonths','lxOuvrirDoc','lxOuvrirLien','lxPoserRendre','lxPushDisable','lxPushEnable','lxPushPlusTard','lxPushTest','lxPushToggleEtRendre','lxRaccourci','lxRechAller','lxRechSalon','lxRechercheOuvrir','lxRequestClaudeFix','lxRetentionLancer','lxRetirerId','lxRetirerProche','lxRgpdCharger','lxSaAction','lxRecharger','lxListesReessayer','lxClotRelire','asGroupeArreter','emCharger','chatRTypesCharger','asChargerNotes','asChargerJournal','lxSauvCharger','lxScDrag','lxScDragEnd','lxScDrop','lxScMove','lxScSurvol','lxSelectionner','lxSetGroupedPeriod','lxShowErrorDetail','lxSidebarBascule','lxSmsSimul','lxSnoozeSignature','lxSuiviEtape','lxSuiviRappelEffacer','lxTdbCharger','lxTdbPlusMemo','lxTdbRessayer','lxTestMigrationPush','lxToggle1000','lxVerifierSiret','nav','openChatConv','openD','rMonitoringRefresh','resetDocs','resetSmsCredits','resolveChatConv','saChargerOverview','saChargerSalon','saExportFactures','saForfait','saLienInscription','saRelancer','saRembourser','saRemise','saveAppConfig','saveFreePlan','saveNotes','sendChatMsg','showMigrationMessage','showSalonContrat','admConditionsParticulieres','smsAjuster','smsBloquer','smsHistorique','smsSauverReglages','toggleDocLock','toggleDrawerFull','updDem','updMig','verifSalon','lxAller'].forEach(function(k){ LX_ACTIONS[k]=1; });
 var LX_SEULES=Object.create(null);
 ['asAction','lxActionChoisie','lxPrelevementReprendre','saRembourser','resetSmsCredits','lxSaAction','saveFreePlan','saRemise','saForfait','lxRetentionLancer','emSupprimer','delDem','delMig','lxExportNf525','doAdminLogoutPartout','smsAjuster','smsBloquer','addSmsCredits','addSmsCreditsCustom','lxOfferMonths','verifSalon','toggleDocLock','resetDocs','lxAppliquerSiret','doSaveLegal','editUserId','lxAsActionMenu','asGroupe','saExportFactures','lxMarkResolvedManual','lxARTraiter','chatRTypesSupprimer','kbEditer','saveAppConfig','annAction','updDem','updMig','createFromDem','asVoirApp'].forEach(function(k){ LX_SEULES[k]=1; });
 // ===== 03/11/2026 — 📈 Audience & clients (mesure d'audience sans cookie + comptes clients) =====
@@ -7164,10 +7169,10 @@ async function lxAudCharger(){
 function _lxAudFiab(f, detail){
   if(!f) return '';
   var st='font-size:12px;line-height:1.6;margin-bottom:12px';
-  if(!f.depuis) return '<div class="card" style="'+st+';border-color:rgba(255,193,7,.45);background:rgba(255,193,7,.06)"><b>Fiabilité des chiffres</b><br>Les visites affichées incluent encore des robots. Le filtrage démarre dès la mise en ligne de la nouvelle mesure.</div>';
+  if(!f.depuis) return '<div class="card" style="'+st+';border-color:var(--gold2);background:var(--gold-bg)"><b>Fiabilité des chiffres</b><br>Les visites affichées incluent encore des robots. Le filtrage démarre dès la mise en ligne de la nouvelle mesure.</div>';
   var serv=Number(f.servies)||0, conf=Number(f.confirmees)||0, rd=Number(f.robots_declares)||0, cd=Number(f.centres_donnees)||0;
   var sans=Math.max(0, serv-conf), ecart=rd+cd+sans, tot=conf+ecart;
-  var h='<div class="card" style="'+st+';border-color:rgba(76,175,80,.35);background:rgba(76,175,80,.06)"><b>Fiabilité des chiffres</b><br>'+
+  var h='<div class="card" style="'+st+';border-color:var(--green);background:var(--green-bg)"><b>Fiabilité des chiffres</b><br>'+
     'Depuis le '+_lxDt(f.depuis)+', une page vue est comptée seulement quand le navigateur du visiteur confirme l’affichage. Les robots sont écartés.';
   h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px">'+
     _lxAudKpi('Pages vues réelles',_lxAudN(conf),tot?_lxAudPct(conf,tot)+'\u00a0% du trafic reçu':'','up')+
@@ -7180,10 +7185,10 @@ function _lxAudFiab(f, detail){
 }
 function _lxAudKpi(label,val,sous,cls){ return '<div class="kpi"><div class="kpi-label">'+saEsc(label)+'</div><div class="kpi-value" style="font-size:20px">'+val+'</div>'+(sous?'<div class="kpi-sub" style="'+(cls==='up'?'color:var(--green)':cls==='dn'?'color:var(--red)':'')+'">'+sous+'</div>':'')+'</div>'; }
 function _lxAudLignes(arr,lib,cle,tot){ if(!arr||!arr.length) return '<div style="font-size:12px;color:var(--text3)">Pas encore de données.</div>'; var mx=Math.max.apply(null,arr.map(function(x){return Number(x[cle])||0;}))||1;
-  return arr.map(function(x){ var n=Number(x[cle])||0; return '<div style="padding:6px 0;border-bottom:1px solid var(--border)"><div style="display:flex;justify-content:space-between;gap:8px;font-size:14px"><span>'+saEsc(lib(x))+'</span><b>'+_lxAudN(n)+(tot?' <span style="font-weight:400;color:var(--text3);font-size:12px">'+_lxAudPct(n,tot)+'\u00a0%</span>':'')+'</b></div><div style="height:5px;background:var(--bg4,#273046);margin-top:3px"><div style="height:5px;width:'+Math.max(2,Math.round(n*100/mx))+'%;background:var(--gold);"></div></div></div>'; }).join(''); }
+  return arr.map(function(x){ var n=Number(x[cle])||0; return '<div style="padding:6px 0;border-bottom:1px solid var(--border)"><div style="display:flex;justify-content:space-between;gap:8px;font-size:14px"><span>'+saEsc(lib(x))+'</span><b>'+_lxAudN(n)+(tot?' <span style="font-weight:400;color:var(--text3);font-size:12px">'+_lxAudPct(n,tot)+'\u00a0%</span>':'')+'</b></div><div style="height:5px;background:var(--bg4);margin-top:3px"><div style="height:5px;width:'+Math.max(2,Math.round(n*100/mx))+'%;background:var(--barre);"></div></div></div>'; }).join(''); }
 function _lxAudBarres(serie,cle,titre){ var s=serie||[]; if(s.length>60){ var g={}; s.forEach(function(x){ var k=String(x.jour).slice(0,7); g[k]=(g[k]||0)+(Number(x[cle])||0); }); s=Object.keys(g).sort().map(function(k){ var o={jour:k}; o[cle]=g[k]; return o; }); }
   var mx=Math.max.apply(null,s.map(function(x){return Number(x[cle])||0;}))||1;
-  return '<div title="'+saEsc(titre)+'" style="display:flex;align-items:flex-end;gap:2px;height:90px;margin-bottom:8px">'+s.map(function(x){ var n=Number(x[cle])||0; return '<div title="'+saEsc(String(x.jour).length===7?lxMois(x.jour):lxJour(x.jour))+' : '+_lxAudN(n)+'" style="flex:1;min-width:2px;height:'+Math.max(n?4:1,Math.round(n*100/mx))+'%;background:'+(n?'linear-gradient(180deg,#e8c873,#a8862e)':'var(--border)')+';"></div>'; }).join('')+'</div>'; }
+  return '<div title="'+saEsc(titre)+'" style="display:flex;align-items:flex-end;gap:2px;height:90px;margin-bottom:8px">'+s.map(function(x){ var n=Number(x[cle])||0; return '<div title="'+saEsc(String(x.jour).length===7?lxMois(x.jour):lxJour(x.jour))+' : '+_lxAudN(n)+'" style="flex:1;min-width:2px;height:'+Math.max(n?4:1,Math.round(n*100/mx))+'%;background:'+(n?'linear-gradient(180deg,var(--barre),var(--barre2))':'var(--border)')+';"></div>'; }).join('')+'</div>'; }
 function lxAudDessiner(){
   var el=document.getElementById('audZone'); if(!el) return; var A=window._lxAud, d=A.d||{}, c=d.clients||{}, e=d.entonnoir||{}, rc=d.recherches||{};
   var h='';
@@ -7224,7 +7229,7 @@ function lxAudDessiner(){
     h+='<div class="card"><h3>Nouveaux comptes par jour</h3>'+_lxAudBarres(d.serie,'comptes','Nouveaux comptes')+lxAudResumeClients(c)+'</div>';
     h+=lxAudListeHtml();
   }
-  h+='<div class="card" style="background:rgba(76,175,80,.06);border-color:rgba(76,175,80,.35);font-size:12px;line-height:1.55"><b>Mesure d’audience conforme (règles CNIL)</b><br>'+
+  h+='<div class="card" style="background:var(--green-bg);border-color:var(--green);font-size:12px;line-height:1.55"><b>Mesure d’audience conforme (règles CNIL)</b><br>'+
     '• Comptage fait par nos soins, sans cookie ni traceur dans le navigateur, sans Google Analytics : pas de bandeau de consentement.<br>'+
     '• Aucune adresse IP ni identité conservée pour les visites et recherches : un code pseudonyme temporaire, qui change chaque jour, sert seulement à compter les visiteurs distincts, puis il est effacé.<br>'+
     '• Statistiques globales réservées à Luxyra, jamais revendues ni croisées. Robots et navigateurs « ne pas me suivre » non comptés. Effacement après 13 mois.<br>'+
@@ -7239,7 +7244,7 @@ function lxAudProvenance(d){ var t=Number(d.vues)||0; if(!t) return '';
   var a=(d.appareils||[]).map(function(x){return (x.appareil==='mobile'?'mobile ':'ordinateur ')+_lxAudPct(x.vues,t)+' %';}).join(' · ');
   return '<div style="font-size:12px;color:var(--text3);margin-top:8px">Provenance : '+s+'<br>Appareil : '+saEsc(a)+'</div>'; }
 function lxAudVilles(v){ if(!v||!v.length) return '<div style="font-size:12px;color:var(--text3)">Pas encore de données.</div>';
-  return _lxTable(['Ville','Recherches','Établ. Luxyra'],v.map(function(x){ var n=Number(x.etablissements)||0; return [saEsc(x.ville),_lxAudN(x.nb)+(x.sans_resultat?' <span style="font-size:12px;color:var(--text3)">('+_lxAudN(x.sans_resultat)+' sans résultat)</span>':''),n+(n===0?' <span style="display:inline-block;font-size:12px;padding:2px 7px;background:rgba(239,83,80,.15);color:var(--red);margin-left:4px">à démarcher</span>':'')]; })); }
+  return _lxTable(['Ville','Recherches','Établ. Luxyra'],v.map(function(x){ var n=Number(x.etablissements)||0; return [saEsc(x.ville),_lxAudN(x.nb)+(x.sans_resultat?' <span style="font-size:12px;color:var(--text3)">('+_lxAudN(x.sans_resultat)+' sans résultat)</span>':''),n+(n===0?' <span style="display:inline-block;font-size:12px;padding:2px 7px;background:var(--red-bg);color:var(--red);margin-left:4px">à démarcher</span>':'')]; })); }
 async function lxAudClientsCharger(silencieux){
   var A=window._lxAud; var cle=(A.q||'')+'|'+A.page;
   if(A._lcEnCours && A._lcCle===cle) return silencieux?A._lcEnCours:A._lcEnCours.then(function(){ var z=document.getElementById('audListeCorps'); if(z) z.innerHTML=lxAudListeCorps(); }); // 03/11 : pas de double chargement de la même liste
@@ -7359,7 +7364,7 @@ async function lxVersionControler(){
   try{
     var r=await lxBorner(fetch(location.pathname,{cache:"no-store",credentials:"same-origin"}),15000,null); if(!r||!r.ok) return;
     var m=/admin\/admin\.js\?v=([\w.-]+)/.exec(await r.text()); if(!m||m[1]===ici||document.getElementById("lxVersion")) return;
-    var d=document.createElement("div"); d.id="lxVersion"; d.setAttribute("role","status"); d.style.cssText="position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:10030;width:min(460px,calc(100vw - 24px));box-sizing:border-box;background:var(--bg2);border:1px solid var(--gold);padding:12px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;box-shadow:0 8px 30px rgba(0,0,0,.5)";
+    var d=document.createElement("div"); d.id="lxVersion"; d.setAttribute("role","status"); d.style.cssText="position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:10030;width:min(460px,calc(100vw - 24px));box-sizing:border-box;background:var(--bg2);border:1px solid var(--gold);padding:12px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;box-shadow:0 8px 30px var(--ombre)";
     d.innerHTML='<div style="flex:1 1 200px;font-size:14px">Une version plus récente du panneau est disponible.</div><button type="button" class="tb-btn primary" data-lx-click="lxRecharger()">Recharger</button><button type="button" class="tb-btn" data-lx-click="lxRetirerId(\'lxVersion\')">Plus tard</button>'; document.body.appendChild(d);
   }catch(e){}
 }
