@@ -21,6 +21,10 @@ function lxFmtParis(d, avecHeure){ if(!d) return "—"; try{ var x=new Date(d); 
 // Un seul jeu de fonctions pour tout ce qui s'affiche : nombres, montants (fmtM), dates (fmtD, lxFmtParis), pluriels, icônes.
 function lxNb(n, dec){ if(n===null||n===undefined||n===""||isNaN(Number(n))) return "—"; dec=dec||0; return Number(n).toLocaleString("fr-FR",{minimumFractionDigits:0,maximumFractionDigits:dec}); }
 function lxPct(n, dec){ var x=lxNb(n,dec); return x==="—"?x:x+"\u00a0%"; }
+// Horaire d'une tâche (« 17 2 * * * », heure universelle) -> heure de Paris du jour
+function lxHoraire(h){ var m=/^(\d{1,2}) (\d{1,2}) \* \* \*$/.exec(String(h||"").trim()); if(!m) return /^[\d\s*\/,-]+$/.test(String(h||""))?"—":lxPhrase(h||"—"); var d=new Date(); d.setUTCHours(Number(m[2]),Number(m[1]),0,0); return "chaque nuit à "+d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}); }
+var LX_TACHES_LIB={"nf525-sign-2min":"Signature des tickets de caisse","audience-nuit":"Mesure des visites","mrr-snapshot-monthly":"Relevé du revenu mensuel"};
+function lxTacheLib(n){ return LX_TACHES_LIB[n]||(function(x){ return x.charAt(0).toUpperCase()+x.slice(1); })(String(n||"—").replace(/[-_]+/g," ").replace(/\bsalons\b/g,"établissements").replace(/\bsalon\b/g,"établissement").replace(/\bmrr\b/g,"revenu mensuel").replace(/\bbackup\b/g,"sauvegarde").replace(/\bcron\b/g,"tâche").replace(/\bbot\b/g,"assistant").replace(/\bpush\b/g,"notifications").replace(/\bemails?\b/g,"e-mails").replace(/\bcache\b/g,"mémoire").replace(/\breset\b/g,"remise à zéro")); }
 // lxMot(2,"clôture") -> « clôtures » ; lxPl(2,"clôture") -> « 2 clôtures » ; pluriel particulier en 3e argument
 function lxMot(n, un, plusieurs){ return Math.abs(Number(n)||0)>=2?(plusieurs||un.split(" ").map(function(m){ return /[sxz]$/.test(m)?m:m+"s"; }).join(" ")):un; }
 function lxPl(n, un, plusieurs){ return (n===null||n===undefined||n===""||isNaN(Number(n)))?"—\u00a0"+lxMot(2,un,plusieurs):lxNb(n)+"\u00a0"+lxMot(n,un,plusieurs); }
@@ -1180,22 +1184,22 @@ function svgMRR(data){
       // Mois sans mesure réelle : repère gris pointillé au sol, AUCUNE barre inventée.
       var yb=H-P;
       bars+='<line x1="'+x+'" y1="'+yb+'" x2="'+(x+bw)+'" y2="'+yb+'" stroke="var(--text3)" stroke-width="2" stroke-dasharray="3,3" opacity="0.5"><title>'+d.label+' : pas de données (avant mise en place du suivi)</title></line>';
-      labels+='<text x="'+(x+bw/2)+'" y="'+(H-12)+'" text-anchor="middle" fill="var(--text3)" font-size="10" font-family="var(--mono)" opacity="0.6">'+d.label+'</text>';
+      labels+='<text x="'+(x+bw/2)+'" y="'+(H-12)+'" text-anchor="middle" fill="var(--text3)" font-size="12" font-family="var(--mono)" opacity="0.6">'+d.label+'</text>';
       return;
     }
     var bh=(d.value/max)*(H-P*2);
     var y=H-P-bh;
     if(d.value>0){
-      bars+='<rect x="'+x+'" y="'+y+'" width="'+bw+'" height="'+bh+'" rx="3" fill="url(#gold-grad)" opacity="0.85"><title>'+d.label+': '+fmtM(d.value)+'</title></rect>';
-      values+='<text x="'+(x+bw/2)+'" y="'+(y-4)+'" text-anchor="middle" fill="var(--gold)" font-size="9" font-family="var(--mono)" font-weight="700">'+Math.round(d.value)+'</text>';
+      bars+='<rect x="'+x+'" y="'+y+'" width="'+bw+'" height="'+bh+'" rx="3" fill="url(#gold-grad)"><title>'+d.label+' : '+fmtM(d.value)+'</title></rect>';
+      values+='<text x="'+(x+bw/2)+'" y="'+(y-4)+'" text-anchor="middle" fill="var(--gold)" font-size="12" font-family="var(--mono)" font-weight="700">'+Math.round(d.value)+'</text>';
     }else{
       // Mesuré à 0 € (réel) : trait plein au sol pour le distinguer du "pas de données".
       var y0=H-P;
       bars+='<line x1="'+x+'" y1="'+y0+'" x2="'+(x+bw)+'" y2="'+y0+'" stroke="var(--gold)" stroke-width="2" opacity="0.7"><title>'+d.label+': '+fmtM(0)+' (mesuré)</title></line>';
     }
-    labels+='<text x="'+(x+bw/2)+'" y="'+(H-12)+'" text-anchor="middle" fill="var(--text3)" font-size="10" font-family="var(--mono)">'+d.label+'</text>';
+    labels+='<text x="'+(x+bw/2)+'" y="'+(H-12)+'" text-anchor="middle" fill="var(--text3)" font-size="12" font-family="var(--mono)">'+d.label+'</text>';
   });
-  var legend='<div style="font-size:12px;color:var(--text3);margin-top:8px;line-height:1.6">'+(anyData?'Barre dorée : revenu mesuré · trait doré : 0 € mesuré · ':'')+'pointillé gris = pas de données (mois antérieurs au suivi mensuel, démarré en mai 2026).</div>';
+  var legend='<div style="font-size:12px;color:var(--text3);margin-top:8px;line-height:1.6">'+(anyData?'Barre dorée : revenu mesuré · trait doré : 0 € mesuré · ':'')+'pointillé gris : pas de données (mois antérieurs au suivi mensuel, démarré en mai 2026).</div>';
   return '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;display:block"><defs><linearGradient id="gold-grad" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--gold)"/><stop offset="1" stop-color="#b8960f"/></linearGradient></defs>'+bars+labels+values+'</svg>'+legend;
 }
 // Raccourcis
@@ -2373,7 +2377,7 @@ var EM_TYPES = {essai_j3:"J+3 · Besoin d'aide ?",essai_j7:"J+7 · Ce qu'il rest
 function rEmail(){
   var t=window._emailOnglet;
   var h='<div class="topbar"><h1>Modèles <span>Relances, modèles, historique</span></h1></div>';
-  h+='<div style="display:flex;gap:6px;margin-bottom:14px">'+[["relances","Relances d'essai"],["modeles","Modèles"],["historique","Historique"]].map(function(o){return '<button class="tf-btn'+(t===o[0]?' active':'')+'" data-lx-click="lxPoserRendre(\'_emailOnglet\',\''+saJs(o[0])+'\')">'+o[1]+'</button>';}).join("")+'</div>';
+  h+='<div class="lx-onglets" role="group" aria-label="Vues de la page">'+[["relances","Relances d'essai"],["modeles","Modèles"],["historique","Historique"]].map(function(o){return '<button type="button" class="'+(t===o[0]?'active':'')+'" data-lx-click="lxPoserRendre(\'_emailOnglet\',\''+saJs(o[0])+'\')">'+o[1]+'</button>';}).join("")+'</div>';
   setTimeout(emCharger,0);
   return h+'<div id="emZone" style="color:var(--text2)">Chargement…</div>';
 }
@@ -2387,7 +2391,7 @@ async function emCharger(){
     var n=await saToutLire(function(x,y){ return _sb.from("admin_notes_salons").select("*").eq("type","email").order("cree_le",{ascending:false}).order("id").range(x,y); });
     if(n.error){ el.innerHTML=lxErreurLecture("historique des e-mails","emCharger()",n.error); return; }
     var L=auto.map(function(x){return {d:x.envoye_le,salon:x.salon_id,txt:""+(EM_TYPES[x.type]||x.type)+(x.sujet?" — "+x.sujet:""),ouvert:x.ouvert_le};}).concat((n.data||[]).map(function(x){return {d:x.cree_le,salon:x.salon_id,txt:""+x.note,ouvert:null};})).sort(function(p,q){return new Date(q.d)-new Date(p.d);});
-    el.innerHTML='<div class="card">'+(L.length?L.map(function(x){var s=gSalon(x.salon);return '<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--border);font-size:14px"><span><span style="color:var(--text3)">'+lxFmtParis(x.d,true)+'</span> <b style="cursor:pointer" data-lx-click="openD(\''+saJs(x.salon)+'\')">'+saEsc(s?s.nom:"?")+'</b> '+saEsc(x.txt)+'</span><span style="font-size:12px">'+(x.ouvert?'<span style="color:var(--green)">ouvert '+new Date(x.ouvert).toLocaleDateString("fr-FR")+'</span>':'')+'</span></div>';}).join(""):'<i>Aucun e-mail envoyé pour l’instant</i>')+'</div>';
+    el.innerHTML='<div class="card">'+(L.length?L.map(function(x){var s=gSalon(x.salon);return '<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--border);font-size:14px"><span><span style="color:var(--text3)">'+lxFmtParis(x.d,true)+'</span> <button type="button" class="lx-lien nom" data-lx-click="openD(\''+saJs(x.salon)+'\')">'+saEsc(s?s.nom:"?")+'</button> '+saEsc(x.txt)+'</span><span style="font-size:12px">'+(x.ouvert?'<span style="color:var(--green)">ouvert '+new Date(x.ouvert).toLocaleDateString("fr-FR")+'</span>':'')+'</span></div>';}).join(""):'<i>Aucun e-mail envoyé pour l’instant</i>')+'</div>';
     return;
   }
   // relances
@@ -2399,7 +2403,7 @@ async function emCharger(){
     var conv=L.filter(function(x){var s=gSalon(x.salon_id);return s&&(s.stripeSub||s.status==="active")&&!s.isFree;}).length;
     h+=saCarte(EM_TYPES[k],lxPl(L.length,"envoyé"),(L.length?Math.round(ouv*100/L.length):0)+" % ouverts · "+lxPl(conv,"devenu client"));
   });
-  h+='</div><div class="card"><h3>Derniers envois</h3>'+(auto.length?auto.slice(0,50).map(function(x){var s=gSalon(x.salon_id);return '<div style="display:flex;justify-content:space-between;padding:5px 0;border-top:1px solid var(--border);font-size:14px"><span><span style="color:var(--text3)">'+new Date(x.envoye_le).toLocaleDateString("fr-FR")+'</span> <b style="cursor:pointer" data-lx-click="openD(\''+saJs(x.salon_id)+'\')">'+saEsc(s?s.nom:"?")+'</b> — '+saEsc(EM_TYPES[x.type]||x.type)+'</span><span style="font-size:12px">'+(x.ouvert_le?'<span style="color:var(--green)">ouvert</span>':'<span style="color:var(--text3)">non ouvert</span>')+'</span></div>';}).join(""):'<i style="font-size:14px">Aucune relance envoyée pour l\'instant</i>')+'</div>';
+  h+='</div><div class="card"><h3>Derniers envois</h3>'+(auto.length?auto.slice(0,50).map(function(x){var s=gSalon(x.salon_id);return '<div style="display:flex;justify-content:space-between;padding:5px 0;border-top:1px solid var(--border);font-size:14px"><span><span style="color:var(--text3)">'+new Date(x.envoye_le).toLocaleDateString("fr-FR")+'</span> <button type="button" class="lx-lien nom" data-lx-click="openD(\''+saJs(x.salon_id)+'\')">'+saEsc(s?s.nom:"?")+'</button> — '+saEsc(EM_TYPES[x.type]||x.type)+'</span><span style="font-size:12px">'+(x.ouvert_le?'<span style="color:var(--green)">ouvert</span>':'<span style="color:var(--text3)">non ouvert</span>')+'</span></div>';}).join(""):'<i style="font-size:14px">Aucune relance envoyée pour l\'instant</i>')+'</div>';
   h+='<div style="font-size:12px;color:var(--text3);margin-top:8px">« Ouvert » est mesuré par une image invisible : certaines messageries la bloquent, le vrai taux est donc un peu plus élevé.</div>';
   el.innerHTML=h;
 }
@@ -2507,10 +2511,10 @@ async function lxCdCharger(){
     var st=lib[d.statut]||[d.statut,'var(--text2)'];
     var h='<div style="background:var(--bg2);border:1px solid var(--border);border-left:4px solid '+st[1]+';border-radius:10px;padding:'+(plie?'10px 12px':'12px')+';margin-bottom:8px">';
     if(plie){
-      h+='<div data-lx-click="lxCdOuvrir('+saNum(d.id)+',true)" style="display:flex;gap:8px;align-items:center;cursor:pointer"><span style="font-size:12px;font-weight:800;padding:2px 7px;border-radius:6px;background:'+st[1]+'22;color:'+st[1]+';white-space:nowrap">'+saEsc(st[0])+'</span><span style="flex:1;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+_esc(d.texte)+'</span><span style="font-size:12px;color:var(--text3);white-space:nowrap">'+f(d.cree_le)+' ›</span></div></div>';
+      h+='<button type="button" class="lx-bloc-btn" style="display:flex;gap:8px;align-items:center;min-height:44px" data-lx-click="lxCdOuvrir('+saNum(d.id)+',true)"><span style="font-size:12px;font-weight:800;padding:2px 7px;border-radius:6px;background:var(--bg3);color:'+st[1]+';white-space:nowrap">'+saEsc(st[0])+'</span><span style="flex:1;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+_esc(d.texte)+'</span><span style="font-size:12px;color:var(--text3);white-space:nowrap">'+f(d.cree_le)+'</span></button></div>';
       return h;
     }
-    h+='<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><span style="font-size:12px;font-weight:800;padding:2px 8px;border-radius:6px;background:'+st[1]+'22;color:'+st[1]+'">'+saEsc(st[0])+'</span>'+(d.urgence==='urgente'?'<span style="font-size:12px;color:var(--red);font-weight:700">URGENT</span>':'')+'<span style="font-size:12px;color:var(--text3);margin-left:auto">#'+d.id+' · '+f(d.cree_le)+(window._lxCdOuvert[d.id]?' · <a href="#" data-lx-click="lxCdOuvrir('+saNum(d.id)+',false);return false" style="color:var(--text3)">replier</a>':'')+'</span></div>';
+    h+='<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><span style="font-size:12px;font-weight:800;padding:2px 8px;border-radius:6px;background:var(--bg3);color:'+st[1]+'">'+saEsc(st[0])+'</span>'+(d.urgence==='urgente'?'<span style="font-size:12px;color:var(--red);font-weight:700">Urgent</span>':'')+'<span style="font-size:12px;color:var(--text3);margin-left:auto">N° '+d.id+' · '+f(d.cree_le)+(window._lxCdOuvert[d.id]?' · <button type="button" class="lx-lien" data-lx-click="lxCdOuvrir('+saNum(d.id)+',false)">replier</button>':'')+'</span></div>';
     h+='<div style="font-size:14px;white-space:pre-wrap;word-break:break-word">'+_esc(d.texte)+'</div>';
     if(d.reponse){ h+='<div style="margin-top:10px;padding:10px;border-radius:8px;background:var(--bg3);font-size:14px;line-height:1.5;white-space:pre-wrap;word-break:break-word"><b style="color:var(--gold)">Claude</b> <span style="font-size:12px;color:var(--text3)">'+f(d.repondu_le)+(d.traite_par?' · '+_esc(d.traite_par):'')+'</span>\n'+_esc(d.reponse)+'</div>'; }
     if(d.statut==='attente_ok' && d.accord===null){
@@ -2518,7 +2522,7 @@ async function lxCdCharger(){
       h+='<input id="lxCdCom'+d.id+'" placeholder="Commentaire (facultatif)" style="width:100%;margin-top:8px">';
       h+='<div style="display:flex;gap:8px;margin-top:8px"><button class="btn gold" style="flex:1" data-lx-click="lxCdAccord('+saNum(d.id)+',true)">Donner mon accord</button><button class="btn ghost" style="flex:1" data-lx-click="lxCdAccord('+saNum(d.id)+',false)">Non</button></div>';
     } else if(d.accord!==null && d.accord!==undefined){
-      h+='<div style="margin-top:6px;font-size:12px;color:var(--text3)">Votre réponse : '+(d.accord?'OK':'Non')+' · '+f(d.accord_le)+(d.commentaire_accord?' — '+_esc(d.commentaire_accord):'')+'</div>';
+      h+='<div style="margin-top:6px;font-size:12px;color:var(--text3)">Votre réponse : '+(d.accord?'accord donné':'refus')+' · '+f(d.accord_le)+(d.commentaire_accord?' — '+_esc(d.commentaire_accord):'')+'</div>';
     }
     if(d.statut==='nouvelle') h+='<div style="margin-top:8px"><button class="btn ghost" data-lx-click="lxCdAnnuler('+saNum(d.id)+')">Annuler la demande</button></div>';
     return h+'</div>';
@@ -2571,7 +2575,7 @@ function rMonitoring(){
   h+='<style>#monitoringContent table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}#monitoringContent td,#monitoringContent th{word-break:break-word}#monitoringContent pre,#monitoringContent code{white-space:pre-wrap;word-break:break-all}@media(max-width:700px){#monitoringContent{padding:8px!important}#monitoringContent>div{padding-left:10px!important;padding-right:10px!important}.topbar h1{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:20px}.topbar h1 button{margin-left:0!important}#monitoringContent [style*="grid-template-columns"]{grid-template-columns:1fr 1fr!important}}</style>';
   // 2026-10-15 : « À réparer » et NF525 ont chacun UNE page (Qualité & conformité) ; l'état des intégrations est
   // dans Croissance & réglages › Système (plus de doublons ici).
-  h+='<div style="padding:12px 20px 0;font-size:12px;color:var(--text3)">Voir aussi : <a href="#" data-lx-click="nav(\'qualite\',\'areparer\');return false">À réparer</a> · <a href="#" data-lx-click="nav(\'qualite\',\'nf525\');return false">NF525</a> · <a href="#" data-lx-click="nav(\'croissance\',\'systeme\');return false">État des intégrations</a></div>';
+  h+='<div style="padding:12px 20px 0;font-size:12px;color:var(--text3)">Voir aussi : <button type="button" class="lx-lien" data-lx-click="nav(\'qualite\',\'areparer\')">À réparer</button> · <button type="button" class="lx-lien" data-lx-click="nav(\'qualite\',\'nf525\')">NF525</button> · <button type="button" class="lx-lien" data-lx-click="nav(\'croissance\',\'systeme\')">État des intégrations</button></div>';
   h+='<div id="monitoringContent" style="padding:20px"><div style="text-align:center;color:var(--text3);padding:40px">Chargement…</div></div>';
   setTimeout(rMonitoringRefresh, 50);
   // FIX 2026-05-18 : auto-open drilldown si ?open_signature=... dans l'URL
@@ -3065,7 +3069,7 @@ function _lxMonitoringEnClair(serverErrs, publicErrs, recent, incomplet){
   var coul={grave:'var(--red)',surveiller:'var(--orange)',info:'var(--text2)'}, lib={grave:'Grave',surveiller:'À surveiller',info:'Sans gravité'};
   // 2026-10-15 : seuls les points utiles (grave / à surveiller) sont listés ; le « sans gravité » est replié
   var _info=arr.filter(function(g){return g.x.niveau==='info';}); arr=arr.filter(function(g){return g.x.niveau!=='info';});
-  if(_info.length) h+='<div style="font-size:12px;color:var(--text3);margin-bottom:6px">'+lxPl(_info.reduce(function(n,g){return n+g.n;},0),'message sans gravité masqué','messages sans gravité masqués')+' <a href="#" data-lx-click="lxBasculerSuivant(this);return false" style="color:var(--text2)">afficher</a></div><div style="display:none;font-size:12px;color:var(--text3);margin-bottom:8px">'+_info.map(function(g){return '• '+_esc(g.x.titre)+(g.n>1?' ×'+g.n:'');}).join('<br>')+'</div>';
+  if(_info.length) h+='<div style="font-size:12px;color:var(--text3);margin-bottom:6px">'+lxPl(_info.reduce(function(n,g){return n+g.n;},0),'message sans gravité masqué','messages sans gravité masqués')+' <button type="button" class="lx-lien" data-lx-click="lxBasculerSuivant(this)">afficher</button></div><div style="display:none;font-size:12px;color:var(--text3);margin-bottom:8px">'+_info.map(function(g){return '• '+_esc(g.x.titre)+(g.n>1?' ×'+g.n:'');}).join('<br>')+'</div>';
   arr.forEach(function(g){
     var hh=new Date(g.last).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
     var sal=Object.keys(g.salons);
@@ -3283,7 +3287,7 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
   var curHours = window._lxGroupHours || 24;
   var periodLabel = curHours <= 24 ? '24h' : (curHours <= 168 ? '7 jours' : '30 jours');
   function periodBtn(h, label, active){
-    return '<button data-lx-click="lxSetGroupedPeriod('+saNum(h)+')" style="padding:4px 10px;margin-left:4px;border-radius:6px;border:1px solid '+(active?'var(--gold)':'var(--border)')+';background:'+(active?'var(--gold-bg)':'transparent')+';color:'+(active?'var(--gold)':'var(--text3)')+';font-size:12px;font-weight:'+(active?'700':'500')+';cursor:pointer">'+label+'</button>';
+    return '<button type="button" class="tb-btn'+(active?' primary':'')+'" data-lx-click="lxSetGroupedPeriod('+saNum(h)+')">'+label+'</button>';
   }
   if(grouped.length > 0){
     h+='<div style="margin-bottom:24px"><h2 style="font-size:16px;margin:0 0 12px;color:var(--gold);display:flex;align-items:center;flex-wrap:wrap">Vue groupée — '+grouped.length+' signature'+(grouped.length>1?'s':'')+' uniques ('+periodLabel+')'
@@ -3303,7 +3307,7 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
     grouped.forEach(function(g){
       var sevColor = g.severity_max==='critical' ? 'var(--red)' : (g.severity_max==='error'?'var(--orange)':(g.severity_max==='warning'?'var(--orange)':'var(--text2)'));
       var sevBg = g.severity_max==='critical' ? 'rgba(239,83,80,.1)' : (g.severity_max==='error'?'rgba(255,152,0,.1)':(g.severity_max==='warning'?'rgba(255,213,79,.1)':'rgba(158,158,158,.1)'));
-      var srcLabel = g.source_type==='audit_log'?'Application':(g.source_type==='server_errors'?'Serveur':'JS public');
+      var srcLabel = g.source_type==='audit_log'?'Application':(g.source_type==='server_errors'?'Services':'Pages publiques');
       var msgShort = (g.msg||'').length>80 ? g.msg.slice(0,80)+'…' : (g.msg||'—');
       var firstShort = g.first_seen ? lxFmtParis(g.first_seen,true) : '—';
       var lastShort = g.last_seen ? lxFmtParis(g.last_seen,true) : '—';
@@ -3315,15 +3319,15 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
         statusBadge = '<span style="display:inline-block;margin-left:6px;padding:2px 6px;border-radius:5px;background:rgba(239,83,80,.18);color:var(--red);font-size:12px;font-weight:800" title="Cette erreur avait été marquée résolue, mais elle est réapparue.">Réapparue</span>';
         rowBg = 'background:rgba(239,83,80,.04);';
       }
-      h+='<tr style="border-top:1px solid var(--border);cursor:pointer;'+rowBg+'" title="Cliquer pour voir le détail" data-lx-click="lxShowErrorDetail(\''+sigEscaped+'\')">'
-        +'<td style="padding:8px 12px;color:var(--text3);font-size:12px">'+_esc(srcLabel)+'</td>'
+      h+='<tr style="'+rowBg+'">'
+        +'<td><button type="button" class="lx-lien" title="Voir le détail de cette erreur" data-lx-click="lxShowErrorDetail(\''+sigEscaped+'\')">'+_esc(srcLabel)+'</button></td>'
         +'<td style="padding:8px 12px"><span style="padding:2px 8px;border-radius:6px;background:'+sevBg+';color:'+sevColor+';font-size:12px;font-weight:800">'+_esc(g.category||'')+'</span>'+statusBadge+'</td>'
         +'<td style="text-align:center;padding:8px 12px;color:'+sevColor+';font-weight:800">'+_esc(g.nb_occurrences)+'</td>'
         +'<td style="text-align:center;padding:8px 12px;color:var(--text3)">'+_esc(g.salons_count||0)+'</td>'
         +'<td style="padding:8px 12px;color:var(--text2);font-family:var(--code);font-size:12px;max-width:400px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+_esc(g.msg||'')+'">'+_esc(msgShort)+'</td>'
         +'<td style="text-align:right;padding:8px 12px;color:var(--text3);font-size:12px;white-space:nowrap">'+_esc(firstShort)+'</td>'
         +'<td style="text-align:right;padding:8px 12px;color:var(--text3);font-size:12px;white-space:nowrap">'+_esc(lastShort)+'</td>'
-        +'<td style="text-align:center;padding:8px 12px;white-space:nowrap" data-lx-click="event.stopPropagation()"><button class="tb-btn" data-lx-click="lxSnoozeSignature(\''+sigEscaped+'\', 7)" title="Ignorer cette erreur pendant 7 jours">7j</button></td>'
+        +'<td style="text-align:center;padding:8px 12px;white-space:nowrap" data-lx-click="event.stopPropagation()"><button class="tb-btn" data-lx-click="lxSnoozeSignature(\''+sigEscaped+'\', 7)" title="Ignorer cette erreur pendant 7 jours">Ignorer 7 jours</button></td>'
         +'</tr>';
     });
     h+='</tbody></table></div>';
@@ -3613,15 +3617,15 @@ function rClotures(){
   var TC=deMode(_cm), nTestZ=TZ?somme(deMode('test'),'nb'):'—', nReelZ=TZ?somme(deMode('reel'),'nb'):'—';
   if(_cm==='reel') zs=zs.filter(function(z){return !_estTestZ(z);}); else if(_cm==='test') zs=zs.filter(_estTestZ);
   // FIX 2026-07-13 : colonnes reelles de 'clotures' (date_cloture / total_ca), pas 'z_closures'.
-  var h='<div class="topbar"><h1>Clôtures Z <span>'+lxPl(TC?somme(TC,'nb'):'—','clôture')+' '+({reel:'réelles',test:'de test',all:'au total'}[_cm])+' — '+lxPl(zs.length,'affichée')+' ci-dessous</span></h1><div style="display:flex;gap:6px;flex-wrap:wrap">'
-    +'<button class="tb-btn'+(_cm==='reel'?' primary':'')+'" data-lx-click="lxPoserRendre(\'_clotMode\',\'reel\')">Réelles ('+nReelZ+')</button>'
-    +'<button class="tb-btn'+(_cm==='test'?' primary':'')+'" data-lx-click="lxPoserRendre(\'_clotMode\',\'test\')">Test ('+nTestZ+')</button>'
+  var h='<div class="topbar"><h1>Clôtures Z <span>'+lxPl(TC?somme(TC,'nb'):'—','clôture')+' '+({reel:'réelles',test:'de test',all:'au total'}[_cm])+', '+lxPl(zs.length,'affichée')+' ci-dessous</span></h1></div><div class="lx-puces">'
+    +'<button class="tb-btn'+(_cm==='reel'?' primary':'')+'" data-lx-click="lxPoserRendre(\'_clotMode\',\'reel\')">Réelles ('+lxNb(nReelZ)+')</button>'
+    +'<button class="tb-btn'+(_cm==='test'?' primary':'')+'" data-lx-click="lxPoserRendre(\'_clotMode\',\'test\')">Test ('+lxNb(nTestZ)+')</button>'
     +'<button class="tb-btn'+(_cm==='all'?' primary':'')+'" data-lx-click="lxPoserRendre(\'_clotMode\',\'all\')">Toutes</button>'
-    +'<select data-lx-change="lxClotSalon(this.value)"><option value="">Tous les établissements</option>'+SALONS.map(function(x){return '<option value="'+x.id+'"'+(window._clotSalon===x.id?' selected':'')+'>'+saEsc(x.nom)+'</option>';}).join('')+'</select><button class="tb-btn'+(window._clotDate?' primary':'')+'" data-lx-click="lxClotJour()">'+(window._clotDate?'✓ Aujourd\'hui':'Aujourd\'hui seulement')+'</button><button class="tb-btn" data-lx-click="lxClotRelire()">'+lxIc('relire')+'Actualiser</button></div></div>';
+    +'<select aria-label="Établissement" style="flex:1 1 220px;max-width:320px" data-lx-change="lxClotSalon(this.value)"><option value="">Tous les établissements</option>'+SALONS.map(function(x){return '<option value="'+x.id+'"'+(window._clotSalon===x.id?' selected':'')+'>'+saEsc(x.nom)+'</option>';}).join('')+'</select><button class="tb-btn'+(window._clotDate?' primary':'')+'" data-lx-click="lxClotJour()">'+(window._clotDate?'Aujourd\'hui':'Aujourd\'hui seulement')+'</button><button class="tb-btn" data-lx-click="lxClotRelire()">'+lxIc('relire')+'Actualiser</button></div>';
   h+='<div class="kpi-row">';
-  h+='<div class="kpi"><div class="kpi-label">Z aujourd\'hui</div><div class="kpi-value" style="color:var(--gold)">'+(TC?somme(TC,'jour'):'—')+'</div></div>';
-  h+='<div class="kpi"><div class="kpi-label">Clôtures</div><div class="kpi-value" style="color:var(--blue)">'+(TC?somme(TC,'nb'):'—')+'</div></div>';
-  h+='<div class="kpi"><div class="kpi-label">CA cumulé ('+({reel:'réel',test:'test',all:'réelle et test'}[_cm])+')</div><div class="kpi-value" style="color:var(--gold)">'+(TC?fmtM(somme(TC,'ca')):'—')+'</div>'+(TC?'':'<div class="kpi-sub">total non calculé</div>')+'</div>';
+  h+='<div class="kpi"><div class="kpi-label">Clôtures d\'aujourd\'hui</div><div class="kpi-value" style="color:var(--gold)">'+(TC?somme(TC,'jour'):'—')+'</div></div>';
+  h+='<div class="kpi"><div class="kpi-label">Clôtures</div><div class="kpi-value" style="color:var(--blue)">'+lxNb(TC?somme(TC,'nb'):null)+'</div></div>';
+  h+='<div class="kpi"><div class="kpi-label">Chiffre d’affaires cumulé ('+({reel:'caisse réelle',test:'caisse de test',all:'réelle et test'}[_cm])+')</div><div class="kpi-value" style="color:var(--gold)">'+(TC?fmtM(somme(TC,'ca')):'—')+'</div>'+(TC?'':'<div class="kpi-sub">total non calculé</div>')+'</div>';
   h+='<div class="kpi"><div class="kpi-label">Écarts de caisse</div><div class="kpi-value" style="color:'+(!TC?'var(--text2)':somme(TC,'ecarts')?'var(--red)':'var(--green)')+'">'+(TC?somme(TC,'ecarts'):'—')+'</div></div>';
   h+='</div>';
   if(!zs.length){
@@ -3632,14 +3636,14 @@ function rClotures(){
   var parE={}; (TC||[]).forEach(function(z){ var k=z.salon_id; var o=parE[k]||(parE[k]={n:0,ca:0,der:null,ec:0}); o.n+=Number(z.nb)||0; o.ca+=Number(z.ca)||0; if(!o.der||String(z.derniere)>String(o.der)) o.der=z.derniere; o.ec+=Number(z.ecarts)||0; });
   if(TC) h+='<div class="card"><h3>Par établissement</h3><div style="overflow-x:auto"><table><tr><th>Établissement</th><th>Clôtures</th><th>Chiffre d’affaires TTC</th><th>Dernière</th><th>Écarts</th></tr>';
   Object.keys(parE).sort(function(a,b){return parE[b].ca-parE[a].ca;}).forEach(function(k){ var o=parE[k], sa=gSalon(k);
-    h+='<tr style="cursor:pointer" data-lx-click="lxPoserRendre(\'_clotSalon\',\''+saJs(k)+'\')"><td>'+saEsc(sa?sa.nom:'?')+'</td><td>'+o.n+'</td><td style="font-family:var(--mono);color:var(--gold)">'+fmtM(o.ca)+'</td><td>'+fmtD(o.der)+'</td><td style="color:'+(o.ec?'var(--red)':'var(--text3)')+'">'+(o.ec||'—')+'</td></tr>'; });
+    h+='<tr><td><button type="button" class="lx-lien nom" title="Voir les clôtures de cet établissement" data-lx-click="lxPoserRendre(\'_clotSalon\',\''+saJs(k)+'\')">'+saEsc(sa?sa.nom:'?')+'</button></td><td>'+o.n+'</td><td style="font-family:var(--mono);color:var(--gold)">'+fmtM(o.ca)+'</td><td>'+fmtD(o.der)+'</td><td style="color:'+(o.ec?'var(--red)':'var(--text3)')+'">'+(o.ec||'—')+'</td></tr>'; });
   if(TC) h+='</table></div></div>';
   h+='<div class="table-wrap"><div style="overflow-x:auto"><table><tr><th>Date</th><th>N°</th><th>Établissement</th><th>Caisse</th><th>Chiffre d’affaires TTC</th><th>Dont HT</th><th>Tickets</th><th>Annulations</th><th>Écart de caisse</th><th>Empreinte</th></tr><tbody>';
   zs.forEach(function(z){
     var sa=gSalon(z.salon_id);
     var ec=Number(z.ecart_caisse||0);
     h+='<tr><td>'+fmtD(z.date_cloture)+'</td>'
-      +'<td style="font-family:var(--mono)">#'+saEsc(z.num||'?')+'</td>'
+      +'<td>'+saEsc(z.num||'?')+'</td>'
       +'<td>'+saEsc(sa?sa.nom:'?')+'</td>'
       +'<td>'+(_estTestZ(z)?'<span class="badge" style="background:rgba(255,152,0,.12);color:var(--orange)">test</span>':'<span class="badge badge-green">réelle</span>')+(z.mode_caisse?'':'<div style="font-size:12px;color:var(--text3)">déduit</div>')+'</td>'
       +'<td style="font-family:var(--mono);color:var(--gold)">'+fmtM(z.total_ca||0)+'</td>'
@@ -3647,7 +3651,7 @@ function rClotures(){
       +'<td>'+saEsc(z.nb_tickets||0)+'</td>'
       +'<td>'+saEsc(z.nb_annulations||0)+'</td>'
       +'<td style="font-family:var(--mono);color:'+(ec!==0?'var(--red)':'var(--text3)')+'">'+(ec!==0?fmtM(ec):'—')+'</td>'
-      +'<td style="font-family:var(--mono);font-size:12px;color:var(--text3)">'+String(z.hash||'').slice(0,12)+'…</td></tr>';
+      +'<td style="font-family:var(--code);font-size:12px;color:var(--text2)">'+(z.hash?String(z.hash).slice(0,12)+'…':'—')+'</td></tr>';
   });
   h+='</tbody></table></div></div>';
   if(window.Z_CLOSURES.length<(window.Z_TOTAL||0)) h+='<div style="text-align:center;margin:12px 0"><button class="tb-btn" data-lx-click="lxClotPlus()">Charger plus ('+lxPl(window.Z_TOTAL-window.Z_CLOSURES.length,'restante')+')</button></div>';
@@ -3675,7 +3679,7 @@ function rLegalPage(){
     {nom:'À propos (éditeur)',url:'https://luxyra.fr/a-propos.html'}
   ];
   docs.forEach(function(d){
-    h+='<div style="display:flex;justify-content:space-between;align-items:center;padding:10px;background:var(--bg3);border-radius:8px"><span style="font-size:14px">'+saEsc(d.nom)+'</span><a href="'+d.url+'" target="_blank" rel="noopener" class="tb-btn" style="text-decoration:none">Voir la page ↗</a></div>';
+    h+='<div style="display:flex;justify-content:space-between;align-items:center;padding:10px;background:var(--bg3);border-radius:8px"><span style="font-size:14px">'+saEsc(d.nom)+'</span><a href="'+d.url+'" target="_blank" rel="noopener" class="tb-btn" style="text-decoration:none">Voir la page</a></div>';
   });
   h+='</div></div>';
   // Conformité : ne plus afficher de coches vertes codées en dur. Renvoyer vers la page vérifiée.
@@ -4079,7 +4083,7 @@ function asOngletActivite(s){
 }
 async function asChargerJournal(id){ var el=document.getElementById("asJournal-"+id); if(!el) return; var r=await _sb.from("admin_log").select("*").eq("salon_id",id).order("timestamp_action",{ascending:false}).limit(60);
     if(r.error){ el.innerHTML=lxErreurLecture("journal de cet établissement","asChargerJournal('"+saJs(id)+"')",r.error); return; }
-    el.innerHTML=(r.data||[]).length?(r.data||[]).map(function(x){return '<div style="padding:5px 0;border-top:1px solid var(--border)"><span style="color:var(--text3)">'+lxFmtParis(x.timestamp_action,true)+'</span> <b>'+saEsc(lxActionLib(x.action))+'</b> '+saEsc(x.details||"")+'</div>';}).join(""):'<i>Aucune action enregistrée</i>'; }
+    el.innerHTML=(r.data||[]).length?(r.data||[]).map(function(x){return '<div style="padding:5px 0;border-top:1px solid var(--border)"><span style="color:var(--text3)">'+lxFmtParis(x.timestamp_action,true)+'</span> <b>'+saEsc(lxActionLib(x.action))+'</b> '+saEsc(lxDetailLib(x.details||""))+'</div>';}).join(""):'<i>Aucune action enregistrée</i>'; }
 function asOnglet(t){ document.querySelectorAll("#detailPanel .dpTab").forEach(function(d){ d.style.display=(d.getAttribute("data-t")===t)?"":"none"; }); document.querySelectorAll("#detailPanel .dpTabBtn").forEach(function(b){ b.classList.toggle("active",b.getAttribute("data-t")===t); }); var _o=document.querySelector("#detailPanel .lx-onglets"); if(_o) lxOngletVisible(_o); window._asOngletCourant=t;
   var _d=document.querySelector('#detailPanel .dpTab[data-t="'+t+'"]'), _f={suivi:asOngletSuivi,activite:asOngletActivite,support:asOngletSupport}[t], _s=gSalon(window._curSalonId);
   if(_d&&_f&&_s&&!_d.firstChild) _d.innerHTML=_f(_s); }
@@ -4205,7 +4209,7 @@ function openD(id){
   var cStMap={active:{c:"var(--green)",l:"Actif",bg:"rgba(45,154,94,.08)"},pending_verification:{c:"var(--gold)",l:"En vérification",bg:"rgba(200,168,78,.08)"},incomplete:{c:"var(--orange)",l:"Incomplet",bg:"rgba(255,152,0,.08)"},not_started:{c:"var(--text3)",l:"— Non configuré",bg:"rgba(255,255,255,.03)"},pending:{c:"var(--orange)",l:"En cours",bg:"rgba(255,152,0,.08)"}};
   var cs=cStMap[cSt]||cStMap.not_started;
   h+='<div class="dp-field"><span class="k">Statut</span><span class="v" style="color:'+cs.c+';font-weight:700">'+cs.l+'</span></div>';
-  if(s.connectId)h+='<div class="dp-field"><span class="k">Compte Stripe</span><span class="v"><a href="https://dashboard.stripe.com/connect/accounts/'+encodeURIComponent(s.connectId)+'" target="_blank" rel="noopener noreferrer" class="lx-lien">'+saEsc(s.connectId)+' ↗</a></span></div>';
+  if(s.connectId)h+='<div class="dp-field"><span class="k">Compte Stripe</span><span class="v"><a href="https://dashboard.stripe.com/connect/accounts/'+encodeURIComponent(s.connectId)+'" target="_blank" rel="noopener noreferrer" class="lx-lien">'+saEsc(s.connectId)+'</a></span></div>';
   h+='<div class="dp-field"><span class="k">Commission Luxyra</span><span class="v" style="color:var(--green);font-weight:700">0\u00a0%</span></div>';
   h+='</div>';
 
@@ -4979,15 +4983,15 @@ function lxRevenuBloc(){
   var R=lxRevenu();
   if(!R.ok) return '<div class="card" style="border-left:4px solid '+(R.charge?'var(--border)':'var(--orange)')+'"><b>Revenu mensuel</b> : '+saEsc(R.message)+'.'+(R.charge?'':' <button class="tb-btn" data-lx-click="lxRevenuRelire()">Réessayer</button>')+'</div>';
   var h='<div class="kpi-row">';
-  h+='<div class="kpi"><div class="kpi-label">Revenu mensuel</div><div class="kpi-value" style="color:var(--gold)">'+fmtM(R.total)+'</div><div class="kpi-sub">'+saEsc(R.abonnements)+' abonnement'+(R.abonnements>1?'s facturés':' facturé')+', remises déduites'+(R.impayes?' · dont '+fmtM(R.impayes)+' impayés':'')+'<br>Tarif avant remise : '+fmtM(R.avant_remise)+'</div><div class="kpi-icon">💰</div></div>';
-  h+='<div class="kpi"><div class="kpi-label">Projection sur 12 mois</div><div class="kpi-value" style="color:var(--green)">'+fmtM(R.total*12)+'</div><div class="kpi-sub">revenu mensuel × 12</div><div class="kpi-icon">📈</div></div>';
-  h+='<div class="kpi"><div class="kpi-label">Revenu moyen par abonnement</div><div class="kpi-value">'+fmtM(R.abonnements?Math.round(R.total/R.abonnements*100)/100:0)+'</div><div class="kpi-sub">non comptés : '+saEsc(R.mois_offerts)+' en mois offerts, '+saEsc(R.en_pause)+' en pause</div><div class="kpi-icon">🏠</div></div></div>';
+  h+='<div class="kpi"><div class="kpi-label">Revenu mensuel</div><div class="kpi-value" style="color:var(--gold)">'+fmtM(R.total)+'</div><div class="kpi-sub">'+saEsc(R.abonnements)+' abonnement'+(R.abonnements>1?'s facturés':' facturé')+', remises déduites'+(R.impayes?' · dont '+fmtM(R.impayes)+' impayés':'')+'<br>Tarif avant remise : '+fmtM(R.avant_remise)+'</div></div>';
+  h+='<div class="kpi"><div class="kpi-label">Projection sur 12 mois</div><div class="kpi-value" style="color:var(--green)">'+fmtM(R.total*12)+'</div><div class="kpi-sub">revenu mensuel × 12</div></div>';
+  h+='<div class="kpi"><div class="kpi-label">Revenu moyen par abonnement</div><div class="kpi-value">'+fmtM(R.abonnements?Math.round(R.total/R.abonnements*100)/100:0)+'</div><div class="kpi-sub">non comptés : '+saEsc(R.mois_offerts)+' en mois offerts, '+saEsc(R.en_pause)+' en pause</div></div></div>';
   h+='<div class="chart-card"><div class="chart-title">Revenu mensuel par formule</div>';
   var reste=R.total;
   PLANS.forEach(function(p){
     var rev=0; SALONS.forEach(function(s){ if(s.plan===p.id) rev+=Number(R.par[s.id])||0; }); rev=Math.round(rev*100)/100; reste-=rev;
     var pct=R.total>0?Math.round(rev/R.total*100):0;
-    h+='<div class="chart-bar-row"><div class="chart-bar-label">'+saEsc(p.nom)+' ('+saEsc(p.prix)+'€)</div><div class="chart-bar-track"><div class="chart-bar-fill" style="width:'+pct+'%;background:'+p.couleur+'">'+fmtM(rev)+'</div></div><div class="chart-bar-val">'+pct+'%</div></div>';
+    h+='<div class="chart-bar-row"><div class="chart-bar-label">'+saEsc(p.nom)+' ('+fmtM(p.prix)+')</div><div class="chart-bar-track"><div class="chart-bar-fill" style="width:'+pct+'%;background:'+p.couleur+'">'+fmtM(rev)+'</div></div><div class="chart-bar-val">'+lxPct(pct)+'</div></div>';
   });
   if(reste>0.05) h+='<div style="font-size:12px;color:var(--text2);margin-top:6px">Abonnements sans établissement reconnu : '+fmtM(reste)+'</div>';
   return h+'</div>';
@@ -5064,7 +5068,7 @@ async function lxLoadMrrMovements(){
     html+=row('Baisse de forfait',-mContr,'var(--orange)');
     html+=row('Départs',-mChurn,'var(--red)');
     html+='<div style="border-top:1px solid var(--border);margin-top:8px;padding-top:8px">'+row('= Variation nette',net,net>=0?'var(--gold)':'var(--red)')+'</div>';
-    html+='<div style="font-size:12px;color:var(--text2);margin-top:12px">Taux de départ : <strong style="color:'+(churnRate>5?'var(--red)':'var(--green)')+'">'+String(churnRate).replace('.',',')+' %</strong> <span style="color:var(--text3)">('+nChurn+' / '+payStart+' établissements payants en début de période)</span></div>';
+    html+='<div style="font-size:12px;color:var(--text2);margin-top:12px">Taux de départ : <strong style="color:'+(churnRate>5?'var(--red)':'var(--green)')+'">'+lxPct(churnRate,1)+'</strong> <span style="color:var(--text3)">('+nChurn+' / '+payStart+' établissements payants en début de période)</span></div>';
     box.innerHTML=html;
   }catch(e){ box.innerHTML='<div style="color:var(--red);font-size:14px">Erreur : '+saEsc(String((e&&e.message)||e))+'</div>'; }
 }
@@ -5077,7 +5081,7 @@ window._smsOnglet = window._smsOnglet || "dash";
 var SMS_CTX = {rappel_24h:"Rappels 24 h",rappel_2h:"Rappels 2 h",confirmation_rdv:"Confirmations de rendez-vous",confirmation_rdv_groupe:"Confirmations (groupe)",campagne:"Campagnes",custom:"Messages manuels",anniversaire:"Anniversaires",autre:"Autres"};
 function rSMS(){
   var t=window._smsOnglet;
-  var h='<div style="display:flex;gap:6px;margin-bottom:14px">'+[["dash","Tableau de bord"],["salons","Par établissement"],["reglages","Réglages & packs"]].map(function(o){return '<button class="tf-btn'+(t===o[0]?' active':'')+'" data-lx-click="lxPoserRendre(\'_smsOnglet\',\''+saJs(o[0])+'\')">'+o[1]+'</button>';}).join("")+'</div>';
+  var h='<div class="lx-onglets" role="group" aria-label="Vues de la page">'+[["dash","Tableau de bord"],["salons","Par établissement"],["reglages","Réglages & packs"]].map(function(o){return '<button type="button" class="'+(t===o[0]?'active':'')+'" data-lx-click="lxPoserRendre(\'_smsOnglet\',\''+saJs(o[0])+'\')">'+o[1]+'</button>';}).join("")+'</div>';
   if(t==="reglages") return h+smsFormReglages()+rSMSReglages();
   setTimeout(smsCharger,0);
   return h+'<div id="smsZone" style="color:var(--text2)">Chargement…</div>';
@@ -5126,7 +5130,7 @@ function smsVueDash(d){
   var ctx=d.par_contexte_mois||{}; var kk=Object.keys(ctx).sort(function(a,b){return ctx[b]-ctx[a];});
   h+='<div class="card" style="margin-bottom:14px"><h3>Par type ce mois</h3>'+(kk.length?kk.map(function(k){return '<div style="display:flex;justify-content:space-between;padding:4px 0;border-top:1px solid var(--border);font-size:14px"><span>'+saEsc(SMS_CTX[k]||k)+'</span><b>'+saEsc(ctx[k])+'</b></div>';}).join(""):'<div style="font-size:12px;color:var(--text3)">Aucun SMS ce mois</div>')+'</div>';
   // 12 mois
-  h+='<div class="card"><h3>12 derniers mois</h3>'+(mois.length?mois.slice().reverse().map(function(m){return '<div style="display:flex;justify-content:space-between;padding:4px 0;border-top:1px solid var(--border);font-size:14px"><span>'+saEsc(m.mois)+'</span><span>'+saEsc(m.brevo)+' Brevo'+(m.natif?' · '+saEsc(m.natif)+' téléphone':'')+(C.cout!=null?' · coût '+saE(m.brevo*C.cout):'')+'</span></div>';}).join(""):'<div style="font-size:12px;color:var(--text3)">—</div>')+'</div>';
+  h+='<div class="card"><h3>12 derniers mois</h3>'+(mois.length?mois.slice().reverse().map(function(m){return '<div style="display:flex;justify-content:space-between;padding:4px 0;border-top:1px solid var(--border);font-size:14px"><span>'+saEsc(lxMois(m.mois))+'</span><span>'+lxNb(m.brevo)+' Brevo'+(m.natif?' · '+saEsc(m.natif)+' téléphone':'')+(C.cout!=null?' · coût '+saE(m.brevo*C.cout):'')+'</span></div>';}).join(""):'<div style="font-size:12px;color:var(--text3)">—</div>')+'</div>';
   return h;
 }
 async function smsChargerRevenus(d){
@@ -5237,14 +5241,14 @@ function smsVueSalons(d){
   var h='<div class="table-wrap"><div style="overflow-x:auto"><table><tr><th>Établissement</th><th>Solde</th><th>Ce mois</th><th>Sur 30 jours</th><th>Dernier envoi</th><th>En attente</th><th>Mode</th><th>État</th><th></th></tr>';
   (d.salons||[]).forEach(function(s){
     var bas=s.plan==="pro"&&s.credits<C.seuil;
-    h+='<tr><td><b>'+saEsc(s.nom)+'</b><div style="font-size:12px;color:var(--text3)">'+saEsc(s.plan)+' · '+saEsc(s.status)+'</div></td>';
+    h+='<tr><td><b>'+saEsc(s.nom)+'</b><div style="font-size:12px;color:var(--text3)">'+saEsc(SA_FORFAIT[s.plan]||s.plan)+' · '+statusB(s.status).replace(/<[^>]+>/g,'').toLowerCase()+'</div></td>';
     h+='<td style="font-weight:800;color:'+(s.credits<=0?'var(--red)':bas?'var(--orange)':'var(--green)')+'">'+saEsc(s.credits)+'</td><td>'+saEsc(s.envoyes_mois)+'</td><td>'+saEsc(s.envoyes_30j)+'</td>';
     h+='<td style="font-size:12px">'+(s.dernier_envoi?lxFmtParis(s.dernier_envoi,true):"—")+'</td>';
     h+='<td>'+(s.en_attente?'<span title="SMS non envoyés faute de crédits" style="color:var(--orange)">'+saEsc(s.en_attente)+'</span>':'0')+'</td><td style="font-size:12px">'+(s.mode==="native"?"téléphone":"Brevo")+'</td>';
     h+='<td>'+(s.bloque?'<span style="color:var(--red);font-weight:700">Bloqué</span>':'<span style="color:var(--green)">Actif</span>')+'</td>';
-    h+='<td><div style="display:flex;gap:4px;flex-wrap:wrap"><button class="dp-btn" data-lx-click="smsAjuster(\''+saJs(s.id)+'\',1)">+ SMS</button><button class="dp-btn" data-lx-click="smsAjuster(\''+saJs(s.id)+'\',-1)">− SMS</button><button class="dp-btn" data-lx-click="smsHistorique(\''+saJs(s.id)+'\')">Historique</button><button class="dp-btn" style="font-size:12px;padding:3px 7px;color:'+(s.bloque?'var(--green)':'var(--red)')+'" data-lx-click="smsBloquer(\''+saJs(s.id)+'\','+(!s.bloque)+')">'+(s.bloque?'Débloquer':'Bloquer')+'</button></div></td></tr>';
+    h+='<td><div class="td-actions"><button class="dp-btn" data-lx-click="smsAjuster(\''+saJs(s.id)+'\',1)">+ SMS</button><button class="dp-btn" data-lx-click="smsAjuster(\''+saJs(s.id)+'\',-1)">− SMS</button><button class="dp-btn" data-lx-click="smsHistorique(\''+saJs(s.id)+'\')">Historique</button><button class="dp-btn'+(s.bloque?'':' danger')+'" data-lx-click="smsBloquer(\''+saJs(s.id)+'\','+(!s.bloque)+')">'+(s.bloque?'Débloquer':'Bloquer')+'</button></div></td></tr>';
   });
-  return h+'</table></div></div><div style="font-size:12px;color:var(--text3);margin-top:8px">« En attente » = rappels non envoyés faute de crédits (ils partent dès la recharge s\'ils sont encore utiles). « Bloqué » = plus aucun SMS payant envoyé pour cet établissement.</div>';
+  return h+'</table></div></div><div style="font-size:12px;color:var(--text3);margin-top:8px">« En attente » : rappels non envoyés faute de crédits, ils partent dès la recharge s\'ils sont encore utiles. « Bloqué » : plus aucun SMS payant envoyé pour cet établissement.</div>';
 }
 async function smsMouvement(id,delta,motif,silencieux){
   var r=await _sb.rpc("admin_sms_ajuster",{p_salon:id,p_delta:delta,p_motif:motif||""});
@@ -5305,7 +5309,7 @@ function rSMSReglages(){
   var pack500Price = Number(cfg.sms_pack_500_eur != null ? cfg.sms_pack_500_eur : 44.99);
   var pack1000Price = Number(cfg.sms_pack_1000_eur != null ? cfg.sms_pack_1000_eur : 82.99);
   var pack1000On = cfg.sms_pack_1000_enabled === true;
-  function fmt3(n){return (n||0).toLocaleString('fr-FR',{minimumFractionDigits:3,maximumFractionDigits:3})+'€';}
+  function fmt3(n){return (n||0).toLocaleString('fr-FR',{minimumFractionDigits:3,maximumFractionDigits:3})+'\u00a0€';}
 
   var h='<div class="topbar"><h1>Packs SMS <span>Gestion des crédits</span></h1></div>';
   // KPI coût Brevo : vrai chiffre si renseigné, sinon "non renseigné" (jaune) — on n'invente pas.
@@ -5324,22 +5328,22 @@ function rSMSReglages(){
   // Net = prix - coût Brevo - frais Stripe - (URSSAF+CFP sur CA)
   function netPack(q,p){ if(brevoCost==null)return null; return p - q*brevoCost - (p*sfp+sff) - p*chargeRate; }
 
-  h+='<div class="card"><h3>Packs disponibles <span style="font-size:12px;color:var(--text3);font-weight:400">marge NETTE (Brevo + Stripe + URSSAF '+(urssaf*100).toFixed(1)+'%)</span></h3>';
+  h+='<div class="card"><h3>Packs disponibles <span style="font-size:12px;color:var(--text3);font-weight:400">marge nette, après Brevo, Stripe et URSSAF à '+lxPct(urssaf*100,1)+'</span></h3>';
   var packsList=[{q:100,p:pack100Price},{q:250,p:pack250Price},{q:500,p:pack500Price},{q:1000,p:pack1000Price,gated:true}];
   packsList.forEach(function(x){
     var net=netPack(x.q,x.p), col, txt;
-    if(net==null){ col='var(--orange)'; txt='Marge inconnue — coût Brevo non renseigné'; }
+    if(net==null){ col='var(--orange)'; txt='Marge inconnue : coût Brevo non renseigné'; }
     else{
       var pc=Math.round(net/x.p*100);
       col = net<0 ? 'var(--red)' : (pc<15 ? 'var(--orange)' : 'var(--green)');
-      txt = 'Net '+fmtM(net)+' ('+pc+'%) · coût Brevo '+fmtM(x.q*brevoCost);
+      txt = 'Net '+fmtM(net)+' ('+lxPct(pc)+') · coût Brevo '+fmtM(x.q*brevoCost);
     }
     var badge = x.gated ? (pack1000On?' <span class="badge badge-green" style="font-size:12px">actif</span>':' <span style="font-size:12px;color:var(--orange)">désactivé</span>') : '';
-    h+='<div class="sf-row"><div><div class="sf-label">'+x.q+' SMS'+badge+'</div><div class="sf-desc" style="color:'+col+'">'+fmtM(x.p)+' — '+txt+'</div></div><div style="font-family:var(--mono);color:var(--gold);font-weight:700">'+fmtM(x.p)+'</div></div>';
+    h+='<div class="sf-row"><div><div class="sf-label">'+lxNb(x.q)+' SMS'+badge+'</div><div class="sf-desc" style="color:'+col+'">'+fmtM(x.p)+' · '+txt+'</div></div><div style="font-family:var(--mono);color:var(--gold);font-weight:700">'+fmtM(x.p)+'</div></div>';
   });
-  h+='<div style="margin-top:10px;font-size:12px;color:var(--text3)">Net = prix encaissé − coût Brevo − frais Stripe ('+(sfp*100)+'% + '+fmtM(sff)+') − charges sociales ('+(urssaf*100).toFixed(1)+'% URSSAF + 0,2% CFP). Tarifs et coût Brevo modifiables dans Croissance & réglages › Réglages & notifications › Avancé : constantes business.</div>';
+  h+='<div style="margin-top:10px;font-size:12px;color:var(--text3)">Marge nette : prix encaissé − coût Brevo − frais Stripe ('+lxPct(sfp*100,2)+' + '+fmtM(sff)+') − charges sociales ('+lxPct(urssaf*100,1)+' URSSAF + 0,2\u00a0% formation). Tarifs et coût Brevo modifiables dans Croissance & réglages, Réglages & notifications, Réglages avancés.</div>';
   h+='<div style="margin-top:14px;padding:12px;border-radius:10px;border:1px solid var(--border);background:var(--bg3)">';
-  h+='<div style="font-size:14px;font-weight:600;margin-bottom:4px">Pack 1 000 SMS — '+(pack1000On?'<span style="color:var(--green)">activé pour les établissements</span>':'<span style="color:var(--orange)">désactivé</span>')+'</div>';
+  h+='<div style="font-size:14px;font-weight:600;margin-bottom:4px">Pack 1 000 SMS : '+(pack1000On?'<span style="color:var(--green)">activé pour les établissements</span>':'<span style="color:var(--orange)">désactivé</span>')+'</div>';
   h+='<div style="font-size:12px;color:var(--text3);margin-bottom:8px">Propose (ou retire) le pack de 1 000 SMS dans l’application des établissements.</div>';
   h+='<button class="tb-btn" data-lx-click="lxToggle1000('+(pack1000On?'false':'true')+')">'+(pack1000On?'Désactiver le Pack 1000':'Activer le Pack 1000')+'</button>';
   h+='</div></div>';
@@ -5373,11 +5377,11 @@ function lxSmsSimul(){
   var out=document.getElementById('simOut'), det=document.getElementById('simDetail');
   if(!out)return;
   var denom = 1 - s.sfp - s.charge - m/100;
-  if(q<=0 || denom<=0){ out.textContent='—'; if(det)det.innerHTML = denom<=0 ? '<span style="color:var(--red)">Marge cible trop élevée : impossible avec ces charges (maximum environ '+Math.floor((1-s.sfp-s.charge)*100)+'%).</span>' : ''; return; }
+  if(q<=0 || denom<=0){ out.textContent='—'; if(det)det.innerHTML = denom<=0 ? '<span style="color:var(--red)">Marge cible trop élevée : impossible avec ces charges (maximum environ '+lxPct(Math.floor((1-s.sfp-s.charge)*100))+').</span>' : ''; return; }
   var price = (q*s.cost + s.sff) / denom;
   var brevo=q*s.cost, stripe=price*s.sfp+s.sff, charges=price*s.charge, net=price-brevo-stripe-charges;
-  out.textContent = price.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+'€';
-  if(det) det.innerHTML='Sur '+q+' SMS à ce prix : coût Brevo '+brevo.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+'€ · Stripe '+stripe.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+'€ · charges '+charges.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+'€ → <strong style="color:var(--green)">net '+net.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+'€</strong>.';
+  out.textContent = price.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+'\u00a0€';
+  if(det) det.innerHTML='Sur '+q+' SMS à ce prix : coût Brevo '+brevo.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+'\u00a0€ · Stripe '+stripe.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+'\u00a0€ · charges '+charges.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+'\u00a0€ → <strong style="color:var(--green)">net '+net.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+'\u00a0€</strong>.';
 }
 // Active/désactive le Pack 1000 côté salon (flag sms_pack_1000_enabled). Fusion pour ne rien écraser.
 async function lxToggle1000(on){
@@ -5598,7 +5602,7 @@ async function saveAppConfig(){
 function rNF525(){
   var h='<div class="topbar"><h1>NF525 et attestations <span>Conformité de la caisse, global et par établissement</span></h1><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="tb-btn" data-lx-click="lxARCharger(true)">'+lxIc('relire')+'Vérifier</button><button class="tb-btn" data-lx-click="nav(\'qualite\',\'clotures\')">Clôtures Z</button></div></div>';
   h+='<div id="lxNfPage"></div>';
-  h+='<div class="card"><h3>Attestations</h3><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="tb-btn" data-lx-click="lxAttEdVoir()">Attestation éditeur signée (volet 1)</button><a class="tb-btn" style="text-decoration:none" href="/nf525-attestation-generale.html" target="_blank" rel="noopener">Attestation publique ↗</a></div><div id="lxAttListe"></div></div>';
+  h+='<div class="card"><h3>Attestations</h3><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="tb-btn" data-lx-click="lxAttEdVoir()">Attestation éditeur signée (volet 1)</button><a class="tb-btn" style="text-decoration:none" href="/nf525-attestation-generale.html" target="_blank" rel="noopener">Attestation publique</a></div><div id="lxAttListe"></div></div>';
   h+='<div class="card"><h3>Export NF525 par établissement</h3><div style="font-size:12px;color:var(--text2);margin-bottom:8px">Fichier JSON (tickets, clôtures, contrôle du chaînage), pour un contrôle fiscal ou l’archivage.</div>'+
     (SALONS||[]).map(function(x){ return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--border);font-size:14px"><span>'+saEsc(x.nom)+(x.fermeLe?' <span class="badge badge-red" style="font-size:12px">fermé</span>':'')+'</span><button class="dp-btn" data-lx-click="lxExportNf525(\''+saJs(x.id)+'\')">Exporter</button></div>'; }).join('')+'</div>';
   setTimeout(function(){ lxARCharger(false); lxAttListeCharger(); }, 30);
@@ -5636,8 +5640,8 @@ function _lxTable(cols, rows, vide){
 function lxStripeLiens(s){
   if(!s||!s.stripeCust) return '';
   var cus=encodeURIComponent(s.stripeCust), sub=s.stripeSub?encodeURIComponent(s.stripeSub):'';
-  return '<a class="dp-btn" style="text-decoration:none;font-size:12px" href="https://dashboard.stripe.com/customers/'+cus+'" target="_blank" rel="noopener">Client Stripe ↗</a>'+
-    (sub?' <a class="dp-btn" style="text-decoration:none;font-size:12px" href="https://dashboard.stripe.com/subscriptions/'+sub+'" target="_blank" rel="noopener">Abonnement ↗</a>':'')+
+  return '<a class="dp-btn" style="text-decoration:none;font-size:12px" href="https://dashboard.stripe.com/customers/'+cus+'" target="_blank" rel="noopener">Client Stripe</a>'+
+    (sub?' <a class="dp-btn" style="text-decoration:none;font-size:12px" href="https://dashboard.stripe.com/subscriptions/'+sub+'" target="_blank" rel="noopener">Abonnement</a>':'')+
     '';
 }
 
@@ -5645,9 +5649,9 @@ function lxStripeLiens(s){
 function rFermetures(){
   var L=(SALONS||[]).filter(function(s){return !!s.fermeLe;}).sort(function(a,b){return new Date(b.fermeLe)-new Date(a.fermeLe);});
   var h='<div class="topbar"><h1>Fermetures <span>'+lxPl(L.length,'établissement fermé')+'</span></h1></div>';
-  h+='<div class="card" style="font-size:12px;color:var(--text2);line-height:1.6">Un établissement fermé garde sa caisse, ses clôtures, ses signatures et son journal <b>6 ans</b> ; le gérant conserve l\'accès en lecture seule (Mode archives). Suppression automatique ensuite (voir <a href="#" data-lx-click="nav(\'qualite\',\'rgpd\');return false">RGPD & purges</a>).</div>';
+  h+='<div class="card" style="font-size:12px;color:var(--text2);line-height:1.6">Un établissement fermé garde sa caisse, ses clôtures, ses signatures et son journal <b>6 ans</b> ; le gérant conserve l\'accès en lecture seule (Mode archives). Suppression automatique ensuite (voir <button type="button" class="lx-lien" data-lx-click="nav(\'qualite\',\'rgpd\')">RGPD & purges</button>).</div>';
   var rows=L.map(function(s){ var fin=new Date(s.fermeLe); fin.setFullYear(fin.getFullYear()+6);
-    return ['<b style="cursor:pointer" data-lx-click="openD(\''+saJs(s.id)+'\')">'+saEsc(s.nom)+'</b><div style="font-size:12px;color:var(--text3)">'+saEsc(s.ville)+'</div>', _lxDt(s.fermeLe), saEsc(s.fermeMotif||'—'), saEsc(s.fermePar||'—'), fin.toLocaleDateString('fr-FR'),
+    return ['<button type="button" class="lx-lien nom" data-lx-click="openD(\''+saJs(s.id)+'\')">'+saEsc(s.nom)+'</button><div style="font-size:12px;color:var(--text3)">'+saEsc(s.ville)+'</div>', _lxDt(s.fermeLe), saEsc(s.fermeMotif||'—'), saEsc(s.fermePar||'—'), fin.toLocaleDateString('fr-FR'),
       '<div class="td-actions" style="flex-wrap:wrap"><button class="dp-btn" data-lx-click="openD(\''+saJs(s.id)+'\')">Fiche</button><button class="dp-btn" data-lx-click="asVoirApp(\''+saJs(s.id)+'\')">Archives (lecture seule)</button><button class="dp-btn" data-lx-click="lxExportNf525(\''+saJs(s.id)+'\')">Export NF525</button></div>']; });
   h+='<div class="table-wrap">'+_lxTable(['Établissement','Fermé le','Motif','Par','Conservé jusqu\'au','Archives'],rows,'Aucun établissement fermé.')+'</div>';
   return h;
@@ -5660,12 +5664,12 @@ function rEssaisImpayes(){
   var imp=(SALONS||[]).filter(function(s){return s.status==='past_due'&&!s.fermeLe;});
   var h='<div class="topbar"><h1>Essais & impayés</h1><button class="tb-btn" data-lx-click="nav(\'revenus\',\'stripe\')">Factures impayées dans Stripe</button></div>';
   h+='<div class="card"><h3>Paiements échoués / impayés ('+imp.length+')</h3>'+_lxTable(['Établissement','Forfait','Depuis','Stripe','Actions'],imp.map(function(s){
-    return ['<b style="cursor:pointer" data-lx-click="openD(\''+saJs(s.id)+'\')">'+saEsc(s.nom)+'</b><div style="font-size:12px;color:var(--text3)">'+saEsc(s.email)+'</div>', planB(s.plan), s.pastDueSince?_lxDt(s.pastDueSince):'—', lxStripeLiens(s)||'<span style="color:var(--text3)">pas de client Stripe</span>',
+    return ['<button type="button" class="lx-lien nom" data-lx-click="openD(\''+saJs(s.id)+'\')">'+saEsc(s.nom)+'</button><div style="font-size:12px;color:var(--text3)">'+saEsc(s.email)+'</div>', planB(s.plan), s.pastDueSince?_lxDt(s.pastDueSince):'—', lxStripeLiens(s)||'<span style="color:var(--text3)">pas de client Stripe</span>',
       '<button class="dp-btn" data-lx-click="openD(\''+saJs(s.id)+'\')">Fiche</button>'+(s.email?' <a class="dp-btn" style="font-size:12px;text-decoration:none" href="mailto:'+saEsc(s.email)+'">✉️</a>':'')]; }),'Aucun impayé.')+
     '<div style="font-size:12px;color:var(--text3);margin-top:6px">Relance d\'une facture et détail des échecs : page Stripe (bouton en haut).</div></div>';
   h+='<div class="card"><h3>Essais en cours ('+essais.length+')</h3>'+_lxTable(['Établissement','Fin d\'essai','Reste','Démarrage','Actions'],essais.map(function(s){
     var j=lxJoursRestants(s.trialEnd); var d=asDemarrageScore(s.id);
-    return ['<b style="cursor:pointer" data-lx-click="openD(\''+saJs(s.id)+'\')">'+saEsc(s.nom)+'</b><div style="font-size:12px;color:var(--text3)">'+saEsc(s.ville)+'</div>', _lxDt(s.trialEnd),
+    return ['<button type="button" class="lx-lien nom" data-lx-click="openD(\''+saJs(s.id)+'\')">'+saEsc(s.nom)+'</button><div style="font-size:12px;color:var(--text3)">'+saEsc(s.ville)+'</div>', _lxDt(s.trialEnd),
       j==null?'—':'<b style="color:'+(j<=3?'var(--red)':(j<=7?'var(--orange)':'var(--text2)'))+'">'+(j>0?j+' j':'terminé')+'</b>', d==null?'…':d+'/7',
       '<div class="td-actions" style="flex-wrap:wrap"><button class="dp-btn" data-lx-click="asAction(\''+saJs(s.id)+'\',\'essai7\')">+7 j</button><button class="dp-btn" data-lx-click="asAction(\''+saJs(s.id)+'\',\'essai14\')">+14 j</button><button class="dp-btn" data-lx-click="openD(\''+saJs(s.id)+'\')">Fiche</button>'+(s.stripeCust?lxStripeLiens(s):'')+'</div>']; }),'Aucun essai en cours.')+'</div>';
   if(!window._DEMARRAGE) setTimeout(function(){ asChargerDemarrage().then(function(){ if(window._DEMARRAGE) lxRendreSi('revenus','impayes'); }); },30);
@@ -5690,7 +5694,7 @@ async function lxBonsCharger(){
     '<div class="kpi"><div class="kpi-label">Déjà utilisé</div><div class="kpi-value" style="color:var(--green)">'+fmtM(Number(T.utilise)||0)+'</div></div>'+
     '<div class="kpi"><div class="kpi-label">Expirés avec un reste</div><div class="kpi-value" style="color:'+((T.expires||0)>0?'var(--orange)':'var(--text2)')+'">'+saEsc(T.expires||0)+'</div></div></div>';
   h+='<div class="card"><h3>Par établissement</h3>'+_lxTable(['Établissement','Émis','Valeur émise','Utilisé','Encours','Expirés (reste)','Vendus en ligne'],L.map(function(x){
-    var s=gSalon(x.salon_id), nom=s?'<a href="#" data-lx-click="openD(\''+saJs(s.id)+'\');return false" style="color:var(--gold)">'+saEsc(x.nom||s.nom)+'</a>':saEsc(x.nom||'?');
+    var s=gSalon(x.salon_id), nom=s?'<button type="button" class="lx-lien" data-lx-click="openD(\''+saJs(s.id)+'\')">'+saEsc(x.nom||s.nom)+'</button>':saEsc(x.nom||'?');
     return [nom+(x.test?' <span class="badge" style="font-size:12px">test</span>':''), saEsc(x.emis), fmtM(Number(x.valeur_emise)||0), fmtM(Number(x.utilise)||0),
       '<b style="color:var(--gold)">'+fmtM(Number(x.encours)||0)+'</b>', saEsc(x.expires)+(Number(x.restant_expire)>0?' ('+fmtM(Number(x.restant_expire))+')':''), saEsc(x.en_ligne)];
   }),'Aucun bon cadeau émis pour l’instant.')+'<div style="font-size:12px;color:var(--text3);margin-top:6px">Bons payés uniquement (les paiements en ligne non aboutis sont exclus). Rien ne peut être modifié ici : les bons se gèrent dans la caisse de l’établissement.</div></div>';
@@ -5708,10 +5712,10 @@ async function lxParrCharger(){
   L.forEach(function(p){ if(p.statut==='recompense'){ nbR++; tot+=Number(p.montant)||0; } if(p.statut==='en_attente'||p.statut==='en_cours'||p.statut==='inscrit') nbA++; });
   var codes=(SALONS||[]).filter(function(s){return s.codeParr&&!s.fermeLe;}).length;
   var h='<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">'+saCarte('Parrainages',L.length,'au total')+saCarte('Récompensés',nbR,saE(tot)+' offerts (crédit Stripe)','var(--green)')+saCarte('En cours / en attente',nbA,'récompense à venir','var(--orange)')+saCarte('Codes actifs',codes,'établissements ouverts avec un code')+'</div>';
-  var nom=function(id){ var s=gSalon(id); return s?'<a href="#" data-lx-click="openD(\''+saJs(s.id)+'\');return false" style="color:var(--gold)">'+saEsc(s.nom)+'</a>':'<span style="color:var(--text3)">'+saEsc(String(id||'?').slice(0,8))+'</span>'; };
+  var nom=function(id){ var s=gSalon(id); return s?'<button type="button" class="lx-lien" data-lx-click="openD(\''+saJs(s.id)+'\')">'+saEsc(s.nom)+'</button>':'<span style="color:var(--text3)">'+saEsc(String(id||'?').slice(0,8))+'</span>'; };
   h+='<div class="card">'+_lxTable(['Créé le','Parrain','Filleul','Statut','Récompense','Référence Stripe','Motif'],L.map(function(p){
     var par=gSalon(p.parrain_id), ref=String(p.stripe_ref||'');
-    var lien=ref?(par&&par.stripeCust?'<a href="https://dashboard.stripe.com/customers/'+encodeURIComponent(par.stripeCust)+'" target="_blank" rel="noopener" style="font-family:var(--mono);font-size:12px;color:var(--gold)">'+saEsc(ref)+' ↗</a>':'<span style="font-family:var(--mono);font-size:12px">'+saEsc(ref)+'</span>'):'—';
+    var lien=ref?(par&&par.stripeCust?'<a href="https://dashboard.stripe.com/customers/'+encodeURIComponent(par.stripeCust)+'" target="_blank" rel="noopener" style="font-family:var(--mono);font-size:12px;color:var(--gold)">'+saEsc(ref)+'</a>':'<span style="font-family:var(--mono);font-size:12px">'+saEsc(ref)+'</span>'):'—';
     return [_lxDt(p.cree_le), nom(p.parrain_id), nom(p.filleul_id), saEsc(PARR_STATUTS[p.statut]||p.statut), p.montant!=null?saE(p.montant)+(p.recompense_le?'<div style="font-size:12px;color:var(--text3)">le '+_lxDt(p.recompense_le)+'</div>':''):'—', lien, saEsc(p.motif||'')]; }),'Aucun parrainage pour l\'instant.')+'</div>';
   el.innerHTML=h;
 }
@@ -6005,7 +6009,7 @@ async function lxEmailStatsCharger(forcer){
   var d;
   d=await lxDemander("/api/admin/brevo-emails"+(forcer?"?refresh=1":""),{headers:{"Authorization":"Bearer "+(await lxAdminJeton())}},30000);
   if(d.error){ el.innerHTML='<div class="card" style="color:var(--red)">'+saEsc(d.error)+'<div style="font-size:12px;color:var(--text3);margin-top:6px">Statistiques Brevo momentanément indisponibles. Réessayez avec « Actualiser ».</div></div>'; return; }
-  var pct=function(a,b){ return b>0?Math.round(a*1000/b)/10+' %':'—'; };
+  var pct=function(a,b){ return b>0?lxPct(Math.round(a*1000/b)/10,1):'—'; };
   var bloc=function(t,x){ x=x||{}; var rej=(x.rejets_definitifs||0)+(x.rejets_temporaires||0);
     return '<div class="card"><h3>'+t+'</h3><div style="display:flex;gap:10px;flex-wrap:wrap">'+
       saCarte('Envoyés',saEsc(x.envoyes||0))+saCarte('Délivrés',saEsc(x.delivres||0),pct(x.delivres||0,x.envoyes||0)+' des envois','var(--green)')+
@@ -6097,7 +6101,7 @@ async function lxSauvCharger(forcer){
       var col=w.erreur?'var(--orange)':(w.ok?'var(--green)':'var(--red)');
       var t=w.dernier_termine;
       h+='<div style="padding:10px 0;border-top:1px solid var(--border)"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="flex:1">'+saEsc(w.nom)+'</b><span style="color:'+col+';font-weight:800">'+(w.erreur?''+saEsc(w.erreur):(w.ok?'OK':(w.en_retard?'En retard':'Échec')))+'</span></div>';
-      if(!w.erreur) h+='<div style="font-size:12px;color:var(--text2);margin-top:4px">Dernière exécution terminée : '+(t?_lxDt(t.debut,true)+' — '+saEsc(t.conclusion||t.statut)+(/^https:\/\/github\.com\//.test(String(t.lien||''))?' · <a href="'+saEsc(t.lien)+'" target="_blank" rel="noopener">voir ↗</a>':''):'aucune')+(w.dernier_succes&&t&&w.dernier_succes.id!==t.id?' · dernier succès : '+_lxDt(w.dernier_succes.debut,true):'')+'</div>';
+      if(!w.erreur) h+='<div style="font-size:12px;color:var(--text2);margin-top:4px">Dernière exécution terminée : '+(t?_lxDt(t.debut,true)+' — '+saEsc(t.conclusion||t.statut)+(/^https:\/\/github\.com\//.test(String(t.lien||''))?' · <a href="'+saEsc(t.lien)+'" target="_blank" rel="noopener">voir</a>':''):'aucune')+(w.dernier_succes&&t&&w.dernier_succes.id!==t.id?' · dernier succès : '+_lxDt(w.dernier_succes.debut,true):'')+'</div>';
       if(w.releve_ancien) h+='<div style="font-size:12px;color:var(--orange);margin-top:3px">État relevé le '+_lxDt(w.releve_ancien,true)+'. Le service ne répond pas pour le moment'+(w.erreur_lecture?' ('+saEsc(w.erreur_lecture)+')':'')+'.</div>';
       h+='</div>';
     });
@@ -6110,9 +6114,9 @@ async function lxSauvCharger(forcer){
   c.innerHTML='<div class="card"><h3>Tâches quotidiennes de la base '+(n.ok?'<span style="color:var(--green);font-size:14px">toutes passées</span>':'<span style="color:var(--orange);font-size:14px">à vérifier</span>')+'</h3>'+
     _lxTable(['Tâche','Heure de Paris','Dernière exécution','Statut','Échecs sur 24 heures et 7 jours'],T.map(function(t){
       var ko=(Number(t.echecs_24h)||0)>0||t.manquee;
-      return ['<span style="font-family:var(--mono);font-size:12px">'+saEsc(t.nom)+'</span>', '<span style="font-family:var(--mono);font-size:12px">'+saEsc(t.horaire)+'</span>', _lxDt(t.derniere,true),
-        '<span style="color:'+(ko?'var(--red)':(t.jamais_lancee?'var(--text3)':'var(--green)'))+';font-weight:700">'+(t.manquee?'n\'a pas tourné (26 h)':(t.jamais_lancee?'nouvelle, pas encore lancée':saEsc(t.dernier_statut||'—')))+'</span>'+(t.message?'<div style="font-size:12px;color:var(--text3);max-width:320px;word-break:break-word">'+saEsc(t.message)+'</div>':''),
-        saEsc(t.echecs_24h)+' / '+saEsc(t.echecs_7j)]; }),'Aucune tâche quotidienne.')+'<div style="font-size:12px;color:var(--text3);margin-top:6px">Historique gardé 7 jours.</div></div>'+lxTachesAutres(RC[1]);
+      return ['<span title="'+saEsc(t.nom)+'">'+saEsc(lxTacheLib(t.nom))+'</span>', saEsc(lxHoraire(t.horaire)), _lxDt(t.derniere,true),
+        '<span style="color:'+(ko?'var(--red)':(t.jamais_lancee?'var(--text3)':'var(--green)'))+';font-weight:700">'+(t.manquee?'n’a pas tourné depuis 26 heures':(t.jamais_lancee?'nouvelle, pas encore lancée':saEsc(lxStatutStripe(t.dernier_statut))))+'</span>'+(t.message?'<div style="font-size:12px;color:var(--text3);max-width:320px;word-break:break-word">'+saEsc(t.message)+'</div>':''),
+        lxNb(t.echecs_24h)+' et '+lxNb(t.echecs_7j)]; }),'Aucune tâche quotidienne.')+'<div style="font-size:12px;color:var(--text3);margin-top:6px">Historique gardé 7 jours.</div></div>'+lxTachesAutres(RC[1]);
 }
 // 28/12/2026 (lot 2, n° 57) : tâches qui tournent toutes les quelques minutes, chaque heure, chaque semaine, chaque mois ou chaque année
 function lxTachesAutres(r){
@@ -6124,7 +6128,7 @@ function lxTachesAutres(r){
     return [{succeeded:'Réussie',failed:'Échec',canceled:'Annulée',running:'En cours',starting:'En cours'}[st]||st,ko||st==='failed'?'var(--red)':'var(--green)']; };
   return '<div class="card"><h3>Autres tâches automatiques '+(ok?'<span style="color:var(--green);font-size:14px">aucun échec</span>':'<span style="color:var(--orange);font-size:14px">à vérifier</span>')+'</h3>'+
     _lxTable(['Tâche','Rythme','Dernière exécution','État','Échecs sur 24 heures et 7 jours'],T.slice().sort(function(a,b){ return O.indexOf(a.rythme)-O.indexOf(b.rythme)||(a.nom<b.nom?-1:1); }).map(function(t){ var e=et(t);
-      return ['<span style="font-family:var(--mono);font-size:12px">'+saEsc(t.nom)+'</span>',saEsc(ryt(t)),_lxDt(t.derniere,true),'<span style="color:'+e[1]+';font-weight:700">'+saEsc(e[0])+'</span>',saEsc(t.echecs_24h)+' / '+saEsc(t.echecs_7j)]; }),'Aucune autre tâche.')+
+      return ['<span title="'+saEsc(t.nom)+'">'+saEsc(lxTacheLib(t.nom))+'</span>',saEsc(ryt(t)),_lxDt(t.derniere,true),'<span style="color:'+e[1]+';font-weight:700">'+saEsc(e[0])+'</span>',lxNb(t.echecs_24h)+' et '+lxNb(t.echecs_7j)]; }),'Aucune autre tâche.')+
     '<div style="font-size:12px;color:var(--text2);margin-top:6px">Une tâche hebdomadaire, mensuelle ou annuelle ne peut pas être contrôlée ici : l’historique est gardé 7 jours.</div></div>';
 }
 
@@ -6139,7 +6143,7 @@ async function lxRgpdCharger(){
   if(r.error){ el.innerHTML='<div class="card" style="color:var(--red)">'+saEsc(r.error.message)+'<div style="font-size:12px;color:var(--text3);margin-top:6px">Page momentanément indisponible.</div></div>'; }
   else {
     var d=r.data||{}, h='';
-    var lienSal=function(x){ var s=gSalon(x.id); return s?'<a href="#" data-lx-click="openD(\''+saJs(s.id)+'\');return false" style="color:var(--gold)">'+saEsc(x.nom)+'</a>':saEsc(x.nom||'?'); };
+    var lienSal=function(x){ var s=gSalon(x.id); return s?'<button type="button" class="lx-lien" data-lx-click="openD(\''+saJs(s.id)+'\')">'+saEsc(x.nom)+'</button>':saEsc(x.nom||'?'); };
     h+='<div class="card"><h3>Suppressions prévues 60 jours après la fin du service <span style="font-size:12px;color:var(--text3);font-weight:400">fiches clients, photos, rendez-vous et réservations en ligne ; la caisse reste 6 ans</span></h3>'+
       _lxTable(['Établissement','Statut','Fin du service','Préavis (53e jour)','Purge prévue'],(d.j60||[]).map(function(x){ return [lienSal(x),statusB(x.statut),_lxDt(x.fin_service),x.preavis_le?'envoyé le '+_lxDt(x.preavis_le):'prévu le '+_lxDt(x.preavis_prevu),'<b>'+_lxDt(x.purge_prevue)+'</b>']; }),'Aucune suppression prévue.')+
       ((d.j60_faites||[]).length?'<div style="font-size:12px;color:var(--text2);margin-top:8px">Déjà purgés : '+(d.j60_faites||[]).map(function(x){return saEsc(x.nom)+' ('+_lxDt(x.purge_le)+')';}).join(' · ')+'</div>':'')+'</div>';
@@ -6148,7 +6152,7 @@ async function lxRgpdCharger(){
       ((d.six_ans_faites||[]).length?'<div style="font-size:12px;font-weight:700;margin-top:10px">Historique des suppressions</div>'+_lxTable(['Établissement','Fin du service','Fin de conservation','Supprimé le','Lignes'],(d.six_ans_faites||[]).map(function(x){return [saEsc(x.nom),_lxDt(x.fin_service),_lxDt(x.fin_conservation),_lxDt(x.supprime_le),saEsc(x.lignes)];})):'')+'</div>';
     h+='<div class="card"><h3>Comptes clients inactifs <span style="font-size:12px;color:var(--text3);font-weight:400">3 ans sans activité ; préavis 30 jours ; une connexion annule tout · '+lxPl(d.nb_comptes_clients||0,'compte')+' au total</span></h3>'+
       _lxTable(['Client','E-mail (masqué)','Dernière activité','Préavis','Suppression prévue'],(d.clients||[]).map(function(x){ return [saEsc(x.prenom||'—'),saEsc(x.email||''),_lxDt(x.derniere_activite),x.preavis_le?'envoyé le '+_lxDt(x.preavis_le):'—','<b>'+_lxDt(x.suppression_prevue)+'</b>']; }),'Aucun compte client en fin de conservation dans les 90 jours.')+'</div>';
-    h+='<div class="card" style="font-size:12px;color:var(--text2);line-height:1.6"><b>Traitement automatique</b> : chaque nuit à 03:00 UTC (worker <code>runRetentionPurgeJob</code>) — préavis puis purges dues. Le bouton « Lancer maintenant » exécute exactement le même traitement (rien n\'est forcé : seuls les cas dont le délai et le préavis sont écoulés sont traités). <b>Export des données d\'un client</b> : fiche client dans l\'application de l\'établissement (« Exporter les données », RPC rgpd_export_client_data). <b>Export de la caisse d\'un établissement</b> : bouton « Export NF525 » ci-dessus ou page NF525.</div>';
+    h+='<div class="card" style="font-size:12px;color:var(--text2);line-height:1.6"><b>Traitement automatique</b> : chaque nuit, '+lxHoraire('0 3 * * *').replace('chaque nuit ','')+' (heure de Paris) : préavis, puis suppressions dues. Le bouton « Lancer maintenant » exécute exactement le même traitement (rien n\'est forcé : seuls les cas dont le délai et le préavis sont écoulés sont traités). <b>Export des données d\'un client</b> : fiche client dans l\'application de l\'établissement (« Exporter les données »). <b>Export de la caisse d\'un établissement</b> : bouton « Export NF525 » ci-dessus ou page NF525.</div>';
     el.innerHTML=h;
   }
   // Contrôles RGPD (anciennement en bas de Finance › NF525)
@@ -6188,6 +6192,12 @@ function rJournal(){
 }
 // Codes du journal -> phrase lisible (n° 37). Le code enregistré ne change pas ; un code inconnu est affiché en mots.
 var LX_ACTIONS_LIB={A_REPARER_TRAITE:"Point à réparer traité",BREVO_RATIO_SMS:"Réglage des crédits Brevo modifié",CLAUDE_ANNULEE:"Demande à Claude annulée",CLAUDE_DEMANDE:"Demande à Claude envoyée",CLAUDE_ACCORD:"Demande à Claude acceptée",CLAUDE_REFUS:"Demande à Claude refusée",CONDITIONS_PARTICULIERES:"Conditions particulières modifiées",DECONNEXION_TOUS_APPAREILS:"Tous les appareils déconnectés",DEMANDE_ESSAI_STATUT:"Demande d’essai mise à jour",DEMANDE_ESSAI_SUPPRIMEE:"Demande d’essai supprimée",EDIT_APP_CONFIG:"Réglages modifiés",EDIT_LEGAL:"Informations légales modifiées",EMAIL_GROUPE:"E-mail groupé envoyé",EMAIL_GROUPE_DEBUT:"E-mail groupé commencé",EMAIL_MODELE_AJOUTE:"Modèle d’e-mail ajouté",EMAIL_MODELE_MODIFIE:"Modèle d’e-mail modifié",EMAIL_MODELE_SUPPRIME:"Modèle d’e-mail supprimé",ERREUR_IGNOREE:"Erreur ignorée",ERREUR_RESOLUE:"Erreur résolue",EXPORT_CSV_ETABLISSEMENTS:"Liste des établissements exportée",LIEN_INSCRIPTION:"Lien d’inscription préparé",MIGRATION_STATUT:"Migration mise à jour",MIGRATION_SUPPRIMEE:"Demande de migration supprimée",OUVERTURE_JUSTIFICATIF:"Justificatif consulté",POSTGREST_RECHARGE:"Structure de la base relue",PUSH_APPAREIL_AJOUTE:"Appareil ajouté aux notifications",PUSH_APPAREIL_REPARE:"Appareil réinscrit aux notifications",PUSH_APPAREIL_RETIRE:"Appareil retiré des notifications",SIRET_APPLIQUE:"SIRET appliqué",SMS_REGLAGES:"Réglages SMS modifiés",SUPPORT_CONVERSATION_MAJ:"Conversation mise à jour",SUPPORT_NOTE:"Note interne ajoutée",SUPPORT_REPONSE:"Réponse envoyée au support",TOGGLE_PACK_1000:"Pack de 1 000 SMS activé ou désactivé",TRIAL_EXTEND:"Essai prolongé",RELANCE_ATTESTATION_ON:"Rappel d’attestation activé",RELANCE_ATTESTATION_OFF:"Rappel d’attestation coupé",RELANCES_ESSAI_ON:"Relances d’essai activées",RELANCES_ESSAI_OFF:"Relances d’essai coupées",PLAN_OFFERT:"Forfait offert",PLAN_OFFERT_RETIRE:"Forfait offert retiré",CONNEXION_ADMIN:"Connexion au panneau",OFFER_MONTHS:"Mois offerts",RETENTION_MANUELLE:"Traitement de conservation lancé",RGPD_UNSUBSCRIBE:"Désinscription enregistrée",STRIPE_ANNULATION_FIN_PERIODE:"Résiliation programmée",STRIPE_EXPORT_FACTURES:"Factures exportées",STRIPE_FACTURATION_REMISE_COMME_AVANT:"Prélèvement remis comme avant",STRIPE_FACTURATION_REPRISE:"Prélèvement repris",STRIPE_FACTURATION_SUSPENDUE:"Prélèvement en pause",STRIPE_FACTURE_ANNULEE:"Facture annulée",STRIPE_FACTURE_NON_ANNULEE:"Facture non annulée",STRIPE_FORFAIT:"Forfait changé",STRIPE_LIEN_INSCRIPTION:"Lien d’inscription Stripe créé",STRIPE_RELANCE_FACTURE:"Facture relancée",STRIPE_REMBOURSEMENT:"Remboursement",STRIPE_REMISE:"Remise appliquée",STRIPE_REMISE_RETIREE:"Remise retirée",STRIPE_REPRISE:"Résiliation annulée",ARRET_CAISSE:"Caisse arrêtée",SALON_FERME:"Établissement fermé",SALON_MAJ:"Fiche modifiée",SMS_AJUSTEMENT:"Crédits SMS ajustés",SMS_BLOQUE:"SMS bloqués",SMS_DEBLOQUE:"SMS débloqués",AUTO_MODIF_SALONS:"Fiche modifiée",AUTO_MODIF_APP_CONFIG:"Réglage modifié",AUTO_MODIF_ADMIN_SUIVI_SALONS:"Suivi commercial modifié",AUTO_MODIF_ADMIN_EMAIL_MODELES:"Modèle d’e-mail modifié",AUTO_MODIF_SUPPORT_BOT_KB:"Base de l’assistant modifiée",AUTO_MODIF_DEMANDES_ESSAI:"Demande d’essai modifiée",AUTO_MODIF_MIGRATION_REQUESTS:"Demande de migration modifiée",AUTO_MODIF_PARRAINAGES:"Parrainage modifié",AUTO_MODIF_PUSH_SUBSCRIPTIONS:"Appareil de notification modifié",AUTO_MODIF_ADMIN_ACQUITTEMENTS:"Point traité"};
+// Champs et tables : mots lisibles pour le journal (le nom enregistré reste en infobulle)
+var LX_CHAMPS={trial_end:"Fin de l’essai",plan:"Forfait",status:"Statut",is_free:"Offert",free_until:"Offert jusqu’au",sms_credits:"Crédits SMS",nom:"Nom",ville:"Ville",cp:"Code postal",adresse:"Adresse",tel:"Téléphone",email:"E-mail",siret:"SIRET",siren:"SIREN",tva_intra:"TVA intracommunautaire",metier:"Métier",forme_juridique:"Forme juridique",gerant_nom:"Nom du gérant",gerant_prenom:"Prénom du gérant",notes_admin:"Notes internes",verification_status:"Vérification",documents_locked:"Documents verrouillés",verified_at:"Vérifié le",cancelled_at:"Résilié le",user_id:"Identifiant de connexion",etape:"Étape",etiquettes:"Étiquettes",rappel_le:"Rappel le",rappel_note:"Objet du rappel",updated_at:"Modifié le",subdomain:"Adresse du site",mode_caisse:"Caisse",stripe_subscription_id:"Abonnement Stripe",stripe_customer_id:"Client Stripe",conditions_particulieres:"Conditions particulières",actif:"Actif",contenu:"Contenu",titre:"Titre",ordre:"Ordre"};
+function lxChampLib(k){ if(LX_CHAMPS[k]) return LX_CHAMPS[k]; k=lxPhrase(String(k||"").replace(/_/g," ")); return k.charAt(0).toUpperCase()+k.slice(1); }
+var LX_TABLES={salons:"Fiche de l’établissement",support_conversations:"Conversation",app_config:"Réglages",admin_email_modeles:"Modèle d’e-mail",admin_suivi_salons:"Suivi commercial",demandes_essai:"Demande d’essai",migration_requests:"Migration",push_subscriptions:"Appareil",claude_demandes:"Demande à Claude",support_bot_kb:"Base de l’assistant",support_reponses_types:"Réponse type",parrainages:"Parrainage",admin_acquittements:"Point à réparer"};
+function lxCibleLib(c){ var t=String(c||"").split(":")[0]; return LX_TABLES[t]||(/_/.test(t)||/^[a-z]+$/.test(t)?lxChampLib(t):String(c||"")); }
+function lxDetailLib(d){ return lxPhrase(d).replace(/\b[a-z]+(?:_[a-z]+)+\b/g,function(m){ return LX_CHAMPS[m]||LX_TABLES[m]||m.replace(/_/g," "); }).replace(/\b20(\d\d)-(\d\d)-(\d\d)\b/g,"$3/$2/20$1"); }
 function lxActionLib(a){ a=String(a||""); if(LX_ACTIONS_LIB[a]) return LX_ACTIONS_LIB[a]; if(!/^[A-Z][A-Z0-9_]+$/.test(a)) return a||"—"; var m=/^AUTO_(MODIF|AJOUT|INSERT|SUPPR|DELETE)/.exec(a); if(m) return {MODIF:"Modification",AJOUT:"Ajout",INSERT:"Ajout",SUPPR:"Suppression",DELETE:"Suppression"}[m[1]]+" enregistrée automatiquement"; a=a.replace(/_/g," ").toLowerCase(); return a.charAt(0).toUpperCase()+a.slice(1); }
 function lxJournalPlus(){ window._JLim=(window._JLim||500)+500; return lxJournalCharger(); }
 async function lxJournalCharger(){
@@ -6212,12 +6222,12 @@ async function lxJournalCharger(){
     var diff=(x.avant||x.apres);
     h+='<div style="padding:9px 14px;border-top:1px solid var(--border);font-size:12px'+(auto?';opacity:.85':'')+'">'+
       '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:baseline"><span style="color:var(--text3);font-family:var(--mono);font-size:12px">'+_lxDt(x.timestamp_action,true)+'</span>'+
-      '<b style="color:'+(auto?'var(--text2)':'var(--gold)')+'">'+saEsc(x.action)+'</b>'+
-      (s?'<a href="#" data-lx-click="openD(\''+saJs(s.id)+'\');return false" style="color:var(--text)">'+saEsc(s.nom)+'</a>':'')+
-      (x.cible?'<span style="color:var(--text3);font-family:var(--mono);font-size:12px">'+saEsc(x.cible)+'</span>':'')+
-      '<span style="margin-left:auto;color:var(--text3);font-size:12px">'+saEsc(x.admin_email||(x.admin_user_id?'admin':'serveur'))+'</span></div>'+
-      (x.details?'<div style="color:var(--text2);margin-top:2px;word-break:break-word">'+saEsc(String(x.details).slice(0,400))+'</div>':'')+
-      (diff?'<details style="margin-top:4px"><summary style="cursor:pointer;color:var(--text3);font-size:12px">Avant / après</summary>'+lxJournalDiff(x.avant,x.apres)+'</details>':'')+
+      '<b title="'+saEsc(x.action)+'" style="color:'+(auto?'var(--text2)':'var(--gold)')+'">'+saEsc(lxActionLib(x.action))+'</b>'+
+      (s?'<button type="button" class="lx-lien" data-lx-click="openD(\''+saJs(s.id)+'\')">'+saEsc(s.nom)+'</button>':'')+
+      (x.cible?'<span class="lx-mini">'+saEsc(lxCibleLib(x.cible))+'</span>':'')+
+      '<span style="margin-left:auto;color:var(--text3);font-size:12px">'+saEsc(x.admin_email||(x.admin_user_id?'administrateur':'automatique'))+'</span></div>'+
+      (x.details?'<div style="color:var(--text2);margin-top:2px;word-break:break-word">'+saEsc(lxDetailLib(String(x.details)).slice(0,400))+'</div>':'')+
+      (diff||x.cible?'<details><summary class="lx-mini">'+(diff?'Avant et après':'Détail technique')+'</summary>'+(x.cible?'<div class="lx-code">'+saEsc(x.action)+' · '+saEsc(x.cible)+'</div>':'')+(diff?+lxJournalDiff(x.avant,x.apres):'')+'</details>':'')+
       '</div>';
   });
   var _lim=window._JLim||500, _plein=L.length>=_lim;
@@ -6228,7 +6238,7 @@ function lxJournalDiff(av,ap){
   Object.keys(A).forEach(function(k){keys[k]=1;}); Object.keys(P).forEach(function(k){keys[k]=1;});
   var f=function(v){ if(v===undefined) return '<span style="color:var(--text3)">—</span>'; var t=typeof v==='string'?v:JSON.stringify(v); return saEsc(String(t).slice(0,300)); };
   var ks=Object.keys(keys); if(!ks.length) return '<div style="color:var(--text3)">—</div>';
-  return '<table style="margin-top:4px;font-size:12px"><tr><th>Champ</th><th>Avant</th><th>Après</th></tr>'+ks.map(function(k){ return '<tr><td style="font-family:var(--mono)">'+saEsc(k)+'</td><td style="color:var(--red)">'+f(A[k])+'</td><td style="color:var(--green)">'+f(P[k])+'</td></tr>'; }).join('')+'</table>';
+  return '<table style="margin-top:4px;font-size:12px"><tr><th>Champ</th><th>Avant</th><th>Après</th></tr>'+ks.map(function(k){ return '<tr><td title="'+saEsc(k)+'">'+saEsc(lxChampLib(k))+'</td><td style="color:var(--red)">'+f(A[k])+'</td><td style="color:var(--green)">'+f(P[k])+'</td></tr>'; }).join('')+'</table>';
 }
 
 // --- Croissance & réglages › Liens externes ---
@@ -6502,7 +6512,7 @@ async function asChargerSupport(id, convChoisie){
   if(!convs.length){ el.innerHTML='<i>Aucune conversation avec cet établissement pour l\'instant.</i>'; return; }
   if(tour!==window._asSupTour) return;
   var cur=convChoisie||(convs[0]&&convs[0].id); window._asSupCur=cur;
-  var h='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">'+convs.map(function(c){ return '<button class="tf-btn'+(c.id===cur?' active':'')+'" data-lx-click="asChargerSupport(\''+saJs(id)+'\',\''+saJs(c.id)+'\')">'+new Date(c.last_message_at||c.created_at).toLocaleDateString("fr-FR")+(c.status==="open"?' • ouverte':c.status==="waiting"?' • en attente de l’établissement':' • résolue')+(c.escalade_bot&&c.status!=="resolved"?' 🙋':'')+(c.unread_count_admin?' ('+saEsc(c.unread_count_admin)+' non lu)':'')+'</button>'; }).join("")+'</div>';
+  var h='<div class="lx-puces">'+convs.map(function(c){ return '<button type="button" aria-pressed="'+(c.id===cur)+'" class="'+(c.id===cur?'active':'')+'" data-lx-click="asChargerSupport(\''+saJs(id)+'\',\''+saJs(c.id)+'\')">'+new Date(c.last_message_at||c.created_at).toLocaleDateString("fr-FR")+(c.status==="open"?' • ouverte':c.status==="waiting"?' • en attente de l’établissement':' • résolue')+(c.escalade_bot&&c.status!=="resolved"?' 🙋':'')+(c.unread_count_admin?' ('+saEsc(c.unread_count_admin)+' non lu)':'')+'</button>'; }).join("")+'</div>';
   var ms=await _sb.from("support_messages").select("*",{count:"exact"}).eq("conversation_id",cur).order("created_at",{ascending:false}).limit(300); // lot A F2 : les plus récents
   if(tour!==window._asSupTour) return;
   if(ms.error){ el.innerHTML=h+lxErreurLecture("messages de cette conversation","asChargerSupport('"+saJs(id)+"','"+saJs(cur)+"')",ms.error); return; }
@@ -6798,7 +6808,7 @@ function saDernierEvenement(v){
 var LX_STATUTS_STRIPE={active:"Actif",trialing:"En essai",past_due:"Impayé",unpaid:"Impayé",canceled:"Résilié",incomplete:"Incomplet",incomplete_expired:"Expiré",paused:"En pause",succeeded:"Réussi",success:"Réussi",failed:"Échoué",failure:"Échoué",pending:"En attente",processing:"En cours",in_progress:"En cours",queued:"En attente",completed:"Terminé",cancelled:"Annulé",enabled:"Activée",disabled:"Désactivée",paid:"Payé",open:"Impayé",void:"Annulé",draft:"Brouillon",uncollectible:"Irrécouvrable",in_transit:"En route",requires_action:"Action attendue",requires_payment_method:"Moyen de paiement attendu",requires_capture:"Empreinte en attente",needs_response:"Réponse attendue",under_review:"En cours d’examen",won:"Gagné",lost:"Perdu",warning_needs_response:"Réponse attendue",warning_under_review:"En cours d’examen",warning_closed:"Clos"};
 function lxStatutStripe(s){ return LX_STATUTS_STRIPE[String(s||"")]||String(s||"—"); }
 var SA_FORFAIT={essentiel:"Essentiel",pro:"Pro",pro_fondateur:"Pro Fondateur",autre:"Autre"};
-function saCarte(t,v,sub,c){ return '<div style="background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:14px;min-width:150px;flex:1"><div style="font-size:12px;color:var(--text2)">'+t+'</div><div style="font-size:20px;font-weight:800;margin-top:4px;color:'+(c||'var(--text)')+'">'+v+'</div>'+(sub?'<div style="font-size:12px;color:var(--text2);margin-top:2px">'+sub+'</div>':'')+'</div>'; }
+function saCarte(t,v,sub,c){ return '<div class="kpi" style="flex:1;min-width:150px"><div class="kpi-label">'+t+'</div><div class="kpi-value"'+(c?' style="color:'+c+'"':'')+'>'+v+'</div>'+(sub?'<div class="kpi-sub">'+sub+'</div>':'')+'</div>'; }
 
 function rStripe(){
   setTimeout(saChargerOverview,0);
@@ -6809,7 +6819,7 @@ async function saChargerOverview(){
   var d=await saApi({op:"overview"});
   if(d.error){ el.innerHTML='<div style="color:var(--red)">'+saEsc(d.error)+'</div><button type="button" class="tb-btn" style="margin-top:8px" data-lx-click="saChargerOverview()">Réessayer</button>'; return; }
   var a=d.abonnements||{}, f=a.par_forfait||{}; if(d.revenu) lxRevenuPoser(d.revenu); // 26/12/2026 (n° 18) : même relevé pour les trois écrans
-  var h='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><div style="font-size:12px;color:var(--text2)">Stripe en mode <b style="color:'+(d.mode==="live"?"var(--green)":"var(--orange)")+'">'+(d.mode==="live"?"RÉEL":"TEST")+'</b></div><div style="display:flex;gap:6px"><button class="tb-btn" data-lx-click="saExportFactures()">Exporter les factures</button><button class="tb-btn" data-lx-click="saChargerOverview()">'+lxIc('relire')+'Actualiser</button></div></div>';
+  var h='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><div style="font-size:12px;color:var(--text2)">Stripe en mode <b style="color:'+(d.mode==="live"?"var(--green)":"var(--orange)")+'">'+(d.mode==="live"?"réel":"test")+'</b></div><div style="display:flex;gap:6px"><button class="tb-btn" data-lx-click="saExportFactures()">Exporter les factures</button><button class="tb-btn" data-lx-click="saChargerOverview()">'+lxIc('relire')+'Actualiser</button></div></div>';
   h+='<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px">';
   h+=a.mrr==null?saCarte("Revenu mensuel","—",saEsc("chiffre non affiché plutôt que faux"+(d.revenu&&d.revenu.erreur?" : "+d.revenu.erreur:""))):saCarte("Revenu mensuel",saE(a.mrr),"abonnements facturés, remises déduites"+(d.revenu?" · "+saE(d.revenu.avant_remise)+" avant remise":""),"var(--gold)");
   h+=saCarte("Abonnés actifs",a.actifs||0,"Essentiel "+(f.essentiel||0)+" · Pro "+(f.pro||0)+" · Fondateur "+(f.pro_fondateur||0)+(a.incomplet?" · liste lue en partie":""));
@@ -6819,35 +6829,35 @@ async function saChargerOverview(){
   h+='</div>';
   // Paiements des clients : sur le compte du salon (charges directes)
   var pc=d.paiements_clientes||{};
-  h+='<div class="card" style="margin-bottom:14px;border-left:4px solid '+(pc.charges_directes?'var(--green)':'var(--orange)')+'"><div style="font-weight:800;margin-bottom:6px">Paiements des clients</div>';
+  h+='<div class="card" style="margin-bottom:14px;border-left:4px solid '+(pc.charges_directes?'var(--green)':'var(--orange)')+'"><h3>Paiements des clients</h3>';
   h+='<div style="font-size:14px">'+(pc.charges_directes?'Encaissés <b>directement sur le compte Stripe de chaque établissement</b> (frais et litiges chez l’établissement, rien sur le compte Luxyra).':'Encore en <b>ancien mode</b> : ils transitent par le compte Luxyra (frais Stripe à la charge de Luxyra). Bascule prévue.')+'</div>';
-  h+='<div style="font-size:12px;color:var(--text2);margin-top:4px">Liaison avec Stripe (comptes des établissements) : '+(pc.webhook_connect?'<b style="color:var(--green)">configuré ✓</b>':'<b style="color:var(--orange)">non trouvé dans la liste Stripe</b>')+(pc.dernier_evenement?' · dernier évènement reçu : <b>'+saEsc(saDernierEvenement(pc.dernier_evenement))+'</b>':' · aucun évènement reçu pour l\'instant')+'</div>';
-  if((pc.webhooks||[]).length){ h+='<div style="font-size:12px;color:var(--text2);margin-top:6px">Liaisons connues de Stripe :'; pc.webhooks.forEach(function(w){ h+='<div>• '+saEsc(w.url)+' — '+saEsc(w.statut)+' — '+lxPl(w.evenements,'évènement')+' : '+saEsc((w.liste||[]).join(", "))+'</div>'; }); h+='</div>'; }
+  h+='<div style="font-size:12px;color:var(--text2);margin-top:4px">Liaison avec Stripe (comptes des établissements) : '+(pc.webhook_connect?'<b style="color:var(--green)">active</b>':'<b style="color:var(--orange)">non trouvée dans la liste de Stripe</b>')+(pc.dernier_evenement?' · dernier évènement reçu : <b>'+saEsc(saDernierEvenement(pc.dernier_evenement))+'</b>':' · aucun évènement reçu pour l\'instant')+'</div>';
+  if((pc.webhooks||[]).length){ h+='<div style="font-size:12px;color:var(--text2);margin-top:6px">Liaisons connues de Stripe :'; pc.webhooks.forEach(function(w){ h+='<div>• '+saEsc(lxStatutStripe(w.statut))+', '+lxPl(w.evenements,'type d’évènement suivi','types d’évènements suivis')+'<details><summary class="lx-mini">Détail technique</summary><div class="lx-code">'+saEsc(w.url)+' : '+saEsc((w.liste||[]).join(", "))+'</div></details></div>'; }); h+='</div>'; }
   h+='</div>';
   // Litiges
-  h+='<div class="card" style="margin-bottom:14px"><div style="font-weight:800;margin-bottom:8px">Litiges à traiter ('+(d.litiges||[]).length+')</div>';
-  if(!(d.litiges||[]).length) h+='<div style="font-size:12px;color:var(--text2)">Aucun litige en cours 👍</div>';
-  (d.litiges||[]).forEach(function(x){ h+='<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--border);font-size:14px"><span>'+saE(x.montant)+' — '+saEsc(x.raison)+' — <b style="color:var(--red)">réponse avant le '+saD(x.echeance)+'</b></span><a href="https://dashboard.stripe.com/disputes/'+saEsc(x.id)+'" target="_blank" rel="noopener noreferrer" style="color:var(--gold)">Répondre dans Stripe ↗</a></div>'; });
+  h+='<div class="card" style="margin-bottom:14px"><h3>Litiges à traiter ('+(d.litiges||[]).length+')</h3>';
+  if(!(d.litiges||[]).length) h+='<div style="font-size:12px;color:var(--text2)">Aucun litige en cours</div>';
+  (d.litiges||[]).forEach(function(x){ h+='<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--border);font-size:14px"><span>'+saE(x.montant)+' · '+saEsc({fraudulent:'paiement contesté comme frauduleux',duplicate:'payé deux fois',product_not_received:'prestation non reçue',product_unacceptable:'prestation contestée',subscription_canceled:'abonnement résilié',unrecognized:'paiement non reconnu',general:'motif général',credit_not_processed:'remboursement attendu'}[x.raison]||x.raison)+' · <b style="color:var(--red)">réponse avant le '+saD(x.echeance)+'</b></span><a href="https://dashboard.stripe.com/disputes/'+saEsc(x.id)+'" target="_blank" rel="noopener noreferrer" style="color:var(--gold)">Répondre dans Stripe</a></div>'; });
   h+='</div>';
   // Factures impayées
-  h+='<div class="card" style="margin-bottom:14px"><div style="font-weight:800;margin-bottom:8px">Factures d\'abonnement impayées ('+(d.factures_impayees||[]).length+')</div>';
+  h+='<div class="card" style="margin-bottom:14px"><h3>Factures d\'abonnement impayées ('+(d.factures_impayees||[]).length+')</h3>';
   if(!(d.factures_impayees||[]).length) h+='<div style="font-size:12px;color:var(--text2)">Aucune</div>';
   (d.factures_impayees||[]).forEach(function(x){
-    h+='<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--border);font-size:14px"><span><b>'+saEsc(x.salon)+'</b> — '+saE(x.montant)+' — '+lxPl(x.tentatives||0,'tentative')+(x.prochaine?' · prochaine le '+saD(x.prochaine):'')+'</span><span style="display:flex;gap:6px">';
+    h+='<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--border);font-size:14px"><span><b>'+saEsc(x.salon)+'</b> · '+saE(x.montant)+' · '+lxPl(x.tentatives||0,'tentative')+(x.prochaine?' · prochaine le '+saD(x.prochaine):'')+'</span><span style="display:flex;gap:6px">';
     if(x.url) h+='<a class="dp-btn" style="font-size:12px" href="'+saEsc(x.url)+'" target="_blank" rel="noopener noreferrer">Voir</a>';
     if(x.salon_id) h+='<button class="dp-btn" data-lx-click="saRelancer(\''+saJs(x.salon_id)+'\',\''+saJs(x.id)+'\',true)">Relancer le prélèvement</button>';
     h+='</span></div>';
   });
   h+='</div>';
   // Virements
-  h+='<div class="card" style="margin-bottom:14px"><div style="font-weight:800;margin-bottom:8px">Virements vers le compte bancaire de Luxyra</div>';
+  h+='<div class="card" style="margin-bottom:14px"><h3>Virements vers le compte bancaire de Luxyra</h3>';
   if(!(d.virements||[]).length) h+='<div style="font-size:12px;color:var(--text2)">Aucun virement</div>';
   (d.virements||[]).forEach(function(x){ h+='<div style="display:flex;justify-content:space-between;padding:4px 0;border-top:1px solid var(--border);font-size:14px"><span>'+saD(x.arrivee)+'</span><span>'+saE(x.montant)+' · '+saEsc(x.statut==="paid"?"versé":x.statut==="in_transit"?"en cours":x.statut)+'</span></div>'; });
   h+='</div>';
   // Comptes Stripe des salons
-  h+='<div class="card"><div style="font-weight:800;margin-bottom:8px">Comptes Stripe des établissements (paiements en ligne)</div>';
+  h+='<div class="card"><h3>Comptes Stripe des établissements (paiements en ligne)</h3>';
   if(!(d.salons_connect||[]).length) h+='<div style="font-size:12px;color:var(--text2)">Aucun établissement</div>';
-  (d.salons_connect||[]).forEach(function(x){ h+='<div style="display:flex;justify-content:space-between;padding:4px 0;border-top:1px solid var(--border);font-size:14px;cursor:pointer" data-lx-click="openD(\''+saJs(x.id)+'\')"><span>'+saEsc(x.nom)+'</span><span>'+saEsc(x.statut||"?")+'</span></div>'; });
+  (d.salons_connect||[]).forEach(function(x){ h+='<div class="dp-field"><button type="button" class="lx-lien nom" data-lx-click="openD(\''+saJs(x.id)+'\')">'+saEsc(x.nom)+'</button><span>'+saEsc({active:"Actif",pending_verification:"En vérification",incomplete:"Incomplet",not_started:"Non configuré",pending:"En cours",restricted:"Limité"}[x.statut]||lxStatutStripe(x.statut))+'</span></div>'; });
   h+='</div>';
   el.innerHTML=h;
 }
@@ -7142,8 +7152,8 @@ function _lxAudFiab(f, detail){
   var h='<div class="card" style="'+st+';border-color:rgba(76,175,80,.35);background:rgba(76,175,80,.06)"><b>Fiabilité des chiffres</b><br>'+
     'Depuis le '+_lxDt(f.depuis)+', une page vue est comptée seulement quand le navigateur du visiteur confirme l’affichage. Les robots sont écartés.';
   h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px">'+
-    _lxAudKpi('Pages vues réelles',_lxAudN(conf),tot?_lxAudPct(conf,tot)+' % du trafic reçu':'','up')+
-    _lxAudKpi('Robots écartés',_lxAudN(ecart),tot?_lxAudPct(ecart,tot)+' % du trafic reçu':'','')+'</div>';
+    _lxAudKpi('Pages vues réelles',_lxAudN(conf),tot?_lxAudPct(conf,tot)+'\u00a0% du trafic reçu':'','up')+
+    _lxAudKpi('Robots écartés',_lxAudN(ecart),tot?_lxAudPct(ecart,tot)+'\u00a0% du trafic reçu':'','')+'</div>';
   if(detail){
     h+='<div style="margin-top:8px;color:var(--text2)">Détail des accès écartés : '+_lxAudN(rd)+' robots déclarés (moteurs, outils, IA) · '+_lxAudN(cd)+' accès depuis des centres de données · '+_lxAudN(sans)+' pages envoyées mais jamais affichées par un navigateur.</div>';
   }
@@ -7152,10 +7162,10 @@ function _lxAudFiab(f, detail){
 }
 function _lxAudKpi(label,val,sous,cls){ return '<div class="kpi"><div class="kpi-label">'+saEsc(label)+'</div><div class="kpi-value" style="font-size:20px">'+val+'</div>'+(sous?'<div class="kpi-sub" style="'+(cls==='up'?'color:var(--green)':cls==='dn'?'color:var(--red)':'')+'">'+sous+'</div>':'')+'</div>'; }
 function _lxAudLignes(arr,lib,cle,tot){ if(!arr||!arr.length) return '<div style="font-size:12px;color:var(--text3)">Pas encore de données.</div>'; var mx=Math.max.apply(null,arr.map(function(x){return Number(x[cle])||0;}))||1;
-  return arr.map(function(x){ var n=Number(x[cle])||0; return '<div style="padding:6px 0;border-bottom:1px solid var(--border)"><div style="display:flex;justify-content:space-between;gap:8px;font-size:14px"><span>'+saEsc(lib(x))+'</span><b>'+_lxAudN(n)+(tot?' <span style="font-weight:400;color:var(--text3);font-size:12px">'+_lxAudPct(n,tot)+' %</span>':'')+'</b></div><div style="height:5px;background:var(--bg4,#273046);border-radius:4px;margin-top:3px"><div style="height:5px;width:'+Math.max(2,Math.round(n*100/mx))+'%;background:var(--gold);border-radius:4px"></div></div></div>'; }).join(''); }
+  return arr.map(function(x){ var n=Number(x[cle])||0; return '<div style="padding:6px 0;border-bottom:1px solid var(--border)"><div style="display:flex;justify-content:space-between;gap:8px;font-size:14px"><span>'+saEsc(lib(x))+'</span><b>'+_lxAudN(n)+(tot?' <span style="font-weight:400;color:var(--text3);font-size:12px">'+_lxAudPct(n,tot)+'\u00a0%</span>':'')+'</b></div><div style="height:5px;background:var(--bg4,#273046);border-radius:4px;margin-top:3px"><div style="height:5px;width:'+Math.max(2,Math.round(n*100/mx))+'%;background:var(--gold);border-radius:4px"></div></div></div>'; }).join(''); }
 function _lxAudBarres(serie,cle,titre){ var s=serie||[]; if(s.length>60){ var g={}; s.forEach(function(x){ var k=String(x.jour).slice(0,7); g[k]=(g[k]||0)+(Number(x[cle])||0); }); s=Object.keys(g).sort().map(function(k){ var o={jour:k}; o[cle]=g[k]; return o; }); }
   var mx=Math.max.apply(null,s.map(function(x){return Number(x[cle])||0;}))||1;
-  return '<div title="'+saEsc(titre)+'" style="display:flex;align-items:flex-end;gap:2px;height:90px;margin-bottom:8px">'+s.map(function(x){ var n=Number(x[cle])||0; return '<div title="'+saEsc(x.jour)+' : '+_lxAudN(n)+'" style="flex:1;min-width:2px;height:'+Math.max(n?4:1,Math.round(n*100/mx))+'%;background:'+(n?'linear-gradient(180deg,#e8c873,#a8862e)':'var(--border)')+';border-radius:3px 3px 0 0"></div>'; }).join('')+'</div>'; }
+  return '<div title="'+saEsc(titre)+'" style="display:flex;align-items:flex-end;gap:2px;height:90px;margin-bottom:8px">'+s.map(function(x){ var n=Number(x[cle])||0; return '<div title="'+saEsc(String(x.jour).length===7?lxMois(x.jour):lxJour(x.jour))+' : '+_lxAudN(n)+'" style="flex:1;min-width:2px;height:'+Math.max(n?4:1,Math.round(n*100/mx))+'%;background:'+(n?'linear-gradient(180deg,#e8c873,#a8862e)':'var(--border)')+';border-radius:3px 3px 0 0"></div>'; }).join('')+'</div>'; }
 function lxAudDessiner(){
   var el=document.getElementById('audZone'); if(!el) return; var A=window._lxAud, d=A.d||{}, c=d.clients||{}, e=d.entonnoir||{}, rc=d.recherches||{};
   var h='';
