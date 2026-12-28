@@ -2689,7 +2689,7 @@ async function ccFinaliserPaiement(env, commandeId, sessionStripe, payeSec, comp
   if (!cmd) return { erreur: "Commande introuvable", code: 404 };
   if (String(cmd.salon_id) !== String(s.metadata.salon_id)) return { erreur: "Paiement non lié à ce salon", code: 403 };
   if (cmd.paye === true) return { ok: true, deja: true, cmd };
-  // 28/12/2026 (7.0.16) : paiement déjà remboursé -> jamais enregistré ; caisse en mode formation -> rien n'est enregistré, alerte
+  // 28/12/2026 (7.0.16) : commencé en formation et déjà remboursé -> jamais enregistré ; caisse en mode formation -> rien n'est enregistré, alerte
   {
     const _cp = compte !== undefined ? compte : (cmd.stripe_account || null), _inf = { type: "click_collect", objet: cmd.id, numero: cmd.numero, compte: _cp };
     let _rf = await lxPaiementRendu(env, cmd.salon_id, s, _cp, _inf);
@@ -2828,8 +2828,10 @@ function lxMasquerEmail(e) {
 // {} = cas ordinaire (paiement en cours de confirmation).
 async function lxBonNonEmis(env, sid, bc) {
   try {
-    const al = await lxAlertePaiement(env, "paiement_a_traiter", sid), salon = !al && bc ? await lxLireEtablissement(env, bc.salon_id) : null;
-    if (!al && !lxCaisseFormation(salon)) return {};
+    let al = null, illisible = false; try { al = await lxAlertePaiement(env, "paiement_a_traiter", sid); } catch (_) { illisible = true; }
+    const salon = !al && bc ? await lxLireEtablissement(env, bc.salon_id).catch(() => null) : null;
+    if (!al && !lxCaisseFormation(salon)) return {}; // caisse réelle : réponse d'avant, même si le journal des alertes est illisible
+    if (illisible) return { en_cours: true, message: LX_MSG_EN_COURS };
     const { session, compte } = await lxSessionOu(env, sid, al ? [al.context && al.context.compte] : [bc.stripe_account, salon.stripe_connect_id]);
     if (!session) return { en_cours: true, message: LX_MSG_EN_COURS };
     if (session.payment_status !== "paid") return {};
@@ -3104,12 +3106,12 @@ async function lxConnectEvenementLegitime(env, compte, md) {
   } catch (e) { throw e; } // erreur technique : remonte au gestionnaire (500, Stripe rejoue)
 }
 
-// 28/12/2026 (7.0.16) : paiement dont le rendez-vous (ou la commande, la carte) n'existe plus, pour une caisse en mode formation. null = autre cas
+// 28/12/2026 (7.0.16) : paiement commencé en formation dont le rendez-vous (ou la commande, la carte) n'existe plus. null = autre cas
 async function lxPaiementSansObjet(env, session, compte) {
   const md = (session && session.metadata) || {};
   if (!/^[0-9a-f-]{36}$/i.test(String(md.salon_id || ""))) return null;
   const salon = await lxLireEtablissement(env, md.salon_id);
-  if (!salon || !lxCaisseFormation(salon) || String(salon.stripe_connect_id || "") !== String(compte)) return null;
+  if (!lxCommenceEnFormation(salon, session) || String(salon.stripe_connect_id || "") !== String(compte)) return null;
   // l'objet existe mais appartient à un autre établissement : ce n'est pas notre cas (évènement refusé comme avant)
   const [table, id] = md.type === "click_collect" ? ["commandes_online", md.commande_id] : md.type === "carte_abo" ? ["cartes_abo_clients", md.carte_abo_id || md.rdv_id] : ["rdv_online", md.rdv_id];
   if (!/^[0-9a-f-]{36}$/i.test(String(id || ""))) return null;
@@ -3117,7 +3119,7 @@ async function lxPaiementSansObjet(env, session, compte) {
   if (!Array.isArray(a)) throw lxARejouer("lecture " + r.status);
   if (a.length) return null;
   const empreinte = md.subtype === "empreinte", infos = { type: empreinte ? "empreinte" : (md.type || "acompte"), empreinte, objet: String(id), compte };
-  return (await lxPaiementRendu(env, md.salon_id, session, compte, infos)) || (await lxPaiementATraiter(env, salon, session, infos));
+  return (await lxPaiementRendu(env, salon, session, compte, infos)) || (await lxPaiementATraiter(env, salon, session, infos));
 }
 async function handleWebhookConnect(request, env) {
   let recu = null;
@@ -3143,7 +3145,7 @@ async function handleWebhookConnect(request, env) {
       // marquer « payée » la commande d'un autre (métadonnées choisies par lui). Refus = 200 (Stripe ne rejoue pas) + trace.
       const _okCompte = await lxConnectEvenementLegitime(env, compte, data.metadata || {});
       if (!_okCompte) {
-        // 7.0.16 : rendez-vous ou commande effacés entre-temps, établissement et compte cohérents, caisse en formation -> paiement réel à signaler
+        // 7.0.16 : rendez-vous ou commande effacés entre-temps, établissement et compte cohérents, paiement commencé en formation -> à signaler
         const _so = await lxPaiementSansObjet(env, data, compte);
         if (_so) { if (_so.status >= 500) throw lxARejouer("paiement sans rendez-vous ni commande non signalé"); return jsonResponse({ received: true, a_traiter: true }); }
         await reportWorkerError(env, "worker:stripe-webhook-connect", new Error("évènement refusé : compte Stripe ou établissement incohérent"), { session: data.id, compte, type: t || null }, "warning");
@@ -3161,7 +3163,8 @@ async function handleWebhookConnect(request, env) {
           // account inclus : si la clé interne n'est pas reconnue, la fonction relit elle-même l'évènement chez Stripe
           body: JSON.stringify(Object.assign({}, event, { account: compte }))
         });
-        if (_rb.status === 503) throw lxARejouer("bon cadeau : état du paiement illisible"); // 7.0.16
+        // 7.0.16 : 503 rendu par la fonction elle-même (paiement commencé en formation) -> à renvoyer ; tout autre échec : comme avant
+        if (_rb.status === 503 && /etat du paiement illisible|alerte non enregistree/.test(await _rb.text().catch(() => ""))) throw lxARejouer("bon cadeau : état du paiement illisible");
       } else {
         // 2026-10-09 : filet si le client ferme la page avant le retour du paiement. On rejoue EXACTEMENT la
         // finalisation de la page (mêmes contrôles, idempotente : « déjà enregistré » si la page l'a déjà fait).
@@ -4173,8 +4176,8 @@ async function runStripeSurveillanceJob(env) {
       // 28/12/2026 (7.0.16) : caisse en mode formation -> signalé une seule fois (filet : signalé ici s'il ne l'était pas), pas de notification chaque nuit
       if (ss && ss.payment_status === "paid") {
         const _sb = await lxLireEtablissement(env, bc.salon_id).catch(() => null);
-        if (lxCaisseFormation(_sb)) { const _inf = { type: "bon_cadeau", objet: bc.id, compte: bc.stripe_account }; if (!(await lxPaiementRendu(env, bc.salon_id, ss, bc.stripe_account, _inf))) await lxPaiementATraiter(env, _sb, ss, _inf); continue; }
-        const _rm = await lxRemboursementsFaits(env, lxPiDe(ss), bc.stripe_account); if (_rm && _rm.total > 0 && _rm.total >= (Number(ss.amount_total) || 0)) continue; // déjà remboursé : plus rien à valider
+        if (lxCaisseFormation(_sb)) { const _inf = { type: "bon_cadeau", objet: bc.id, compte: bc.stripe_account }; if (!(await lxPaiementRendu(env, _sb, ss, bc.stripe_account, _inf))) await lxPaiementATraiter(env, _sb, ss, _inf); continue; }
+        const _rm = lxCommenceEnFormation(_sb, ss) ? await lxRemboursementsFaits(env, lxPiDe(ss), bc.stripe_account) : null; if (_rm && _rm.total > 0 && _rm.total >= (Number(ss.amount_total) || 0)) continue; // commencé en formation et déjà remboursé : plus rien à valider
       }
       if (ss && ss.payment_status === "paid") alertes.push({ titre: "🎁 Bon cadeau payé mais non validé", corps: `Bon ${bc.code} (${bc.valeur} €) payé chez Stripe mais resté « en attente » : webhook comptes connectés à vérifier.` });
     }
@@ -4641,7 +4644,7 @@ async function handleEmpreinteFinalize(request, env) {
         if (String(_rdv.payment_intent_id) === String(piId)) return jsonResponse({ ok: true, payment_intent_id: piId, deja: true });
         if (!lxCaisseFormation(await lxLireEtablissement(env, _rdv.salon_id))) return jsonResponse({ error: "Empreinte déjà enregistrée pour ce rendez-vous" }, 409);
       }
-      // 28/12/2026 (7.0.16) : autorisation annulée chez Stripe -> jamais enregistrée ; caisse en mode formation -> non enregistrée (donc jamais
+      // 28/12/2026 (7.0.16) : prise en formation et annulée chez Stripe -> jamais enregistrée ; caisse en mode formation -> non enregistrée (donc jamais
       // prélevée) et signalée, quel que soit l'état du rendez-vous
       const _infE = { type: "empreinte", empreinte: true, objet: _rdv.id, compte: _compteE };
       const _rdE = await lxPaiementRendu(env, _rdv.salon_id, session, _compteE, _infE); if (_rdE) return _rdE;
@@ -4852,7 +4855,7 @@ async function handleRdvDemandeFinalize(request, env, opts) {
     }
 
     // 28/12/2026 (7.0.16) : caisse en mode formation -> rien n'est enregistré, alerte à l'administration
-    // paiement déjà remboursé -> jamais enregistré
+    // commencé en formation et déjà remboursé -> jamais enregistré
     {
       const _infD = { type: "rdv_demande_acompte", objet: demande.id, compte: _compteD };
       const _rdD = await lxPaiementRendu(env, demande.salon_id, session, _compteD, _infD, 200); if (_rdD) return _rdD;
@@ -5149,16 +5152,16 @@ async function lxSmDejaReponse(env, session, md, verif) {
 async function lxSmFinaliser(env, token, session, compte) {
   const md = session.metadata || {};
   const pi = session.payment_intent ? String(session.payment_intent) : null;
-  // 28/12/2026 (7.0.16) : caisse en mode formation -> rien n'est enregistré ni remboursé en silence (un paiement déjà enregistré suit la
+  // 28/12/2026 (7.0.16) : paiement commencé en formation -> rien n'est enregistré ni remboursé en silence (un paiement déjà enregistré suit la
   // voie normale : « déjà confirmé ») ; état illisible -> 503, l'appel sera rejoué
   try {
     const _sfM = /^[0-9a-f-]{36}$/i.test(String(md.salon_id || "")) ? await lxLireEtablissement(env, md.salon_id) : null;
-    const _vM = _sfM ? await lxSmDejaEnregistre(env, pi) : { oui: true };
+    const _vM = lxCommenceEnFormation(_sfM, session) ? await lxSmDejaEnregistre(env, pi) : { oui: true }; // caisse réelle : rien de plus qu'avant
     if (_vM.erreur) return await lxSmDejaReponse(env, session, md, _vM);
     // paiement déjà connu de la base (enregistré, ou en trop et remboursé) : la fonction de la base répond « déjà traité », rien n'est créé
     if (!_vM.oui && !(await lxSmPaiementConnu(env, session.id))) {
       const _infM = { type: "rdv_demande_acompte", objet: md.demande_id, compte };
-      const _rdM = await lxPaiementRendu(env, md.salon_id, session, compte, _infM, 200); if (_rdM) return _rdM;
+      const _rdM = await lxPaiementRendu(env, _sfM, session, compte, _infM, 200); if (_rdM) return _rdM;
       if (lxCaisseFormation(_sfM)) return await lxPaiementATraiter(env, _sfM, session, _infM);
     }
   } catch (_) { return jsonResponse({ error: "Paiement reçu, confirmation en cours de finalisation.", paiement_recu: true, en_cours: true }, 503); }
@@ -5228,7 +5231,7 @@ async function handleRdvDemandeLibererPaiement(request, env) {
     if (s.payment_status === "paid") {
       const fin = await lxSmFinaliser(env, String(token), s, compte);
       const fj = await fin.json().catch(() => ({}));
-      return jsonResponse({ ok: true, paye: true, confirme: fj.ok === true, rembourse: !!fj.rembourse, a_traiter: !!fj.a_traiter, error: fj.error || null });
+      return jsonResponse({ ok: true, paye: true, confirme: fj.ok === true, rembourse: !!fj.rembourse, a_traiter: fj.a_traiter ? true : undefined, error: fj.error || null });
     }
     if (s.status === "expired" || s.status === "complete") {
       if (d.checkout_session_id === sid) await lxSmRpc(env, "lx_demande_paiement_effacer", { p_token: String(token), p_session: sid });
@@ -5719,7 +5722,7 @@ async function handleRdvDemandeSalonAction(request, env) {
     if (!ex || ex.error || ex.status !== "expired") {
       const s = await stripeAPI(env, `checkout/sessions/${encodeURIComponent(d.checkout_session_id)}`, null, "GET", compte);
       if (s && s.payment_status === "paid" && lxCaisseFormation(salon)) { // 7.0.16 : ce paiement ne donnera pas de rendez-vous
-        const _inf = { type: "rdv_demande_acompte", objet: d.id, compte }, _rp = (await lxPaiementRendu(env, d.salon_id, s, compte, _inf)) || (await lxPaiementATraiter(env, salon, s, _inf)), _rj = await _rp.json();
+        const _inf = { type: "rdv_demande_acompte", objet: d.id, compte }, _rp = (await lxPaiementRendu(env, salon, s, compte, _inf)) || (await lxPaiementATraiter(env, salon, s, _inf)), _rj = await _rp.json();
         if (!_rj.rembourse) return jsonResponse({ error: "Le client a déjà payé l'acompte en ligne, mais votre caisse est en mode formation : ce paiement n'est pas enregistré et le rendez-vous n'est pas confirmé. " + (_rj.a_traiter ? "L'équipe Luxyra est prévenue et vous contactera." : "Réessayez dans quelques minutes ou contactez le support."), paye: true }, 409);
       } else
       if (s && (s.payment_status === "paid" || s.status === "complete")) return jsonResponse({ error: "Le client vient de payer l'acompte : le rendez-vous va apparaître dans votre planning.", paye: true }, 409);
@@ -5776,13 +5779,25 @@ async function lxSessionOu(env, sessionId, comptes) {
 // 2) FINALISATION d'un paiement déjà fait (page ouverte avant le blocage) : RIEN n'est enregistré, rien n'est annulé ni
 //    remboursé en silence -> alerte « critique » à l'administration, une seule par paiement, avec de quoi le rembourser. Alerte
 //    impossible à écrire -> 5xx : Stripe renvoie l'évènement. Suite prévue : REMBOURSER (le rendez-vous en attente est effacé la nuit).
-// 3) Un paiement remboursé n'est jamais enregistré ensuite, même caisse en service (lxPaiementRendu).
+// 3) Un paiement COMMENCÉ en formation puis remboursé n'est jamais enregistré, même caisse en service depuis (lxPaiementRendu).
+// 4) Un paiement commencé en caisse réelle n'est pas concerné : mêmes enregistrements, mêmes réponses, aucun appel à Stripe en plus.
 // Non concernés : abonnement Luxyra, packs SMS, remboursements, libération d'une empreinte.
 // Les textes sont lus par les clients : jamais « formation », « essai » ni « test ».
 // ============================================================
 const LX_VENTE_FERMEE = "La vente en ligne n'est pas encore ouverte pour cet établissement.";
 const LX_PAIEMENT_FERME = "Le paiement en ligne n'est pas encore ouvert pour cet établissement. Aucun paiement n'a été effectué.";
 function lxCaisseFormation(salon) { return !!salon && String(salon.mode_caisse || "") === "test"; }
+// Paiement COMMENCÉ pendant le mode formation ? (décision du dirigeant du 28/12/2026) Date de création de la session chez Stripe comparée à la
+// date de mise en service (salons.mode_reel_depuis, posée par la base au passage en caisse réelle). Caisse encore en formation : oui.
+// Caisse réelle sans date (ancien compte) ou date de session absente : non, la caisse réelle garde exactement son fonctionnement d'origine.
+// Marge de 5 s en faveur de la caisse réelle : Stripe arrondit à la seconde inférieure et les deux horloges ne sont pas la même.
+const LX_MARGE_FORMATION_MS = 5000;
+function lxCommenceEnFormation(salon, session) {
+  if (!salon) return false;
+  if (lxCaisseFormation(salon)) return true;
+  const reel = salon.mode_reel_depuis ? Date.parse(salon.mode_reel_depuis) : NaN, cree = Number(session && session.created) * 1000;
+  return Number.isFinite(reel) && cree > 0 && cree + LX_MARGE_FORMATION_MS <= reel;
+}
 function lxConnectPret(salon) { return !!(salon && salon.stripe_connect_id && ["active", "enabled", "payouts_pending"].includes(String(salon.stripe_connect_status || ""))); }
 function lxRefusPaiementFerme(texte) { return jsonResponse({ error: texte || LX_PAIEMENT_FERME, code: "paiement_en_ligne_ferme" }, 403); }
 // Signalement VÉRIFIÉ d'un paiement à traiter à la main (contre-vérification, M1 et M2). Renvoie normalement une fois l'alerte en base ; sinon
@@ -5805,10 +5820,11 @@ async function lxSignalerPaiement(env, salon, session, infos) {
   const nature = { acompte: "acompte de réservation", empreinte: "empreinte de carte", click_collect: "commande" + (i.numero ? " n° " + i.numero : ""), rdv_demande_acompte: "acompte d'un rendez-vous sur mesure", bon_cadeau: "bon cadeau", carte_abo: "carte d'abonnement" }[i.type] || "paiement";
   const quand = new Date((Number(session && session.created) || Math.floor(Date.now() / 1000)) * 1000).toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
   const montant = ((Number(session && session.amount_total) || 0) / 100).toFixed(2).replace(".", ",") + " €";
+  const enForm = lxCaisseFormation(salon) ? "alors que sa caisse est en mode formation" : "alors que sa caisse était en mode formation";
   const message = (i.empreinte ? "Empreinte Stripe à annuler " : i.partiel ? "Paiement Stripe à vérifier " : "Paiement Stripe à rembourser ") + (pi || sid) + " : " + nature + ", " + montant + ", " + quand + ", établissement « " + String((salon && salon.nom) || "?").slice(0, 80) + " ». "
     + (i.partiel ? "Remboursé en partie dans Stripe avant d'être enregistré : rien n'est enregistré en caisse. Rembourser le reste dans le compte Stripe de l'établissement."
-      : i.empreinte ? "Prise alors que sa caisse est en mode formation : rien n'est enregistré, rien n'est débité. L'annuler dans le compte Stripe de l'établissement."
-      : "Reçu alors que sa caisse est en mode formation : rien n'est enregistré ni remboursé. Le rembourser dans le compte Stripe de l'établissement.")
+      : i.empreinte ? "Prise " + enForm + " : rien n'est enregistré, rien n'est débité. L'annuler dans le compte Stripe de l'établissement."
+      : (lxCaisseFormation(salon) ? "Reçu " : "Commencé ") + enForm + " : rien n'est enregistré ni remboursé. Le rembourser dans le compte Stripe de l'établissement.")
     + " Coordonnées du client : dans Stripe, sur ce paiement. Prévenir le client et l'établissement.";
   let id = null;
   try {
@@ -5838,11 +5854,15 @@ async function lxPaiementATraiter(env, salon, session, infos) {
   try { await lxSignalerPaiement(env, salon, session, infos); } catch (_) { return lxReponseEnCours(infos); }
   return jsonResponse({ ok: false, paiement_recu: !(infos && infos.empreinte), a_traiter: true, code: "paiement_a_traiter", error: lxMsgATraiter(infos && infos.type) }, 409);
 }
-// AVANT tout premier enregistrement d'un paiement (donc avant tout ticket) : l'argent est-il toujours là ? (contre-vérification, M3 : un
-// paiement remboursé à la main, puis page de retour rechargée ou évènement renvoyé, devenait une recette). null = enregistrer ; sinon la
-// réponse à rendre. État illisible -> 503, rien n'est décidé. Appelée seulement quand le paiement n'est pas déjà enregistré.
-async function lxPaiementRendu(env, salonId, session, compte, infos, http) {
+// AVANT le premier enregistrement d'un paiement COMMENCÉ EN FORMATION (donc avant tout ticket) : l'argent est-il toujours là ? (contre-
+// vérification, M3 : un paiement remboursé à la main, puis page de retour rechargée ou évènement renvoyé, devenait une recette). null =
+// continuer ; sinon la réponse à rendre. État illisible -> 503, rien n'est décidé. Appelée seulement si le paiement n'est pas déjà enregistré.
+// Paiement commencé en caisse réelle : null tout de suite, Stripe n'est pas interrogé (établissement illisible : exception, comme les appelants).
+// « etab » : identifiant de l'établissement, ou sa ligne déjà lue.
+async function lxPaiementRendu(env, etab, session, compte, infos, http) {
   const pi = lxPiDe(session); if (!pi) return null;
+  const salon = etab && typeof etab === "object" ? etab : await lxLireEtablissement(env, etab);
+  if (!lxCommenceEnFormation(salon, session)) return null;
   const rendu = () => jsonResponse({ ok: false, rembourse: true, code: "paiement_rembourse", error: infos && infos.empreinte ? "Cette autorisation de carte a été annulée : votre carte n'a pas été débitée et rien n'est enregistré. Contactez l'établissement si besoin." : LX_MSG_REMBOURSE }, http || 409);
   if (infos && infos.empreinte) {
     const p = await stripeAPI(env, `payment_intents/${encodeURIComponent(pi)}`, null, "GET", compte || null).catch(() => null);
@@ -5853,7 +5873,6 @@ async function lxPaiementRendu(env, salonId, session, compte, infos, http) {
   if (!f) return lxReponseEnCours();
   if (!(f.total > 0)) return null;
   if (f.total >= (Number(session.amount_total) || 0)) return rendu();
-  let salon = null; try { salon = await lxLireEtablissement(env, salonId); } catch (_) { return lxReponseEnCours(); }
   return await lxPaiementATraiter(env, salon, session, Object.assign({}, infos, { partiel: true }));
 }
 // Webhook « comptes connectés » : bon cadeau et carte d'abonnement sont finalisés par une fonction de la base ; le contrôle est fait
@@ -5861,17 +5880,19 @@ async function lxPaiementRendu(env, salonId, session, compte, infos, http) {
 async function lxBonOuCarteATraiter(env, session, compte) {
   const md = (session && session.metadata) || {}, uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   if (!uuid.test(String(md.salon_id || ""))) return null;
-  const bon = md.type === "bon_cadeau", id = String((bon ? md.bc_id : (md.carte_abo_id || md.rdv_id)) || "");
+  const salon = await lxLireEtablissement(env, md.salon_id);
+  if (!lxCommenceEnFormation(salon, session)) return null;
+  const bon = md.type === "bon_cadeau", id = String((bon ? md.bc_id : (md.carte_abo_id || md.rdv_id)) || ""); let absent = false;
   if (uuid.test(id)) {
     const r = await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/${bon ? "cartes_cadeaux?select=payment_status" : "cartes_abo_clients?select=status"}&id=eq.${id}&limit=1`, { headers: _sbHeaders(env) });
     if (!r.ok) throw new Error("lecture " + r.status);
     const x = (await r.json())[0];
     if (x && (bon ? x.payment_status === "paid" : x.status === "active")) return null; // déjà enregistré : la fonction répond « déjà fait »
+    absent = !x; // retiré à la mise en service : à signaler avec de quoi rembourser
   }
   const infos = { type: md.type, objet: id, compte };
-  const rendu = await lxPaiementRendu(env, md.salon_id, session, compte, infos); if (rendu) return rendu;
-  const salon = await lxLireEtablissement(env, md.salon_id);
-  return lxCaisseFormation(salon) ? await lxPaiementATraiter(env, salon, session, infos) : null;
+  const rendu = await lxPaiementRendu(env, salon, session, compte, infos); if (rendu) return rendu;
+  return lxCaisseFormation(salon) || absent ? await lxPaiementATraiter(env, salon, session, infos) : null;
 }
 
 // Paramètres Checkout d'un paiement de client : direct (sur le compte du salon) ou ancien mode destination.
@@ -8631,7 +8652,7 @@ async function handleAcompteFinalize(request, env, opts) {
         if (piId && String(_rdv.payment_intent_id || "") === String(piId)) return jsonResponse({ ok: true, payment_intent_id: piId, deja: true });
         // 7.0.16 : second paiement du même rendez-vous, caisse en mode formation -> signalé (avant : aucune trace)
         const _sfB = await lxLireEtablissement(env, _rdv.salon_id);
-        if (lxCaisseFormation(_sfB)) { const _infB = { type: "acompte", objet: _rdv.id, compte: _compteA }; return (await lxPaiementRendu(env, _rdv.salon_id, session, _compteA, _infB)) || (await lxPaiementATraiter(env, _sfB, session, _infB)); }
+        if (lxCaisseFormation(_sfB)) { const _infB = { type: "acompte", objet: _rdv.id, compte: _compteA }; return (await lxPaiementRendu(env, _sfB, session, _compteA, _infB)) || (await lxPaiementATraiter(env, _sfB, session, _infB)); }
         return jsonResponse({ error: "Acompte déjà enregistré pour ce rendez-vous" }, 409);
       }
       // 2026-10-14 audit : le montant payé doit être EXACTEMENT l'acompte enregistré (avant : seul un montant inférieur était
@@ -8733,7 +8754,7 @@ async function handleAcompteFinalize(request, env, opts) {
       }
     }
     // 28/12/2026 (7.0.16) : caisse en mode formation -> rien n'est enregistré, alerte à l'administration
-    // paiement déjà remboursé (à la main dans Stripe, par exemple) -> jamais enregistré, donc aucun ticket, même caisse en service
+    // commencé en formation et déjà remboursé (à la main dans Stripe) -> jamais enregistré, donc aucun ticket, même caisse en service depuis
     {
       const _infA = { type: "acompte", objet: rdv_id, compte: _compteA };
       const _rdA = await lxPaiementRendu(env, session.metadata.salon_id, session, _compteA, _infA); if (_rdA) return _rdA;
