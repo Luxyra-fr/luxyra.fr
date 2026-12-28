@@ -1816,6 +1816,11 @@ function renderSite(){
     var _payVerif=function(msgServeur){
       el.innerHTML='<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px"><div style="text-align:center;max-width:440px"><div style="font-size:56px;margin-bottom:16px">\u23f3</div><h2 style="color:var(--gold);margin-bottom:8px">Paiement en cours de v\u00e9rification</h2><p style="color:var(--text2);margin-bottom:12px;line-height:1.6">Nous n\u2019avons pas encore pu confirmer votre paiement. Si vous avez \u00e9t\u00e9 d\u00e9bit\u00e9, ne refaites pas la r\u00e9servation : contactez l\u2019\u00e9tablissement en donnant cette r\u00e9f\u00e9rence.</p>'+(msgServeur?'<p style="font-size:13px;color:var(--text3);margin-bottom:8px">'+escapeHtmlSimple(msgServeur)+'</p>':'')+'<p style="font-size:12px;color:var(--text3);margin-bottom:24px;word-break:break-all">R\u00e9f\u00e9rence : '+escapeHtmlSimple(_payRef)+'</p><button class="btn btn-gold" onclick="returnToSalon()">Retour au salon</button></div></div>';
     };
+    // 28/12/2026 (7.0.16) : paiement reçu mais non enregistré, ou déjà remboursé -> la phrase du serveur seule
+    var _payEchec=function(d){
+      if(!(d.a_traiter||d.rembourse||d.en_cours)) return _payVerif(d.error||"");
+      el.innerHTML='<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px"><div style="text-align:center;max-width:440px" id="lxPayInfo"><h2 style="color:var(--gold);margin-bottom:8px">'+(d.rembourse?'Paiement rembours\u00e9':d.paiement_recu?'Paiement re\u00e7u, rendez-vous non confirm\u00e9':'Rendez-vous non confirm\u00e9')+'</h2><p style="color:var(--text2);margin-bottom:12px;line-height:1.6">'+escapeHtmlSimple(d.error||"")+'</p><p style="font-size:12px;color:var(--text3);margin-bottom:24px;word-break:break-all">R\u00e9f\u00e9rence : '+escapeHtmlSimple(_payRef)+'</p><button class="btn btn-gold" onclick="returnToSalon()">Retour \u00e0 l\u2019\u00e9tablissement</button></div></div>';
+    };
     el.innerHTML='<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px"><div style="text-align:center"><div style="font-size:56px;margin-bottom:16px">\u23f3</div><h2 style="color:var(--gold)">V\u00e9rification du paiement\u2026</h2></div></div>';
     if(_sidPay){
       var _finaliser=function(){
@@ -1826,14 +1831,14 @@ function renderSite(){
       };
       _finaliser().then(function(x){
         window.history.replaceState({},"",buildSalonUrl());
-        if(x.ok&&x.d.ok) _payOk(); else _payVerif(x.d.error||"");
+        if(x.ok&&x.d.ok) _payOk(); else _payEchec(x.d);
       }).catch(function(){
         // 2026-10-08 : plus de validation directe depuis le navigateur (contournable). Nouvel essai,
         // puis signalement : le salon voit le paiement Stripe et peut valider le RDV.
         setTimeout(function(){
           _finaliser().then(function(x){
             window.history.replaceState({},"",buildSalonUrl());
-            if(x.ok&&x.d.ok) _payOk(); else _payVerif(x.d.error||"");
+            if(x.ok&&x.d.ok) _payOk(); else _payEchec(x.d);
           }).catch(function(){
             try{ if(typeof _lxReportPublic==="function") _lxReportPublic("acompte-finalize indisponible rdv "+_rdvId); }catch(_e){}
             window.history.replaceState({},"",buildSalonUrl());
@@ -1873,6 +1878,8 @@ function renderSite(){
       // 2026-10-14 : non-ok -> « en cours de vérification » + référence échappée (avant : « Erreur » + texte brut)
       if(d&&d.ok){
         elE.innerHTML='<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px"><div style="text-align:center;max-width:440px"><div style="font-size:64px;margin-bottom:16px">\ud83d\udd12</div><h2 style="color:var(--gold);margin-bottom:8px">Empreinte enregistrée !</h2><p style="color:var(--text2);margin-bottom:20px;line-height:1.6">Aucun débit effectué. Votre carte est pré-autorisée — la somme sera <strong>libérée automatiquement</strong> après votre rendez-vous, ou <strong>encaissée en cas d\u0027absence non excusée</strong>.</p>'+lxMsgConfirmHtml()/* 2026-10-17 audit réglages (#26) */+'<button class="btn btn-gold" onclick="window.history.replaceState({},\u0027\u0027,buildSalonUrl());renderSite()">Retour au salon</button></div></div>';
+      } else if(d&&(d.a_traiter||d.rembourse||d.en_cours)) { // 28/12/2026 (7.0.16)
+        elE.innerHTML='<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px"><div style="text-align:center;max-width:440px"><h2 style="color:var(--gold);margin-bottom:8px">Rendez-vous non confirm\u00e9</h2><p style="color:var(--text2);line-height:1.6">'+escapeHtmlSimple(d.error||"")+'</p><p style="font-size:12px;color:var(--text3);word-break:break-all">R\u00e9f\u00e9rence : '+escapeHtmlSimple(_sid)+'</p><button class="btn btn-gold" style="margin-top:14px" onclick="window.history.replaceState({},\u0027\u0027,buildSalonUrl());renderSite()">Retour \u00e0 l\u2019\u00e9tablissement</button></div></div>';
       } else {
         elE.innerHTML='<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px"><div style="text-align:center;max-width:440px"><div style="font-size:48px">\u23f3</div><h2 style="color:var(--gold);margin-bottom:8px">Empreinte en cours de v\u00e9rification</h2><p style="color:var(--text2);line-height:1.6">Nous n\u2019avons pas encore pu confirmer la pr\u00e9-autorisation de votre carte. Ne refaites pas la r\u00e9servation : contactez l\u2019\u00e9tablissement en donnant cette r\u00e9f\u00e9rence.</p>'+(d&&d.error?'<p style="font-size:13px;color:var(--text3)">'+escapeHtmlSimple(d.error)+'</p>':'')+'<p style="font-size:12px;color:var(--text3);word-break:break-all">R\u00e9f\u00e9rence : '+escapeHtmlSimple(_sid)+'</p><button class="btn btn-gold" style="margin-top:14px" onclick="window.history.replaceState({},\u0027\u0027,buildSalonUrl());renderSite()">Retour au salon</button></div></div>';
       }
@@ -1899,6 +1906,7 @@ function renderSite(){
       .then(function(x){
         setTimeout(function(){
           if(x.ok&&x.d.ok) _ccAfficherConfirmation(x.d.numero,x.d.code_retrait,x.d.total,true);
+          else if(x.d&&(x.d.a_traiter||x.d.rembourse||x.d.en_cours)) showAlert(x.d.error,"info"); // 28/12/2026 (7.0.16) : phrase vraie du serveur
           else showAlert("Paiement en cours de v\u00e9rification. Vous recevrez un email de confirmation d\u00e8s qu\u2019il sera valid\u00e9.","info");
         },800);
       }).catch(function(){});
@@ -5314,6 +5322,7 @@ async function submitSouscrireCarte(idx){
         body:JSON.stringify({carte_id:carteId,stripe_session_id:sessionId})
       });
       var data=await r.json();
+      if(data.a_traiter||data.rembourse||data.en_cours){ setTimeout(function(){ showAlert(data.error,"info"); },300); return; } // 28/12/2026 (7.0.16)
       if(!data.ok){throw new Error(data.error||"Activation \u00e9chou\u00e9e");}
       // Recharge la carte client + UI
       if(typeof checkClientCarteAbo==="function")await checkClientCarteAbo();

@@ -111,7 +111,7 @@ async function loadBon(){
   // ne trouvait jamais le bon. Lecture via le worker, par l'identifiant de session Stripe.
   var tok = "";
   try { tok = localStorage.getItem("lx_token") || ""; } catch(_e) {}
-  var tries = 0;
+  var tries = 0, attente = "";
   while (tries < 15) {
     try {
       var resp = await fetch("/api/bons-cadeaux/statut", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ session_id: sessionId, session_token: tok || undefined }) });
@@ -127,11 +127,21 @@ async function loadBon(){
         try { if (d.carte && window.LXBon) afficherCarte(d); } catch(_eC) { console.warn(_eC); }
         return;
       }
+      if (d && (d.a_traiter || d.rembourse)) { bonNonEmis(d.rembourse ? "Paiement remboursé" : "Paiement reçu, bon non émis", d.message); return; } // 28/12/2026 (7.0.16)
+      attente = (d && d.en_cours && d.message) || "";
     } catch(e){ console.warn(e); }
     tries++;
     await new Promise(function(r){ setTimeout(r, 1000); });
   }
+  if (attente) { bonNonEmis("Paiement reçu", attente); return; } // 7.0.16
   document.getElementById("emailTxt").textContent = "Paiement confirmé. Le bon vous arrivera par email d'ici quelques minutes.";
+}
+// 28/12/2026 (7.0.16) : le bon n'existe pas -> ni remerciement, ni « confirmé », ni e-mail annoncé, ni impression : la phrase du serveur
+function bonNonEmis(titre, msg){
+  document.querySelector("h1").textContent = titre;
+  document.body.style.flexDirection = "column"; // mentions légales sous le message, pas à côté
+  document.querySelector(".subtitle").textContent = msg || "";
+  document.querySelectorAll(".icon, #emailMsg, #printBtn, .actions a[href='/compte'], footer").forEach(function(e){ e.style.display = "none"; });
 }
 // 2026-10-31 : carte affichée au modèle choisi par l'établissement, avec impression (carte 85 x 55 à plier ou A6)
 var CARTE = null;

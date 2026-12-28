@@ -321,6 +321,8 @@ async function finalizeCheckoutReturn(token, sessionId){
     }
     // 2026-10-30 (v2) : paiement en trop (autre option déjà retenue / proposition retirée) -> remboursé automatiquement
     if(r.ok && data && data.ok===false && (data.rembourse!==undefined)){ window.history.replaceState({},"","/proposal.html?t="+encodeURIComponent(token)); renderV2Rembourse(data.error); return; }
+    // 28/12/2026 (7.0.16) : paiement reçu, non enregistré, équipe prévenue -> phrase du serveur
+    if(data && data.a_traiter){ window.history.replaceState({},"","/proposal.html?t="+encodeURIComponent(token)); lxPaiementATraiter(data.error); return; }
     if(!r.ok){
       renderError("Erreur lors de la confirmation", data.error||"Le paiement a réussi mais la confirmation a échoué. Contactez l\u0027établissement avec la référence : "+sessionId);
       return;
@@ -334,6 +336,9 @@ async function finalizeCheckoutReturn(token, sessionId){
   }
 }
 
+function lxPaiementATraiter(msg){
+  document.getElementById("root").innerHTML='<div class="success-page"><h2 style="color:var(--gold)">Paiement reçu, rendez-vous non confirmé</h2><p>'+escapeHtml(msg||"")+'</p></div>';
+}
 // 2026-10-14 audit : paiement reçu, confirmation en attente -> relit le statut toutes les 5 s
 // pendant 3 min (aucun bouton de paiement affiché), puis message rassurant.
 var _lxAttente=null;
@@ -588,14 +593,14 @@ function v2Carte(o){
   (o.items||[]).forEach(function(it){ h+='<div class="v2it"><div><b>'+escapeHtml(v2Joli(it.nom))+'</b><small>'+v2Duree(it.duree)+'</small></div><b style="color:var(--gold)">'+(it.a_partir_de?'à partir de ':'')+v2Eur(it.prix)+'</b></div>'; });
   h+='<div class="v2tot"><b style="font-size:17px;color:#fff">Total</b><b>'+v2Eur(o.prix_total)+'</b></div>';
   // 28/12/2026 (7.0.16) : paiement en ligne indisponible chez l'établissement -> l'acompte n'est pas annoncé « en ligne »
-  if(ac>0&&STATE.salon&&STATE.salon.stripe_actif===false) h+='<div class="v2ac g"><b>Aucun paiement en ligne</b><br>Acompte de '+v2Eur(ac)+' et reste ('+v2Eur(o.reste)+') à régler au salon.</div>';
+  if(ac>0&&STATE.salon&&STATE.salon.stripe_actif===false) h+='<div class="v2ac g"><b>Aucun paiement en ligne</b><br>Acompte de '+v2Eur(ac)+' et reste ('+v2Eur(o.reste)+') à régler sur place.</div>';
   else h+=ac>0?'<div class="v2ac b"><b>Acompte à régler en ligne : '+v2Eur(ac)+'</b><br>Reste à payer au salon : '+v2Eur(o.reste)+'. Validé dès le paiement.</div>':'<div class="v2ac g"><b>Sans acompte</b><br>Confirmé immédiatement. Tout se règle au salon.</div>';
   if(o.note) h+='<div class="v2note">« '+escapeHtml(o.note)+' »</div>';
   h+='</div>';
   // téléphone (maquette 4)
   h+='<div class="v2m"><div style="display:flex;gap:10px;align-items:center"><span class="v2radio"></span><b style="font-size:16px">Option '+v2Lettre(o.rang)+' · '+escapeHtml(o.libelle)+'</b></div>';
   h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px"><div><b>'+escapeHtml(v2Jour(o.date,true))+' · '+escapeHtml(o.heure)+' · '+v2Duree(o.duree_minutes)+'</b>'+(o.collaborateur_nom?'<div style="color:var(--text3)">avec '+escapeHtml(o.collaborateur_nom)+'</div>':'')+'</div><b style="color:var(--gold);font-size:20px">'+v2Eur(o.prix_total)+'</b></div>';
-  h+='<div style="display:flex;justify-content:space-between;align-items:center"><span class="v2tag" style="'+(ac>0?'background:rgba(96,165,250,.12);color:#93c5fd':'background:rgba(74,222,128,.1);color:#4ade80')+'">'+(ac>0?'Acompte '+v2Eur(ac):'Sans acompte')+'</span><a href="#details" role="button" aria-expanded="'+(V2.detail[o.id]?'true':'false')+'" style="color:var(--gold);font-weight:800" onclick="event.stopPropagation();v2Detail(\''+o.id+'\');return false;">Détails</a></div>';
+  h+='<div style="display:flex;justify-content:space-between;align-items:center"><span class="v2tag" style="'+(ac>0?'background:rgba(96,165,250,.12);color:#93c5fd':'background:rgba(74,222,128,.1);color:#4ade80')+'">'+(ac>0?'Acompte '+v2Eur(ac)+(STATE.salon&&STATE.salon.stripe_actif===false?' sur place':''):'Sans acompte')+'</span><a href="#details" role="button" aria-expanded="'+(V2.detail[o.id]?'true':'false')+'" style="color:var(--gold);font-weight:800" onclick="event.stopPropagation();v2Detail(\''+o.id+'\');return false;">Détails</a></div>';
   if(V2.detail[o.id]){ (o.items||[]).forEach(function(it){ h+='<div class="v2it"><div>'+escapeHtml(v2Joli(it.nom))+'<small>'+v2Duree(it.duree)+'</small></div><span>'+v2Eur(it.prix)+'</span></div>'; }); if(ac>0) h+='<div style="font-size:13px;color:var(--text3);margin-top:6px">Reste à payer au salon : '+v2Eur(o.reste)+'</div>'; if(o.note) h+='<div class="v2note">« '+escapeHtml(o.note)+' »</div>'; }
   h+='</div>';
   if(o.statut==="creneau_pris") h+='<span class="v2tag ko">Créneau pris entre-temps</span>';
@@ -847,7 +852,10 @@ async function filEnvoyer(){
     // 2026-10-30 (contre-audit, a) : la session Stripe abandonnée est expirée tout de suite -> autre choix ou refus possibles
     // sans attendre ; si elle a en fait été payée, elle est finalisée et la page affiche le rendez-vous confirmé.
     fetch("/api/rdv-demande/liberer-paiement",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token:token})})
-      .catch(function(){}).then(function(){ fetchProposal(); });
+      .then(function(r){ return r.json(); }).catch(function(){}).then(function(d){
+        if(d && d.paye && !d.confirme && d.a_traiter){ lxPaiementATraiter(d.error); return; } // 28/12/2026 (7.0.16)
+        fetchProposal();
+      });
     return;
   }
   // 15/12/2026 (7.0.8) : lien de suivi d'une demande (?f=…) -> la demande et le fil d'échange
