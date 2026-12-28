@@ -30,14 +30,14 @@ function lxCodeLib(c){ c=String(c||""); if(!c) return "—"; if(LX_CODES[c]) ret
 function lxQuand(t){ var m=/^(\d{4})-(\d\d)-(\d\d)[ T](\d\d:\d\d)/.exec(String(t||"")); return m?m[3]+"/"+m[2]+"/"+m[1]+" à "+m[4]:String(t||"—"); }
 function lxTacheLib(n){ return LX_TACHES_LIB[n]||(function(x){ return x.charAt(0).toUpperCase()+x.slice(1); })(String(n||"—").replace(/[-_]+/g," ").replace(/\bsalons\b/g,"établissements").replace(/\bsalon\b/g,"établissement").replace(/\bmrr\b/g,"revenu mensuel").replace(/\bbackup\b/g,"sauvegarde").replace(/\bcron\b/g,"tâche").replace(/\bbot\b/g,"assistant").replace(/\bpush\b/g,"notifications").replace(/\bemails?\b/g,"e-mails").replace(/\bcache\b/g,"mémoire").replace(/\breset\b/g,"remise à zéro")); }
 // lxMot(2,"clôture") -> « clôtures » ; lxPl(2,"clôture") -> « 2 clôtures » ; pluriel particulier en 3e argument
-function lxMot(n, un, plusieurs){ return Math.abs(Number(n)||0)>=2?(plusieurs||un.split(" ").map(function(m){ return /[sxz]$/.test(m)?m:m+"s"; }).join(" ")):un; }
+function lxMot(n, un, plusieurs){ return Math.abs(Number(n)||0)>=2?(plusieurs||un.split(" ").map(function(m){ return /[sxz]$|^(non|sur|en|de|du|à|sans|par|et|dans|équipe|gravité)$/i.test(m)?m:m+"s"; }).join(" ")):un; }
 function lxPl(n, un, plusieurs){ return (n===null||n===undefined||n===""||isNaN(Number(n)))?"—\u00a0"+lxMot(2,un,plusieurs):lxNb(n)+"\u00a0"+lxMot(n,un,plusieurs); }
 // Phrases toutes faites renvoyées par la base (« 1 problème(s) grave(s) », « salon ») : accordées et mises dans nos mots à l'affichage seulement
 function lxPhrase(t){
   var n=0; t=String(t==null?"":t).replace(/(\d[\d\s\u00a0\u202f]*)|([\wÀ-ÿ’'-]+)\((s|x|es|e|nt|aux|ve|le|ne|se)\)/g,function(m,nb,mot,suf){
     if(nb!==undefined){ n=Number(nb.replace(/\D/g,"")); return m; }
     if(Math.abs(n)<2) return mot; return suf==="aux"?(/el$/i.test(mot)?mot.replace(/el$/i,"eaux"):mot.replace(/al$/i,"aux")):mot+suf; });
-  return t.replace(/Fonction serveur/g,"Traitement automatique").replace(/\bRPC\s+/g,"Fonction ").replace(/\btriggers?\b/gi,"protections").replace(/\b(le|du) serveur\b/g,"$1 service").replace(/\bserveurs?\b/g,"service").replace(/\bworker\b/gi,"routage du site").replace(/\bPrévenir Claude\b/g,"Prévenez Claude").replace(/\bprévenir Claude\b/g,"prévenez Claude").replace(/\bSalons\b/g,"Établissements").replace(/\bsalons\b/g,"établissements").replace(/\b([Ll])e salon\b/g,"$1’établissement").replace(/\b([Dd])u salon\b/g,"$1e l’établissement").replace(/\bau salon\b/g,"à l’établissement").replace(/\bce salon\b/g,"cet établissement").replace(/\b(par|un|1) salon\b/g,"$1 établissement").replace(/\ble bot\b/g,"l’assistant").replace(/\bdu bot\b/g,"de l’assistant").replace(/\bEmails?\b/g,"E-mail").replace(/\bemails\b/g,"e-mails").replace(/\bemail\b/g,"e-mail");
+  return t.replace(/Fonction serveur/g,"Traitement automatique").replace(/\bRPC\s+/g,"Fonction ").replace(/\bTriggers?\b/g,"Protections").replace(/\btriggers?\b/g,"protections").replace(/\b(le|du) serveur\b/g,"$1 service").replace(/\bserveurs?\b/g,"service").replace(/\bworker\b/gi,"routage du site").replace(/\bPrévenir Claude\b/g,"Prévenez Claude").replace(/\bprévenir Claude\b/g,"prévenez Claude").replace(/\bSalons\b/g,"Établissements").replace(/\bsalons\b/g,"établissements").replace(/\b([Ll])e salon\b/g,"$1’établissement").replace(/\b([Dd])u salon\b/g,"$1e l’établissement").replace(/\bau salon\b/g,"à l’établissement").replace(/\bce salon\b/g,"cet établissement").replace(/\b(par|un|1) salon\b/g,"$1 établissement").replace(/\ble bot\b/g,"l’assistant").replace(/\bdu bot\b/g,"de l’assistant").replace(/\bEmails?\b/g,"E-mail").replace(/\bemails\b/g,"e-mails").replace(/\bemail\b/g,"e-mail");
 }
 function lxMois(ym){ var m=/^(\d{4})-(\d{2})/.exec(String(ym||"")); return m?m[2]+"/"+m[1]:String(ym||"—"); } // « 2026-12 » -> « 12/2026 »
 function lxJour(d){ var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d||"")); return m?m[3]+"/"+m[2]+"/"+m[1]:fmtD(d); }
@@ -73,7 +73,7 @@ function lxTabler(t){
   t.classList.add("lx-tab"); if(avec) tete.classList.add("lx-tab-tete");
   for(var i=avec?1:0;i<t.rows.length;i++){ var cs=t.rows[i].cells; for(var j=0;j<cs.length;j++){
     var c=cs[j]; if(c.tagName!=="TD"||c.colSpan>1) continue; var l=avec&&th[j]?th[j].textContent.trim():"";
-    if(l&&!c.hasAttribute("data-l")) c.setAttribute("data-l",l); if(!l&&c.querySelector("button,select,a,.td-actions")&&!c.classList.contains("c1")) c.classList.add("lx-large"); } }
+    if(l&&!c.hasAttribute("data-l")&&!c.classList.contains("c2")) c.setAttribute("data-l",l); if(!l&&c.querySelector("button,select,a,.td-actions")&&!c.classList.contains("c1")) c.classList.add("lx-large"); } }
 }
 // Après chaque affichage : tableaux préparés, rubrique active ramenée à l'écran (n° 34 et 75)
 function lxApresAffichage(z){
@@ -4077,7 +4077,7 @@ function asOngletActivite(s){
   var hh=_salonHealthOf(s.id);
   var h='<div class="dp-section"><div class="dp-label">'+lxIc('barres')+'Activité</div>';
   if(!hh){ setTimeout(function(){ lxLoadSalonHealth().then(function(){ if(_salonHealthOf(s.id) && window._curSalonId===s.id && window._asOngletCourant==="activite") openD(s.id); }); },10); h+='<div style="font-size:12px;color:var(--text2)">Chargement…</div>'; hh={}; }
-  if(hh.score!=null) h+='<div class="dp-field"><span class="k">Score de santé</span><span class="v" style="font-size:16px">'+asScoreBadge(s.id)+' sur 100</span></div><p class="lx-mini" style="margin-bottom:8px">Activité récente (40), nombre de tickets (25), évolution sur un mois (20), rendez-vous à venir (15). Vous êtes prévenu sur votre téléphone si le score perd 25 points en 7 jours.</p>';
+  if(hh.score!=null) h+='<div class="dp-field"><span class="k">Score de santé</span><span class="v" style="font-size:16px">'+asScoreBadge(s.id,' sur 100')+'</span></div><p class="lx-mini" style="margin-bottom:8px">Activité récente (40), nombre de tickets (25), évolution sur un mois (20), rendez-vous à venir (15). Vous êtes prévenu sur votre téléphone si le score perd 25 points en 7 jours.</p>';
   [["Tickets du mois précédent",lxNb(hh.tickets_prec_30d||0)],["Dernier ticket",hh.last_ticket?fmtD(hh.last_ticket):"Jamais"],["Dernière clôture de caisse",hh.last_cloture?fmtD(hh.last_cloture):"—"],["Chiffre d’affaires du mois",fmtM(hh.ca_mois||0)],["Chiffre d’affaires sur 30 jours",fmtM(hh.ca_30d||0)+" ("+lxPl(hh.tickets_30d||0,"ticket")+")"],["Chiffre d’affaires depuis l’inscription",fmtM(hh.ca_total||0)+" ("+lxPl(hh.tickets_total||0,"ticket")+")"],["Clients",lxNb(hh.clients!=null?hh.clients:s.clients)],["Collaborateurs actifs",lxNb(hh.collaborateurs!=null?hh.collaborateurs:s.collabs)],["Rendez-vous à venir",lxNb(hh.rdv_a_venir||0)],["Réservations en ligne sur 30 jours",lxNb(hh.rdv_en_ligne_30d||0)],["Crédits SMS",lxNb(s.smsCredits)]].forEach(function(f){ h+='<div class="dp-field"><span class="k">'+f[0]+'</span><span class="v">'+f[1]+'</span></div>'; });
   h+='</div><div class="dp-section"><div class="dp-label">'+lxIc('horloge')+'Journal des actions sur cet établissement</div><div id="asJournal-'+s.id+'" style="font-size:12px;color:var(--text2)">Chargement…</div></div>';
   setTimeout(function(){ asChargerJournal(s.id); },20);
@@ -4091,7 +4091,7 @@ function asOnglet(t){ document.querySelectorAll("#detailPanel .dpTab").forEach(f
   if(_d&&_f&&_s&&!_d.firstChild) _d.innerHTML=_f(_s); }
 
 // === Score de santé (2026-10-09) ===
-function asScoreBadge(id){ var hh=_salonHealthOf(id); if(!hh||hh.score==null) return '…'; var v=hh.score, c=v>=70?'var(--green)':v>=40?'var(--orange)':'var(--red)'; var d=(hh.score_7j!=null)?v-hh.score_7j:null; return '<b style="color:'+c+'">'+v+'</b>'+(d===null?'':'<small class="lx-mini"> '+(d?(d>0?'+':'−')+Math.abs(d)+' en 7 jours':'stable')+'</small>'); }
+function asScoreBadge(id, suite){ var hh=_salonHealthOf(id); if(!hh||hh.score==null) return '…'; var v=hh.score, c=v>=70?'var(--green)':v>=40?'var(--orange)':'var(--red)'; var d=(hh.score_7j!=null)?v-hh.score_7j:null; return '<b style="color:'+c+'">'+v+(suite||'')+'</b>'+(d===null?'':'<small class="lx-mini"> '+(d?(d>0?'+':'−')+Math.abs(d)+' en 7 jours':'stable')+'</small>'); }
 function _salonHealthOf(id){ return (window._SALON_HEALTH||{})[id]||null; }
 function _salonRisk(s){
   if(!(s.status==='active'||s.status==='trial')) return {risk:false};
