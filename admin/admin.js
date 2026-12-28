@@ -1628,7 +1628,7 @@ async function loadChatConvs(){
 }
 function chatEstPage(){ return window._currentTab==='communication'&&window._currentSub==='chat'; }
 function chatConv(id){ return (window.CHAT_CONVS||[]).find(function(c){return c.id===id;}); }
-function chatNomSalon(sid){ var s=gSalon(sid); return s?s.nom:'Salon '+String(sid||'').slice(0,8); }
+function chatNomSalon(sid){ var s=gSalon(sid); return s?s.nom:'Établissement '+String(sid||'').slice(0,8); }
 function chatFiltrer(convs,f){
   return convs.filter(function(c){
     if(f==='nonlus') return (c.unread_count_admin||0)>0;
@@ -2882,7 +2882,7 @@ window.lxAutoFixPgrst = async function(){
 
 window.lxMarkResolvedManual = async function(signature){
   if(!signature) return;
-  if(!(await lxConfirm('Marquer cette erreur comme résolue ?\n\nElle disparaîtra du panel groupé. Si elle réapparaît, un badge "Réapparue" rouge s\'affichera.'))) return;
+  if(!(await lxConfirm('Marquer cette erreur comme résolue ?\n\nElle disparaîtra de la liste. Si elle revient, elle sera signalée « Réapparue ».'))) return;
   try {
     var r = await _sb.rpc('mark_error_resolved', { p_signature_hash: signature, p_commit_sha: null, p_notes: 'Marqué manuel depuis panel' });
     if(r.error) throw new Error(r.error.message);
@@ -3664,7 +3664,7 @@ function rClotures(){
 function rLegalPage(){
   var h='<div class="topbar"><h1>Légal <span>Documents & conformité</span></h1></div>';
   h+='<div class="card"><h3>Documents légaux publiés</h3>';
-  h+='<div style="font-size:12px;color:var(--text3);margin-bottom:10px">Pages réellement en ligne. L\'édition se fait dans le code source (fichiers .html), pas depuis ce panel.</div>';
+  h+='<div style="font-size:12px;color:var(--text3);margin-bottom:10px">Pages réellement en ligne. Leur texte ne se modifie pas depuis ce panneau.</div>';
   h+='<div style="display:grid;gap:8px">';
   // Liens vers les pages RÉELLEMENT publiées (vérifiées présentes dans le repo + footer site).
   var docs=[
@@ -4017,7 +4017,7 @@ async function _asGroupe(action){
     var nb=0, koE=[], horsEssai=0; for(var m=0;m<L.length;m++){ var x=L[m]; if(x.status!=="trial"){ horsEssai++; continue; } var d=new Date(Math.max(Date.now(), new Date(x.trialEnd||Date.now()).getTime())); d.setDate(d.getDate()+jours);
       var _rg=await _sb.rpc("admin_salon_maj",{p_id:x.id,p_patch:{trial_end:d.toISOString()},p_action:"TRIAL_EXTEND",p_details:"+"+jours+" j (action groupée)"}); if(_rg.error||!_rg.data){ koE.push((x.nom||x.id)+(_rg.error?" ("+String(_rg.error.message||"").slice(0,60)+")":"")); continue; } nb++;
       try{ await _sb.from("admin_notes_salons").insert({salon_id:x.id,type:"autre",note:"Essai prolongé de "+jours+" j (jusqu'au "+d.toLocaleDateString("fr-FR")+")",auteur:"admin"}); }catch(e){} }
-    (await lxAlert("Essai prolongé pour "+lxPl(nb,"établissement")+(horsEssai?"\n("+horsEssai+" hors essai, ignoré(s))":"")+(koE.length?"\n\nÉchec ("+koE.length+") : "+koE.slice(0,20).join(" ; "):""))); if(typeof loadData==="function") loadData(); return;
+    (await lxAlert("Essai prolongé pour "+lxPl(nb,"établissement")+(horsEssai?"\n("+lxPl(horsEssai,"établissement hors essai, non concerné","établissements hors essai, non concernés")+")":"")+(koE.length?"\n\nÉchec ("+koE.length+") : "+koE.slice(0,20).join(" ; "):""))); if(typeof loadData==="function") loadData(); return;
   }
   if(action==="etape"){
     var e=await lxChoix("Nouvelle étape pour "+lxPl(L.length,"établissement")+" :",Object.keys(ETAPES).map(function(k){return [k,ETAPES[k]];}),{titre:"Étape de suivi"}); if(!e) return;
@@ -6026,7 +6026,7 @@ async function lxEmailStatsCharger(forcer){
   var h=bloc('7 derniers jours',d.j7)+bloc('30 derniers jours',d.j30);
   var inc=d.incidents||[];
   h+='<div class="card"><h3>Derniers incidents, sur 7 jours</h3>'+_lxTable(['Date','Type','Destinataire','Objet','Raison'],inc.map(function(x){ return [_lxDt(x.date,true),saEsc(x.type),saEsc(x.email),saEsc(x.sujet),saEsc(x.raison)]; }),'Aucun rejet ni blocage sur 7 jours.')+'</div>';
-  h+='<div style="font-size:12px;color:var(--text3)">Source : Brevo (relevé '+_lxDt(d.fetchedAt,true)+(d.cached?', cache '+saEsc(d.ageSec)+' s':'')+(d.stale?' — <b style="color:var(--orange)">'+saEsc(d.warning||'valeurs anciennes')+'</b>':'')+'). Les ouvertures sont sous-estimées (images bloquées par certaines messageries).</div>';
+  h+='<div style="font-size:12px;color:var(--text3)">Source : Brevo (relevé '+_lxDt(d.fetchedAt,true)+(d.cached?', il y a '+lxNb(d.ageSec)+' s':'')+(d.stale?', <b style="color:var(--orange)">'+saEsc(d.warning||'valeurs anciennes')+'</b>':'')+'). Les ouvertures sont sous-estimées (images bloquées par certaines messageries).</div>';
   el.innerHTML=h;
 }
 
@@ -6519,7 +6519,7 @@ async function asChargerSupport(id, convChoisie){
   if(!convs.length){ el.innerHTML='<i>Aucune conversation avec cet établissement pour l\'instant.</i>'; return; }
   if(tour!==window._asSupTour) return;
   var cur=convChoisie||(convs[0]&&convs[0].id); window._asSupCur=cur;
-  var h='<div class="lx-puces">'+convs.map(function(c){ return '<button type="button" aria-pressed="'+(c.id===cur)+'" class="'+(c.id===cur?'active':'')+'" data-lx-click="asChargerSupport(\''+saJs(id)+'\',\''+saJs(c.id)+'\')">'+new Date(c.last_message_at||c.created_at).toLocaleDateString("fr-FR")+(c.status==="open"?' • ouverte':c.status==="waiting"?' • en attente de l’établissement':' • résolue')+(c.escalade_bot&&c.status!=="resolved"?' 🙋':'')+(c.unread_count_admin?' ('+saEsc(c.unread_count_admin)+' non lu)':'')+'</button>'; }).join("")+'</div>';
+  var h='<div class="lx-puces">'+convs.map(function(c){ return '<button type="button" aria-pressed="'+(c.id===cur)+'" class="'+(c.id===cur?'active':'')+'" data-lx-click="asChargerSupport(\''+saJs(id)+'\',\''+saJs(c.id)+'\')">'+new Date(c.last_message_at||c.created_at).toLocaleDateString("fr-FR")+(c.status==="open"?' • ouverte':c.status==="waiting"?' • en attente de l’établissement':' • résolue')+(c.escalade_bot&&c.status!=="resolved"?', transmise':'')+(c.unread_count_admin?' · '+lxPl(c.unread_count_admin,'non lu'):'')+'</button>'; }).join("")+'</div>';
   var ms=await _sb.from("support_messages").select("*",{count:"exact"}).eq("conversation_id",cur).order("created_at",{ascending:false}).limit(300); // lot A F2 : les plus récents
   if(tour!==window._asSupTour) return;
   if(ms.error){ el.innerHTML=h+lxErreurLecture("messages de cette conversation","asChargerSupport('"+saJs(id)+"','"+saJs(cur)+"')",ms.error); return; }
@@ -6528,7 +6528,7 @@ async function asChargerSupport(id, convChoisie){
   h+='<div style="max-height:420px;overflow-y:auto;border:1px solid var(--border);border-radius:10px;padding:10px;background:var(--bg3)">';
   (ms.data||[]).forEach(function(m){
     var moi=m.sender==="admin", bot=m.sender==="bot";
-    h+='<div style="display:flex;justify-content:'+(moi?'flex-end':'flex-start')+';margin:4px 0"><div style="max-width:80%;padding:7px 10px;border-radius:10px;background:'+(moi?'rgba(200,168,78,.18)':bot?'rgba(100,181,246,.12)':'var(--bg2)')+';font-size:14px;white-space:pre-wrap"><div style="font-size:12px;color:var(--text3)">'+(moi?'Luxyra (vous)':bot?'Bot':'Établissement')+' · '+lxFmtParis(m.created_at,true)+'</div>'+saEsc(m.message)+(Array.isArray(m.pieces)&&m.pieces.length?'<div style="font-size:12px;color:var(--gold);margin-top:3px">'+lxPl(m.pieces.length,'pièce jointe')+' — à voir dans la boîte de réception</div>':'')+'</div></div>';
+    h+='<div style="display:flex;justify-content:'+(moi?'flex-end':'flex-start')+';margin:4px 0"><div style="max-width:80%;padding:7px 10px;border-radius:10px;background:'+(moi?'var(--gold-bg)':bot?'var(--blue-bg)':'var(--bg2)')+';font-size:14px;white-space:pre-wrap"><div style="font-size:12px;color:var(--text3)">'+(moi?'Luxyra (vous)':bot?'Assistant automatique':'Établissement')+' · '+lxFmtParis(m.created_at,true)+'</div>'+saEsc(m.message)+(Array.isArray(m.pieces)&&m.pieces.length?'<div style="font-size:12px;color:var(--gold);margin-top:3px">'+lxPl(m.pieces.length,'pièce jointe')+' — à voir dans la boîte de réception</div>':'')+'</div></div>';
   });
   h+='</div><div style="display:flex;gap:6px;margin-top:8px"><textarea id="asSupRep-'+id+'" rows="2" placeholder="Répondre à l’établissement…" style="flex:1"></textarea><button class="tb-btn primary" data-lx-click="asRepondreSupport(\''+saJs(id)+'\',\''+saJs(cur)+'\')">Envoyer</button></div>';
   el.innerHTML=h;
