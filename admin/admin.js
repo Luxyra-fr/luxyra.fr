@@ -1175,7 +1175,7 @@ async function loadMrrHistory(){
 }
 // SVG MRR 12 mois — noir/doré, sans Chart.js
 function svgMRR(data){
-  var tel=window.innerWidth<700, W=tel?Math.max(260,window.innerWidth-80):1100,H=tel?180:240,P=tel?24:32,n=data.length; // dessin à la taille réelle : textes jamais réduits
+  var tel=window.innerWidth<700, W=tel?Math.max(260,window.innerWidth-80):Math.max(500,Math.min(1200,window.innerWidth-(window.innerWidth>900?330:80))),H=tel?180:240,P=tel?24:32,n=data.length; // dessin à la taille réelle : textes jamais réduits
   var uneSurDeux=function(i){ return !tel||(n-1-i)%3===0; };
   // max calculé uniquement sur les mois mesurés (value non null)
   var measured=data.filter(function(d){return d.value!=null;}).map(function(d){return d.value;});
@@ -1480,7 +1480,7 @@ function lxTdbRendu(){
   // Contrôles : quatre points permanents, chacun avec son état (un défaut apparaît aussi dans « À traiter »)
   var _etat=function(ok,titre,sous,page){
     var c=ok===true?'var(--green)':(ok===false?'var(--orange)':'var(--text3)');
-    return '<button type="button" class="kpi" data-lx-click="lxAller(\''+saJs(page)+'\')" style="display:flex;gap:10px;align-items:center" title="Ouvrir : '+saEsc(titre)+'">'+
+    return '<button type="button" class="kpi" data-lx-click="lxAller(\''+saJs(page)+'\')" style="flex-direction:row;gap:10px;align-items:center" title="Ouvrir : '+saEsc(titre)+'">'+
       '<span style="width:8px;height:8px;border-radius:50%;flex:none;background:'+c+'"></span><span><span style="display:block;font-size:14px;font-weight:600;color:var(--text)">'+saEsc(titre)+'</span><span style="font-size:12px;color:var(--text2)">'+sous+'</span></span></button>';
   };
   var nfOk=nf&&nf.verdict?nf.verdict==='ok':null;
@@ -1573,7 +1573,7 @@ function rTableau(){
   h+='<div class="card" style="margin-top:16px"><h3>Raccourcis <span>'+(lxIsTouch?'flèches pour changer l’ordre':'glissez-déposez pour changer l’ordre')+'</span></h3><div id="lxScGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-top:8px">';
   (window.ADMIN_SHORTCUTS||[]).forEach(function(sc,idx){
     h+='<div class="lx-sc-card" data-idx="'+idx+'" '+(lxIsTouch?'':'draggable="true" data-lx-dragstart="lxScDrag(event,'+saNum(idx)+')" data-lx-dragover="event.preventDefault();lxScSurvol(this,1)" data-lx-dragleave="lxScSurvol(this,0)" data-lx-drop="lxScDrop(event,'+saNum(idx)+')" data-lx-dragend="lxScDragEnd()"')+' style="position:relative;border:2px solid transparent;border-radius:10px;transition:border-color .15s">';
-    h+='<button type="button" class="tb-btn" style="width:100%;justify-content:flex-start;text-align:left;cursor:'+(lxIsTouch?'pointer':'grab')+'" data-lx-click="lxRaccourci('+saNum(idx)+')"><span aria-hidden="true" style="font-size:16px">'+saEsc(sc.icon||'')+'</span><span>'+saEsc(lxPhrase(sc.label||''))+'</span></button>';
+    h+='<button type="button" class="tb-btn" style="width:100%;justify-content:flex-start;text-align:left;cursor:'+(lxIsTouch?'pointer':'grab')+'" data-lx-click="lxRaccourci('+saNum(idx)+')"><span aria-hidden="true" style="font-size:16px">'+saEsc(sc.icon||'')+'</span><span>'+saEsc(lxPhrase(sc.label||'').replace(/\s*<\s?7\s?j\b/,' sous 7 jours'))+'</span></button>';
     if(lxIsTouch){
       h+='<div style="display:flex;gap:4px;margin-top:4px">';
       if(idx>0)h+='<button type="button" class="tb-btn" style="flex:1;padding:0" aria-label="Monter ce raccourci" title="Monter" data-lx-click="event.stopPropagation();lxScMove('+saNum(idx)+',-1)">▲</button>';
@@ -3155,7 +3155,7 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
   // KPI cards
   h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:24px">';
   h+=_kpi('Dernière heure', total1h, color1h, '⏱️');
-  h+=_kpi('Dernières 24h', total24h, color24h, '📅');
+  h+=_kpi('Dernières 24 heures', total24h, color24h, '📅');
   h+=_kpi('7 derniers jours', total7j, 'var(--purple)', '📊');
   h+=_kpi('Établissements concernés', nbSalonsAffected, nbSalonsAffected>0?'var(--orange)':'var(--text2)', '🏠');
   h+='</div>';
@@ -3166,9 +3166,9 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
     h+='<table style="width:100%;border-collapse:collapse;font-size:14px">';
     h+='<thead style="background:var(--bg3)"><tr>'
       +'<th style="text-align:left;padding:10px 12px;color:var(--text3);font-size:12px">Établissement</th>'
-      +'<th style="text-align:center;padding:10px 12px;color:var(--text3);font-size:12px">1h</th>'
-      +'<th style="text-align:center;padding:10px 12px;color:var(--text3);font-size:12px">24h</th>'
-      +'<th style="text-align:center;padding:10px 12px;color:var(--text3);font-size:12px">7j</th>'
+      +'<th style="text-align:center;padding:10px 12px;color:var(--text3);font-size:12px">1 heure</th>'
+      +'<th style="text-align:center;padding:10px 12px;color:var(--text3);font-size:12px">24 heures</th>'
+      +'<th style="text-align:center;padding:10px 12px;color:var(--text3);font-size:12px">7 jours</th>'
       +'<th style="text-align:left;padding:10px 12px;color:var(--text3);font-size:12px">Message fréquent</th>'
       +'<th style="text-align:right;padding:10px 12px;color:var(--text3);font-size:12px">Dernière</th>'
       +'</tr></thead><tbody>';
@@ -3290,13 +3290,13 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
   // Évite que 100 occurrences du même bug polluent le panel.
   grouped = grouped || [];
   var curHours = window._lxGroupHours || 24;
-  var periodLabel = curHours <= 24 ? '24h' : (curHours <= 168 ? '7 jours' : '30 jours');
+  var periodLabel = curHours <= 24 ? '24 heures' : (curHours <= 168 ? '7 jours' : '30 jours');
   function periodBtn(h, label, active){
     return '<button type="button" class="tb-btn'+(active?' primary':'')+'" data-lx-click="lxSetGroupedPeriod('+saNum(h)+')">'+label+'</button>';
   }
   if(grouped.length > 0){
     h+='<div style="margin-bottom:24px"><h2 style="font-size:16px;margin:0 0 12px;color:var(--gold);display:flex;align-items:center;flex-wrap:wrap">Erreurs regroupées : '+lxPl(grouped.length,'erreur différente')+' ('+periodLabel+')'
-      +'<span style="margin-left:auto">'+periodBtn(24,'24h',curHours===24)+periodBtn(168,'7j',curHours===168)+periodBtn(720,'30j',curHours===720)+'</span></h2>';
+      +'<span class="lx-li" style="margin-left:auto">'+periodBtn(24,'24 heures',curHours===24)+periodBtn(168,'7 jours',curHours===168)+periodBtn(720,'30 jours',curHours===720)+'</span></h2>';
     h+='<div style="background:var(--bg2);border:1px solid var(--border);border-radius:12px;overflow:hidden">';
     h+='<table style="width:100%;border-collapse:collapse;font-size:12px">';
     h+='<thead style="background:var(--bg3)"><tr>'
@@ -3459,7 +3459,7 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
     h+='<table style="width:100%;border-collapse:collapse;font-size:12px">';
     h+='<thead style="background:var(--bg3)"><tr>'
       +'<th style="text-align:left;padding:8px 12px;color:var(--text3);font-size:12px">REQUÊTE</th>'
-      +'<th style="text-align:center;padding:8px 12px;color:var(--text3);font-size:12px">CALLS</th>'
+      +'<th style="text-align:center;padding:8px 12px;color:var(--text3);font-size:12px">Appels</th>'
       +'<th style="text-align:right;padding:8px 12px;color:var(--text3);font-size:12px">MOY (ms)</th>'
       +'<th style="text-align:right;padding:8px 12px;color:var(--text3);font-size:12px">Maximum (ms)</th>'
       +'<th style="text-align:right;padding:8px 12px;color:var(--text3);font-size:12px">TOTAL (ms)</th>'
@@ -7183,7 +7183,7 @@ function lxAudDessiner(){
   if(A.onglet==='ensemble'){
     h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:12px">'+
       _lxAudKpi('Comptes clients',_lxAudN(c.total),'+'+_lxAudN(c.nouveaux)+' sur la période','up')+
-      _lxAudKpi('Visiteurs (par jour, cumulés)',_lxAudN(d.visiteurs),evo===null?_lxAudN(d.vues)+' pages vues':(evo>=0?'+':'')+evo+' \u00a0% par rapport à la période précédente',evo===null?'':(evo>=0?'up':'dn'))+
+      _lxAudKpi('Visiteurs (par jour, cumulés)',_lxAudN(d.visiteurs),evo===null?_lxAudN(d.vues)+' pages vues':(evo>=0?'+':'')+evo+'\u00a0% par rapport à la période précédente',evo===null?'':(evo>=0?'up':'dn'))+
       _lxAudKpi('Visites de la page Pro',_lxAudN(d.visites_pro),'→ '+lxPl(_lxAudN(e.etablissements),'établissement créé'),'up')+
       _lxAudKpi('Recherches d’établissement',_lxAudN(rc.total),_lxAudN(rc.sans_resultat)+' sans résultat',rc.sans_resultat?'dn':'')+
       _lxAudKpi('Réservations en ligne',_lxAudN(d.reservations),'sur la période','')+'</div>';
@@ -7200,7 +7200,7 @@ function lxAudDessiner(){
     h+='<div class="card"><h3>Ce que les gens cherchent</h3>'+_lxAudLignes(rc.metiers,function(x){return LX_AUD_METIERS[x.metier]||x.metier;},'nb')+'</div>';
     h+='<div class="card"><h3>Villes recherchées <span style="font-size:12px;color:var(--text3);font-weight:400">sans établissement Luxyra = prospects</span></h3>'+lxAudVilles(rc.villes)+'</div></div>';
   } else if(A.onglet==='visites'){
-    h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:12px">'+_lxAudKpi('Visiteurs (par jour, cumulés)',_lxAudN(d.visiteurs),evo===null?'':(evo>=0?'+':'')+evo+' \u00a0% par rapport à la période précédente',evo===null?'':(evo>=0?'up':'dn'))+_lxAudKpi('Pages vues',_lxAudN(d.vues),'')+_lxAudKpi('Visites de la page Pro',_lxAudN(d.visites_pro),'')+'</div>';
+    h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:12px">'+_lxAudKpi('Visiteurs (par jour, cumulés)',_lxAudN(d.visiteurs),evo===null?'':(evo>=0?'+':'')+evo+'\u00a0% par rapport à la période précédente',evo===null?'':(evo>=0?'up':'dn'))+_lxAudKpi('Pages vues',_lxAudN(d.vues),'')+_lxAudKpi('Visites de la page Pro',_lxAudN(d.visites_pro),'')+'</div>';
     h+='<div class="card"><h3>Visiteurs par jour</h3>'+_lxAudBarres(d.serie,'visiteurs','Visiteurs')+'</div>';
     h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px"><div class="card"><h3>Pages vues par rubrique</h3>'+_lxAudLignes(d.pages,function(x){return LX_AUD_PAGES[x.page]||x.page;},'vues',d.vues)+'</div>'+
       '<div class="card"><h3>Provenance</h3>'+_lxAudLignes(d.sources,function(x){return LX_AUD_SOURCES[x.source]||x.source;},'vues',d.vues)+'<h3 style="margin-top:14px">Appareil</h3>'+_lxAudLignes(d.appareils,function(x){return x.appareil==='mobile'?'Mobile':'Ordinateur';},'vues',d.vues)+'</div></div>';
