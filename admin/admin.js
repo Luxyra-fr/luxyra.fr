@@ -15,7 +15,7 @@ var LX_FUSEAU = "Europe/Paris";
     };
   });
 })();
-function lxFmtParis(d, avecHeure){ if(!d) return "—"; try{ var x=new Date(d); if(isNaN(x)) return String(d); return avecHeure ? x.toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}) : x.toLocaleDateString("fr-FR"); }catch(e){ return String(d); } }
+function lxFmtParis(d, avecHeure){ if(!d) return "—"; try{ var x=new Date(d); if(isNaN(x)) return String(d); return avecHeure ? x.toLocaleDateString("fr-FR")+" à "+x.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}) : x.toLocaleDateString("fr-FR"); }catch(e){ return String(d); } }
 
 // ===== PRÉSENTATION COMMUNE (28/12/2026, lot 3) =====
 // Un seul jeu de fonctions pour tout ce qui s'affiche : nombres, montants (fmtM), dates (fmtD, lxFmtParis), pluriels, icônes.
@@ -23,7 +23,14 @@ function lxNb(n, dec){ if(n===null||n===undefined||n===""||isNaN(Number(n))) ret
 function lxPct(n, dec){ var x=lxNb(n,dec); return x==="—"?x:x+"\u00a0%"; }
 // lxMot(2,"clôture") -> « clôtures » ; lxPl(2,"clôture") -> « 2 clôtures » ; pluriel particulier en 3e argument
 function lxMot(n, un, plusieurs){ return Math.abs(Number(n)||0)>=2?(plusieurs||un.split(" ").map(function(m){ return /[sxz]$/.test(m)?m:m+"s"; }).join(" ")):un; }
-function lxPl(n, un, plusieurs){ return lxNb(Number(n)||0)+"\u00a0"+lxMot(n,un,plusieurs); }
+function lxPl(n, un, plusieurs){ return (n===null||n===undefined||n===""||isNaN(Number(n)))?"—\u00a0"+lxMot(2,un,plusieurs):lxNb(n)+"\u00a0"+lxMot(n,un,plusieurs); }
+// Phrases toutes faites renvoyées par la base (« 1 problème(s) grave(s) », « salon ») : accordées et mises dans nos mots à l'affichage seulement
+function lxPhrase(t){
+  var n=0; t=String(t==null?"":t).replace(/(\d[\d\s\u00a0\u202f]*)|([\wÀ-ÿ’'-]+)\((s|x|es|e|nt|aux|ve|le|ne|se)\)/g,function(m,nb,mot,suf){
+    if(nb!==undefined){ n=Number(nb.replace(/\D/g,"")); return m; }
+    if(Math.abs(n)<2) return mot; return suf==="aux"?(/el$/i.test(mot)?mot.replace(/el$/i,"eaux"):mot.replace(/al$/i,"aux")):mot+suf; });
+  return t.replace(/\bSalons\b/g,"Établissements").replace(/\bsalons\b/g,"établissements").replace(/\b([Ll])e salon\b/g,"$1’établissement").replace(/\b([Dd])u salon\b/g,"$1e l’établissement").replace(/\bau salon\b/g,"à l’établissement").replace(/\bce salon\b/g,"cet établissement").replace(/\b(par|un|1) salon\b/g,"$1 établissement").replace(/\ble bot\b/g,"l’assistant").replace(/\bdu bot\b/g,"de l’assistant").replace(/\bEmails?\b/g,"E-mail").replace(/\bemails\b/g,"e-mails").replace(/\bemail\b/g,"e-mail");
+}
 function lxMois(ym){ var m=/^(\d{4})-(\d{2})/.exec(String(ym||"")); return m?m[2]+"/"+m[1]:String(ym||"—"); } // « 2026-12 » -> « 12/2026 »
 function lxJour(d){ var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d||"")); return m?m[3]+"/"+m[2]+"/"+m[1]:fmtD(d); }
 // Icônes au trait (reprises de la maquette validée) : lxIc("mail")
@@ -44,9 +51,13 @@ cadeau:'<path class="f" d="M4.500 11h15v9h-15z"/><path d="M3.500 7.500h17V11h-17
 plume:'<path class="f" d="m4 20 1-5L16 4l4 4L9 19z"/><path d="m13.500 6.500 4 4"/>',grand:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',petit:'<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>',copier:'<rect class="f" x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/>',
 menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',cadenas:'<rect class="f" x="5" y="10.500" width="14" height="10" rx="2"/><path d="M8 10.500V8a4 4 0 0 1 8 0v2.500"/>',alerte:'<path class="f" d="M12 4 2.800 19.500h18.400z"/><path d="M12 10v4.500M12 17v.1"/>',
 assistant:'<rect class="f" x="4.500" y="8" width="15" height="11" rx="3"/><path d="M12 8V4.500M9 13v1M15 13v1"/>',sortie:'<path class="f" d="M13 4H5v16h8z"/><path d="M10 12h10m-3.500-3.500L20 12l-3.500 3.500"/>',relire:'<path d="M19.500 12a7.500 7.500 0 1 1-2.200-5.300L20 9.500M20 4.500v5h-5"/>',valide:'<circle class="f" cx="12" cy="12" r="8.500"/><path d="m8 12 3 3 5-6"/>',site:'<circle class="f" cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c5 5 5 12 0 17M12 3.500c-5 5-5 12 0 17"/>'};
+LX_ICONES.corbeille='<path class="f" d="M6 8h12l-1 12H7z"/><path d="M4 8h16M9.5 8V4.5h5V8M10 12v5M14 12v5"/>'; LX_ICONES.interdit='<circle class="f" cx="12" cy="12" r="8.5"/><path d="m6.500 6.500 11 11"/>'; LX_ICONES.outil='<path class="f" d="M14.500 5.500a4.500 4.500 0 0 0-5.700 5.700L4 16v4h4l4.800-4.800a4.500 4.500 0 0 0 5.700-5.700L15.500 12.500l-2.500-1-1-2.500z"/>'; LX_ICONES.livre='<path class="f" d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M9 8h6M9 12h6"/>';
 function lxIc(n){ return LX_ICONES[n]?'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">'+LX_ICONES[n]+'</svg>':''; }
 // En-tête commun à toutes les fenêtres : titre et croix (l'action de fermeture passe par la liste blanche)
 function lxFenTitre(titre, fermer){ return '<div class="lx-fen-t"><h2>'+saEsc(titre)+'</h2>'+(fermer?'<button type="button" class="btn ic" aria-label="Fermer" title="Fermer" data-lx-click="'+fermer+'">'+lxIc("fermer")+'</button>':'')+'</div>'; }
+// Bouton d'action d'une ligne de tableau : icône sur ordinateur, icône et mot au téléphone. act : attribut data-lx-click complet.
+function lxTd(act, ic, mot, aide, danger){ return '<button type="button" class="td-btn'+(danger?' danger':'')+'" data-lx-click="'+act+'" title="'+(aide||mot)+'" aria-label="'+(aide||mot)+'">'+lxIc(ic)+'<span>'+mot+'</span></button>'; }
+function lxVide(t){ return '<div class="card" style="text-align:center;padding:40px 18px">'+t+'</div>'; }
 // Tableaux : le titre de colonne est recopié sur chaque case ; au téléphone, chaque ligne devient une carte avec ses libellés.
 function lxTabler(t){
   if(!t||t.id==="ursTable"||!t.rows.length) return;
@@ -108,9 +119,9 @@ async function lxPushEnable(){
 }
 async function _lxPushEnable(){
   try{
-    if(!await lxPushSupported()){(await lxAlert("Les notifications ne sont pas disponibles sur ce navigateur. Sur iPhone : ajoutez d'abord l'admin à l'écran d'accueil et ouvrez-la depuis l'icône."));return false;}
+    if(!await lxPushSupported()){(await lxAlert("Les notifications ne sont pas disponibles sur ce navigateur. Sur iPhone : ajoutez d’abord le panneau à l’écran d’accueil et ouvrez-la depuis l'icône."));return false;}
     if(typeof toast==="function") toast("Activation des notifications…");
-    if(Notification.permission==="denied"){(await lxAlert("Les notifications sont bloquées pour luxyra.fr sur ce téléphone.\n\nRéglages du téléphone → Applications → Luxyra Admin (ou Chrome) → Notifications → Autoriser, puis réessayez."));return false;}
+    if(Notification.permission==="denied"){(await lxAlert("Les notifications sont bloquées pour luxyra.fr sur ce téléphone.\n\nDans les réglages du téléphone, ouvrez Applications, Luxyra Admin (ou Chrome), Notifications, puis choisissez Autoriser, puis réessayez."));return false;}
     var perm=await Notification.requestPermission();
     if(perm!=="granted"){(await lxAlert("Notifications non autorisées. Réessayez et choisissez « Autoriser »."));return false;}
     // 2026-10-08 : attente de l'activation du service worker SANS risque de blocage (avant : si l'activation
@@ -135,7 +146,7 @@ async function _lxPushEnable(){
     (await lxAlert("Notifications activées sur cet appareil."));
     if(typeof render==="function")render();
     return true;
-  }catch(e){console.error("lxPushEnable",e);(await lxAlert("Erreur activation push : "+e.message));return false;}
+  }catch(e){console.error("lxPushEnable",e);(await lxAlert("Les notifications n’ont pas pu être activées : "+e.message));return false;}
 }
 // 31/10/2026 : RÉPARATION AUTOMATIQUE. Constat en prod : l'abonnement du téléphone était bien enregistré (journal
 // PUSH_APPAREIL_AJOUTE, envoi réussi à 09:25) puis le service de push l'a déclaré « expiré » (HTTP 410) quelques heures
@@ -170,7 +181,7 @@ try{ if("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("
 async function lxPushDisable(id){
   try{
     if(id){
-      if(!(await lxConfirm("Retirer cet appareil ? Il ne recevra plus les notifications de l'admin."))) return;
+      if(!(await lxConfirm("Retirer cet appareil ? Il ne recevra plus vos notifications."))) return;
       var _rp=await _sb.from("push_subscriptions").delete().eq("id",id).select("id");
       if(_rp.error||!_rp.data||!_rp.data.length){ (await lxAlert("Appareil non retiré : "+((_rp.error&&_rp.error.message)||"aucune ligne"))); return; }
       await lxJournal("PUSH_APPAREIL_RETIRE",{cible:"push_subscriptions:"+id});
@@ -199,12 +210,12 @@ async function lxPushTest(){
       method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+_jt,"apikey":SUPABASE_KEY},
       body:JSON.stringify({event_type:"chat",title:"🔔 Test Luxyra",body:"Notification push fonctionnelle ✓",url:"https://admin.luxyra.fr/",target_user_id:_uid})});
     var j=await r.json();
-    var msg="Notification de test envoyée à "+(j.sent||0)+" appareil(s)"+(j.failed?" · "+j.failed+" en échec":"")+(j.cleaned?" · "+j.cleaned+" abonnement(s) expiré(s) retiré(s)":"")+".";
+    var msg="Notification de test envoyée à "+lxPl(j.sent||0,"appareil")+(j.failed?" · "+j.failed+" en échec":"")+(j.cleaned?" · "+lxPl(j.cleaned,"abonnement expiré retiré"):"")+".";
     msg+= window._lxAdminPushEndpoint ? "\n\nCet appareil est inscrit : la notification « 🔔 Test Luxyra » doit apparaître dans quelques secondes. Si rien n'apparaît, voir la marche à suivre dans l'aide (autorisations Android / économie de batterie)."
                                       : "\n\nCet appareil n'est PAS inscrit : touchez « Activer cet appareil ».";
     (await lxAlert(msg));
     if(j.cleaned && typeof lxPushAutoRepare==="function"){ setTimeout(lxPushAutoRepare,500); }
-  }catch(e){(await lxAlert("Erreur test : "+e.message));}
+  }catch(e){(await lxAlert("L’essai n’a pas abouti : "+e.message));}
 }
 async function lxPushListDevices(){
   var r=await _sb.from("push_subscriptions").select("*").eq("admin_user_id",_uid).order("created_at",{ascending:false});
@@ -216,7 +227,7 @@ async function lxRenderPushDevices(){
   var _ep=window._lxAdminPushEndpoint||null;
   try{ if(!_ep && await lxPushSupported()){ var _rg=await navigator.serviceWorker.getRegistration("/admin/"); var _sb2=_rg&&await _rg.pushManager.getSubscription(); _ep=_sb2?_sb2.endpoint:null; } }catch(_){}
   var _ceDev=_ep?devs.filter(function(d){return d.endpoint===_ep;})[0]:null;
-  var _etat='<div style="padding:8px 10px;margin-bottom:8px;border-radius:8px;font-size:12px;'+(_ceDev?'background:rgba(74,222,128,.1);color:var(--green)">Cet appareil est inscrit depuis le '+new Date(_ceDev.created_at).toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})+(_ceDev.last_used_at?' · dernière notification envoyée le '+new Date(_ceDev.last_used_at).toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):''):'background:rgba(248,113,113,.1);color:var(--red)">Cet appareil n’est pas inscrit (ou son abonnement a expiré) : touchez « Activer cet appareil ».')+'</div>';
+  var _etat='<div style="padding:8px 10px;margin-bottom:8px;border-radius:8px;font-size:12px;'+(_ceDev?'background:rgba(74,222,128,.1);color:var(--green)">Cet appareil est inscrit depuis le '+lxFmtParis(_ceDev.created_at,true)+(_ceDev.last_used_at?' · dernière notification envoyée le '+lxFmtParis(_ceDev.last_used_at,true):''):'background:rgba(248,113,113,.1);color:var(--red)">Cet appareil n’est pas inscrit (ou son abonnement a expiré) : touchez « Activer cet appareil ».')+'</div>';
   if(!devs.length){box.innerHTML=_etat+'<div style="padding:10px;color:var(--text3)">Aucun appareil enregistré. Cliquez sur <b>Activer cet appareil</b> ci-dessous.</div>';return;}
   var EV=[["events_admin_reply","Chat support"],["events_new_signup","Inscriptions"],["events_critical","Erreurs / alertes"],["events_payment_failed","Paiements"],["events_migration","Migrations"]];
   var h="";
@@ -342,7 +353,7 @@ async function saVerifAdmin(){
     try{ localStorage.removeItem("lx_admin_derniere_act"); }catch(_e){}
     try{ await _sb.auth.signOut({scope:"local"}); }catch(_e){}
     showLogin();
-    if(_rs && Number(_rs.secondes)===0) showErr("Session de plus de 12 heures fermée par le serveur : reconnectez-vous (mot de passe + code).");
+    if(_rs && Number(_rs.secondes)===0) showErr("Votre session de 12 heures est terminée : reconnectez-vous (mot de passe et code).");
     else showErr("Droits administrateur inactifs : validez la double authentification puis reconnectez-vous.");
     return false;
   }catch(e){
@@ -401,12 +412,12 @@ async function lxMfaActiver(){
     var code=document.getElementById("lxMfaCode").value.replace(/\D/g,"");
     var r=await _sb.auth.mfa.challengeAndVerify({factorId:en.data.id, code:code});
     if(r.error){ document.getElementById("lxMfaErr").textContent="Code incorrect, réessayez"; return; }
-    window._lxMfaActive=true; lxMfaFermer(); (await lxAlert("Double authentification activée. Elle sera demandée à chaque connexion à l’admin."));
+    window._lxMfaActive=true; lxMfaFermer(); (await lxAlert("Double authentification activée. Elle sera demandée à chaque connexion au panneau."));
     var b=document.getElementById("lxMfaBandeau"); if(b) b.remove();
     if(!_online){ try{ await _sb.auth.signOut({scope:"local"}); }catch(_e){} showLogin(); showErr("Double authentification activée : reconnectez-vous (mot de passe + code)."); }
   };
 }
-setInterval(function(){ try{ if(_online && window._lxMfaActive===false && !document.getElementById("lxMfaBandeau")){ var b=document.createElement("div"); b.id="lxMfaBandeau"; b.style.cssText="position:fixed;bottom:14px;right:14px;z-index:150;background:var(--bg3);border:1px solid var(--red);color:var(--text);border-radius:14px;padding:10px 14px;max-width:320px"; b.innerHTML='<button class="tb-btn" aria-label="Replier" title="Replier" style="float:right" data-lx-click="lxMfaBandeauReplier(this)">✕</button><div class="lxMfaCorps"><b>Sécurisez l’admin</b> : activez la double authentification. <button class="tb-btn primary" style="margin-top:6px;width:100%" data-lx-click="lxMfaActiver()">Activer maintenant</button></div>'; document.body.appendChild(b); } }catch(e){} }, 3000);
+setInterval(function(){ try{ if(_online && window._lxMfaActive===false && !document.getElementById("lxMfaBandeau")){ var b=document.createElement("div"); b.id="lxMfaBandeau"; b.style.cssText="position:fixed;bottom:14px;right:14px;z-index:150;background:var(--bg3);border:1px solid var(--red);color:var(--text);border-radius:14px;padding:10px 14px;max-width:320px"; b.innerHTML='<button class="tb-btn" aria-label="Replier" title="Replier" style="float:right" data-lx-click="lxMfaBandeauReplier(this)">✕</button><div class="lxMfaCorps"><b>Sécurisez le panneau</b> : activez la double authentification. <button class="tb-btn primary" style="margin-top:6px;width:100%" data-lx-click="lxMfaActiver()">Activer maintenant</button></div>'; document.body.appendChild(b); } }catch(e){} }, 3000);
 // ===== ATTESTATION NF525 — VOLET 1 ÉDITEUR (2026-10-10) =====
 // Modèle officiel BOI-LETTRE-000242 : l'éditeur signe le volet 1 une fois par version majeure (texte dans lx-nf525-attestation.js).
 // Signature électronique : session admin protégée par double authentification (aal2) + horodatage + SHA-256, table inaltérable.
@@ -447,7 +458,7 @@ function lxAttEdOuvrir(){
     var r=await _sb.rpc("nf525_signer_editeur",{p_version:LX_ATT.versionMajeure,p_mise_sur_marche:LX_ATT.miseSurMarche,p_signataire:nom,p_texte:txt,p_user_agent:navigator.userAgent});
     if(r.error){ e.textContent=r.error.message; this.disabled=false; return; }
     lxMfaFermer(); var b=document.getElementById("lxAttEdBandeau"); if(b) b.remove(); document.body.classList.remove("lx-bd-ouvert","lx-bd-replie");
-    (await lxAlert("Volet 1 signé. Les établissements peuvent maintenant signer leur volet 2 dans l’application (Paramètres → Caisse → Conformité de la caisse → Mon attestation)."));
+    (await lxAlert("Volet 1 signé. Les établissements peuvent maintenant signer leur volet 2 dans l’application (Paramètres, Caisse, Conformité de la caisse, Mon attestation)."));
   };
 }
 setInterval(function(){ try{ if(_online && window._lxMfaActive!==undefined) lxAttEdVerifier(); }catch(e){} }, 4000);
@@ -465,14 +476,14 @@ async function lxAttListeCharger(){
   var L=(SALONS||[]).filter(function(s){return s.status==="active"||s.status==="trial"||s.isFree;});
   var cfg=window._appConfig||{}, on=cfg.relance_attestation_active===true;
   var h='<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">Attestations des établissements (volet 2) — version '+saEsc(LX_ATT.versionMajeure)+'</h3>'+
-    '<button class="tb-btn'+(on?'':' primary')+'" data-lx-click="lxAttRelanceBasculer('+(!on)+')">'+(on?'Couper l’email de rappel':'Activer l’email de rappel (1 seul envoi)')+'</button></div>'+
-    '<div style="font-size:12px;color:var(--text3);margin:6px 0 10px">Uniquement pour les abonnements payés (pas en essai) : bandeau sur l’accueil de l’application + un seul email, 1 jour après le paiement, s’il n’a pas signé. '+(on?'<b style="color:var(--green)">Activé</b>':'<b style="color:var(--orange)">Désactivé</b>')+'</div>';
+    '<button class="tb-btn'+(on?'':' primary')+'" data-lx-click="lxAttRelanceBasculer('+(!on)+')">'+(on?'Couper l’e-mail de rappel':'Activer l’e-mail de rappel (un seul envoi)')+'</button></div>'+
+    '<div style="font-size:12px;color:var(--text3);margin:6px 0 10px">Uniquement pour les abonnements payés (pas en essai) : bandeau sur l’accueil de l’application + un seul e-mail, 1 jour après le paiement, s’il n’a pas signé. '+(on?'<b style="color:var(--green)">Activé</b>':'<b style="color:var(--orange)">Désactivé</b>')+'</div>';
   L.forEach(function(s){ var x=sig[s.id], m=em[s.id];
     h+='<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--border);font-size:14px"><span>'+saEsc(s.nom)+'</span><span>'+(x?'<span style="color:var(--green)">signée le '+new Date(x.signe_le).toLocaleDateString("fr-FR")+' ('+saEsc(x.representant)+')</span>':(nonC[s.id]?'<span style="color:var(--text3)">non concerné ('+saEsc(nonC[s.id])+')</span>':'<span style="color:var(--orange)">à signer</span>'+(prev[s.id]?' <span style="color:var(--text3)">(v'+saEsc(prev[s.id].version_majeure)+' signée le '+new Date(prev[s.id].signe_le).toLocaleDateString("fr-FR")+' — mise à jour en cours)</span>':''))+(m?' · <span style="color:var(--text3)">rappel envoyé le '+new Date(m.envoye_le).toLocaleDateString("fr-FR")+(m.ouvert_le?' (ouvert)':'')+'</span>':''))+'</span></div>'; });
   el.innerHTML=h+'</div>';
 }
 async function lxAttRelanceBasculer(on){
-  if(!(await lxConfirm(on?"Activer l’email de rappel ? Chaque établissement ABONNÉ (pas en essai) qui a déjà encaissé et n’a pas signé recevra UN seul email, demain matin.":"Couper l’email de rappel ?"))) return;
+  if(!(await lxConfirm(on?"Activer l’e-mail de rappel ? Chaque établissement abonné (pas en essai) qui a déjà encaissé et n’a pas signé recevra un seul e-mail, demain matin.":"Couper l’e-mail de rappel ?"))) return;
   // 2026-10-31 (I7) : écriture atomique côté serveur, seules ces clés changent
   var _patch={relance_attestation_active:on};
   var r=await _sb.rpc("admin_config_maj",{p_cles:_patch,p_auteur:"admin (attestation)"});
@@ -652,7 +663,7 @@ function lxErreurConnexion(e){
   if(/invalid login credentials|invalid_credentials|invalid email or password/i.test(m)) return "E-mail ou mot de passe incorrect.";
   if(/email not confirmed/i.test(m)) return "Adresse e-mail pas encore confirmée.";
   if(st===429||/rate limit|too many/i.test(m)) return "Trop de tentatives : patientez quelques minutes avant de réessayer.";
-  if(/fetch|network|failed to fetch|load failed/i.test(m)) return "Connexion au serveur impossible : vérifiez internet puis réessayez.";
+  if(/fetch|network|failed to fetch|load failed/i.test(m)) return "Connexion impossible : vérifiez votre accès à internet, puis réessayez.";
   if(/user.*(banned|disabled)/i.test(m)) return "Ce compte est désactivé.";
   return "Connexion impossible. Réessayez dans un instant.";
 }
@@ -679,7 +690,7 @@ async function doAdminLogoutPartout(){
   for(;;){
     var err=null; try{ var ro=await _sb.auth.signOut({scope:"global"}); err=ro&&ro.error; }catch(e){ err=e; }
     if(!err) break;
-    if(!(await lxConfirm("La déconnexion n’a pas abouti : les autres appareils sont TOUJOURS connectés.\n\n"+lxErreurConnexion(err)+"\n\nRéessayer ?",{titre:"Appareils toujours connectés",ok:"Réessayer",danger:true}))) return;
+    if(!(await lxConfirm("La déconnexion n’a pas abouti : les autres appareils sont toujours connectés.\n\n"+lxErreurConnexion(err)+"\n\nRéessayer ?",{titre:"Appareils toujours connectés",ok:"Réessayer",danger:true}))) return;
   }
   lxSortie("Déconnecté de tous les appareils.");
 }
@@ -695,9 +706,9 @@ async function doAdminLogoutPartout(){
   var _prev12=false;
   async function verif12(){ try{ if(!_online||!_sb) return; var r=await _sb.rpc("admin_session_restante"); var d=r&&r.data; if(!d) return;
     var sec=Number(d.secondes);
-    if(sec<=0){ await doAdminLogout("Session de plus de 12 heures fermée par le serveur : reconnectez-vous (mot de passe + code)."); return; }
+    if(sec<=0){ await doAdminLogout("Votre session de 12 heures est terminée : reconnectez-vous (mot de passe et code)."); return; }
     if(sec>600) _prev12=false; // 2026-10-31 : réarmé après reconnexion
-    if(sec<=600 && !_prev12){ _prev12=true; try{ toast("Votre session admin se termine dans "+Math.max(1,Math.round(sec/60))+" min (durée maximale 12 h) : enregistrez ce que vous faites."); }catch(_e){} }
+    if(sec<=600 && !_prev12){ _prev12=true; try{ toast("Votre session se termine dans "+Math.max(1,Math.round(sec/60))+" min (durée maximale 12 h) : enregistrez ce que vous faites."); }catch(_e){} }
   }catch(_e){} }
   setInterval(verif12,5*60*1000);
   document.addEventListener("visibilitychange",function(){ if(document.visibilityState==="visible") verif12(); });
@@ -1184,7 +1195,7 @@ function svgMRR(data){
     }
     labels+='<text x="'+(x+bw/2)+'" y="'+(H-12)+'" text-anchor="middle" fill="var(--text3)" font-size="10" font-family="var(--mono)">'+d.label+'</text>';
   });
-  var legend='<div style="font-size:12px;color:var(--text3);margin-top:8px;line-height:1.6">'+(anyData?'Barre dorée = MRR mesuré · trait doré = 0 € mesuré · ':'')+'pointillé gris = pas de données (mois antérieurs au suivi mensuel, démarré en mai 2026).</div>';
+  var legend='<div style="font-size:12px;color:var(--text3);margin-top:8px;line-height:1.6">'+(anyData?'Barre dorée : revenu mesuré · trait doré : 0 € mesuré · ':'')+'pointillé gris = pas de données (mois antérieurs au suivi mensuel, démarré en mai 2026).</div>';
   return '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;display:block"><defs><linearGradient id="gold-grad" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--gold)"/><stop offset="1" stop-color="#b8960f"/></linearGradient></defs>'+bars+labels+values+'</svg>'+legend;
 }
 // Raccourcis
@@ -1282,7 +1293,7 @@ function lxTdbComposer(){
   al=al.concat(g('grave'));
   if(nu&&nu.ok===false) al.push({niveau:'attention',texte:'Une tâche de nuit a échoué ou n\'a pas tourné',page:'qualite/sauvegardes'});
   al=al.concat(g('attention'));
-  if(nf&&nf.verdict==='attention') al.push({niveau:'attention',texte:'NF525 : point(s) à surveiller',page:'qualite/nf525'});
+  if(nf&&nf.verdict==='attention') al.push({niveau:'attention',texte:'NF525 : points à surveiller',page:'qualite/nf525'});
   d.alertes=al.concat(L.filter(function(x){ return x.niveau!=='grave'&&x.niveau!=='attention'; }));
   ['a_reparer','nf525','nuit'].forEach(function(n){ var c=C[n]||{}; d[n]=c.d||(c.err?{erreur:c.err}:null); });
   window._TDB=d;
@@ -1380,10 +1391,10 @@ function _tdbCarte(o){
   var bal=o.page?'button':'div'; // lot B : carte cliquable = vrai bouton (clavier, lecteur d'écran)
   return '<'+bal+' class="kpi"'+click+(o.page?' title="Ouvrir : '+saEsc(o.label)+'"':'')+'>'+
     '<div class="kpi-label">'+saEsc(o.label)+'</div>'+
-    '<div class="kpi-value" style="color:'+(o.couleur||'var(--text)')+';font-size:'+(o.petit?'20px':'26px')+'">'+o.valeur+'</div>'+
+    '<div class="kpi-value" style="color:'+(o.couleur||'var(--text)')+'">'+o.valeur+'</div>'+
     (o.sous?'<div class="kpi-sub">'+o.sous+'</div>':'')+
     (o.liste&&o.liste.length?'<div style="font-size:12px;color:var(--text2);margin-top:6px;line-height:1.5">'+o.liste.slice(0,4).map(function(x){return '• '+x;}).join('<br>')+(o.liste.length>4?'<br>… +'+(o.liste.length-4):'')+'</div>':'')+
-    '<div class="kpi-icon">'+(o.icone||'')+'</div></'+bal+'>';
+    '</'+bal+'>';
 }
 function lxTdbRendu(){
   var el=document.getElementById('tdbZone'); if(!el) return;
@@ -1393,8 +1404,8 @@ function lxTdbRendu(){
   var h='';
   // 2026-10-31 (lot A, F6) : sans calcul serveur ni liste des établissements, AUCUN chiffre : « — » et Réessayer
   // 26/12/2026 (revue, n° 2) : si la liste a été lue, ce qu'elle permet de compter est affiché, le reste est dit « non vérifié »
-  if(window._TDBerr && window._SALONS_OK) h+='<div class="card" role="alert" style="border-left:4px solid var(--orange);margin-bottom:14px"><div style="font-weight:700;margin-bottom:6px">Tableau de bord incomplet</div><div style="font-size:12px;color:var(--text2);margin-bottom:10px">Le calcul n\'a pas abouti ('+saEsc(window._TDBerr)+'). Seuls les points lus dans la liste des établissements sont affichés.</div><button class="tb-btn primary" data-lx-click="lxTdbRessayer()">Réessayer</button></div>';
-  else if(window._TDBerr){ el.innerHTML='<div class="card" style="border-left:4px solid var(--orange)"><div style="font-weight:700;margin-bottom:6px">Tableau de bord indisponible pour le moment</div><div style="font-size:12px;color:var(--text2);margin-bottom:10px">Le calcul n\'a pas abouti ('+saEsc(window._TDBerr)+'). Les chiffres ne sont pas affichés plutôt que d\'être faux.</div><div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px">'+['Revenu mensuel','Payants','Essais','Impayés'].map(function(t){return '<div class="kpi" style="min-width:120px"><div class="kpi-label">'+t+'</div><div class="kpi-value">—</div></div>';}).join('')+'</div><button class="tb-btn primary" data-lx-click="lxTdbRessayer()">Réessayer</button></div>'; return; }
+  if(window._TDBerr && window._SALONS_OK) h+='<div class="card" role="alert" style="border-color:var(--orange)"><div style="font-weight:700;margin-bottom:6px">Tableau de bord incomplet</div><div style="font-size:12px;color:var(--text2);margin-bottom:10px">Le calcul n\'a pas abouti ('+saEsc(window._TDBerr)+'). Seuls les points lus dans la liste des établissements sont affichés.</div><button class="tb-btn primary" data-lx-click="lxTdbRessayer()">Réessayer</button></div>';
+  else if(window._TDBerr){ el.innerHTML='<div class="card" style="border-color:var(--orange)"><div style="font-weight:700;margin-bottom:6px">Tableau de bord indisponible pour le moment</div><div style="font-size:12px;color:var(--text2);margin-bottom:10px">Le calcul n\'a pas abouti ('+saEsc(window._TDBerr)+'). Les chiffres ne sont pas affichés plutôt que d\'être faux.</div><div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px">'+['Revenu mensuel','Payants','Essais','Impayés'].map(function(t){return '<div class="kpi" style="min-width:120px"><div class="kpi-label">'+t+'</div><div class="kpi-value">—</div></div>';}).join('')+'</div><button class="tb-btn primary" data-lx-click="lxTdbRessayer()">Réessayer</button></div>'; return; }
 
   // Données partagées
   var LIB_BLOCS={revenu:'revenu au tarif',abonnes:'nombre d’établissements',releve:'relevé mensuel',essais:'essais qui finissent',essais_termines:'essais terminés',impayes:'impayés',assistance:'assistance',compteurs:'demandes, migrations et rappels'}, blocs=(d.blocs_en_erreur||[]).map(function(x){ return LIB_BLOCS[x.bloc]||x.bloc; });
@@ -1402,7 +1413,7 @@ function lxTdbRendu(){
   var CT=window._TDBc, noms=Object.keys(LX_CONTROLES), cours=noms.filter(function(n){ var c=CT[n]; return !c||(!c.d&&!c.err); }), supC=!!window._TDBsupLect&&!window._TDBsup;
   noms.forEach(function(n){ if(CT[n]&&CT[n].err) blocs.push(LX_CONTROLES[n].lib+' ('+CT[n].err+')'); });
   var attend=cours.map(function(n){ return LX_CONTROLES[n].lib; }).concat(supC?['assistance']:[],window._listesLect?['établissements']:[]);
-  if(blocs.length) h+='<div class="card" role="alert" style="border-left:4px solid var(--orange);margin-bottom:14px;font-size:14px"><b>Lecture impossible</b> : '+saEsc(blocs.join(', '))+'. Le reste du tableau est à jour. <button class="tb-btn" data-lx-click="lxTdbRessayer()">Réessayer</button></div>';
+  if(blocs.length) h+='<div class="card" role="alert" style="border-color:var(--orange)"><b>Lecture impossible</b> : '+saEsc(blocs.join(', '))+'. Le reste du tableau est à jour. <button class="tb-btn" data-lx-click="lxTdbRessayer()">Réessayer</button></div>';
   var m=d.mrr||{}, v=m.variation, ab=d.abonnes||{}, e7=d.essais_7j||[], nc=d.essais_non_convertis||[], imp=d.impayes||[];
   var su=d.support||{}, pa=su.plus_ancien, bo=d.bot, ar=d.a_reparer, nf=d.nf525;
   var gh=window._TDBgh||{}, nuit=d.nuit||{};
@@ -1415,10 +1426,10 @@ function lxTdbRendu(){
   if(se||supC) A=A.filter(function(x){ return x.page!=='communication/chat'; }); // l'assistance a sa propre ligne, en conversations (n° 21)
   var auj=lxJourParis();
   var nouveaux=window._listesLect||window._LECT.suivi?[]:SALONS.filter(function(s){ return asSuivi(s.id).etape==='nouveau' && !s.fermeLe && !lxEstTestStatut(s) && (Date.now()-new Date(s.created).getTime())<30*864e5; });
-  if(nouveaux.length) A.push({niveau:'info',texte:nouveaux.length+' nouvel(aux) établissement(s) à accueillir (étape « Nouveau »)',page:'salons/liste',af:{etape:'nouveau'}});
-  if(window._SALON_HEALTH){ var sf=SALONS.filter(function(s){var hh=_salonHealthOf(s.id);return hh&&hh.score!=null&&hh.score<40&&mrrOf(s)>0&&(Date.now()-new Date(s.created).getTime())>14*864e5;}); if(sf.length) A.push({niveau:'attention',texte:sf.length+' client(s) avec une santé faible (< 40) : '+sf.map(function(x){return x.nom;}).join(', '),page:'salons/liste',af:{tri:'sante'}}); }
-  if(d.local){ var rp=SALONS.filter(function(s){var su2=asSuivi(s.id);return su2.rappel_le&&su2.rappel_le<=auj;}); if(rp.length) A.push({niveau:'info',texte:rp.length+' rappel(s) prévu(s)',page:'salons/liste',af:{rappel:'1',tri:'rappel'}}); }
-  if(smsFr!=null && smsFr<C.seuil) A.push({niveau:'attention',texte:'Crédits SMS : environ '+smsFr+' envois restants',page:'diffusion/sms'});
+  if(nouveaux.length) A.push({niveau:'info',texte:lxPl(nouveaux.length,'nouvel établissement','nouveaux établissements')+' à accueillir (étape « Nouveau »)',page:'salons/liste',af:{etape:'nouveau'}});
+  if(window._SALON_HEALTH){ var sf=SALONS.filter(function(s){var hh=_salonHealthOf(s.id);return hh&&hh.score!=null&&hh.score<40&&mrrOf(s)>0&&(Date.now()-new Date(s.created).getTime())>14*864e5;}); if(sf.length) A.push({niveau:'attention',texte:lxPl(sf.length,'client')+' avec une santé faible (moins de 40 sur 100) : '+sf.map(function(x){return x.nom;}).join(', '),page:'salons/liste',af:{tri:'sante'}}); }
+  if(d.local){ var rp=SALONS.filter(function(s){var su2=asSuivi(s.id);return su2.rappel_le&&su2.rappel_le<=auj;}); if(rp.length) A.push({niveau:'info',texte:lxPl(rp.length,'rappel prévu'),page:'salons/liste',af:{rappel:'1',tri:'rappel'}}); }
+  if(smsFr!=null && smsFr<C.seuil) A.push({niveau:'attention',texte:'Crédits SMS : environ '+lxPl(smsFr,'envoi restant'),page:'diffusion/sms'});
   if(sv && !sv.erreur && !sv.ok) A.push({niveau:'grave',texte:'Sauvegarde de nuit en échec ou en retard',page:'qualite/sauvegardes'});
   var ord={grave:0,attention:1,info:2}; A.sort(function(a,b){return ((a.niveau in ord)?ord[a.niveau]:2)-((b.niveau in ord)?ord[b.niveau]:2);});
   var col={grave:'var(--red)',attention:'var(--orange)',info:'var(--blue)'}, lib={grave:'GRAVE',attention:'À VOIR',info:'INFO'};
@@ -1433,19 +1444,19 @@ function lxTdbRendu(){
       (bouton?'<button type="button" class="tb-btn'+(plein?' primary':'')+'" data-lx-click="'+clic+'">'+bouton+'</button>':'')+'</div>';
   };
   var T=[];
-  A.forEach(function(x,i){ T.push(_ligne(_pt[x.niveau]||_pt.info, saEsc(x.texte), '', 'Ouvrir', 'lxAlerteOuvrir('+saNum(i)+')', x.niveau==='grave')); });
+  A.forEach(function(x,i){ T.push(_ligne(_pt[x.niveau]||_pt.info, saEsc(lxPhrase(x.texte)), '', 'Ouvrir', 'lxAlerteOuvrir('+saNum(i)+')', x.niveau==='grave')); });
   var stLib={trial:'essai',suspended:'compte suspendu',cancelled:'résilié',expired:'expiré'};
   if(nAtt){ var _nomsA=se.attente.map(function(id){ var s=gSalon((chatConv(id)||{}).salon_id); return s?s.nom:null; }).filter(function(x,k,t){ return x&&t.indexOf(x)===k; });
     T.unshift(_ligne('var(--orange)', nAtt+' conversation'+(nAtt>1?'s attendent':' attend')+' votre réponse', saEsc(_nomsA.slice(0,3).join(', ')+(_nomsA.length>3?' et '+(_nomsA.length-3)+' de plus':'')), 'Répondre', 'lxSupportOuvrir(\'ouverts\')', true)); }
   lxPausesSansOffre().forEach(function(x){
-    T.push(_ligne('var(--orange)', saEsc(x.s.nom)+' — accès ouvert, prélèvement en pause', 'Aucun plan offert en cours : son abonnement n’est pas facturé'+(x.p.reprise_le?' jusqu’au '+fmtD(x.p.reprise_le):'')+'.', 'Ouvrir la fiche', 'lxFicheAbonnement(\''+saJs(x.s.id)+'\')'));
+    T.push(_ligne('var(--orange)', saEsc(x.s.nom)+' : accès ouvert, prélèvement en pause', 'Aucun plan offert en cours : son abonnement n’est pas facturé'+(x.p.reprise_le?' jusqu’au '+fmtD(x.p.reprise_le):'')+'.', 'Ouvrir la fiche', 'lxFicheAbonnement(\''+saJs(x.s.id)+'\')'));
   });
   try{ lxUrsRappels().forEach(function(x){ T.push(_ligne('var(--orange)', saEsc(x.titre), saEsc(x.sous), 'Ouvrir', 'lxAller(\'revenus/urssaf\')')); }); }catch(eU){ console.warn('[urssaf] rappel',eU&&eU.message); }
   // 26/12/2026 (revue, n° 44) : tous les essais terminés comptent dans le total ; au-delà de 8, « Voir les autres »
   var ncV=nc.filter(function(x){ return (asSuivi(x.id)||{}).etape!=='perdu'; }), ncC=(window._tdbNcTous||ncV.length<=8)?0:ncV.length-8; // classé « Perdu » dans le suivi : plus à traiter
   ncV.slice(0,ncC?8:ncV.length).forEach(function(x){
     var su3=asSuivi(x.id)||{};
-    T.push(_ligne('var(--orange)', saEsc(x.nom)+' — essai terminé sans abonnement', saEsc(stLib[x.statut]||x.statut||'')+' · terminé il y a '+saEsc(x.depuis_jours)+' j'+(su3.rappel_le?' · rappel prévu le '+fmtD(su3.rappel_le):''), 'Ouvrir la fiche', 'openD(\''+saJs(x.id)+'\')'));
+    T.push(_ligne('var(--orange)', saEsc(x.nom)+' : essai terminé sans abonnement', saEsc(stLib[x.statut]||x.statut||'')+' · terminé il y a '+lxPl(x.depuis_jours,'jour')+(su3.rappel_le?' · rappel prévu le '+fmtD(su3.rappel_le):''), 'Ouvrir la fiche', 'openD(\''+saJs(x.id)+'\')'));
   });
   var nT=T.length+ncC;
   if(ncC) T.push(_ligne('var(--orange)', ncC+' autre'+(ncC>1?'s essais terminés':' essai terminé')+' sans abonnement', '', ncC>1?'Voir les '+ncC+' autres':'Voir l’autre', 'lxTdbNcTous()'));
@@ -1453,21 +1464,21 @@ function lxTdbRendu(){
   var cl=se?se.classer.length:0;
   if(cl>0){ nT++; T.push(_ligne('var(--text3)', cl+' échange'+(cl>1?'s ont':' a')+' reçu '+(cl>1?'leur':'sa')+' réponse', 'Sans suite depuis 3 jours : '+(cl>1?'ils peuvent être classés':'il peut être classé')+'.', 'Voir', 'lxSupportOuvrir(\'attente\')')); }
   h+='<div style="font-size:14px;color:var(--text2);margin:-4px 0 16px" role="status">'+(nT?nT+' point'+(nT>1?'s demandent':' demande')+' votre attention.'+(attend.length?' Contrôles en cours : '+saEsc(attend.join(', '))+'.':''):attend.length?'Rien de relevé pour l’instant. Contrôles en cours : '+saEsc(attend.join(', '))+'.':(window._TDBerr||blocs.length?'Aucun point relevé, mais tout n’a pas pu être lu.':'Rien ne demande votre attention aujourd\'hui.'))+'</div>';
-  h+='<div class="card"><h3 style="">À traiter <span style="color:var(--text3);font-weight:500">('+nT+')</span></h3>'+
+  h+='<div class="card"><h3>À traiter <span>'+lxNb(nT)+'</span></h3>'+
      (T.length?T.join(''):'<div style="padding:14px 4px;color:'+(window._TDBerr||blocs.length||attend.length?'var(--text2)':'var(--green)')+';font-weight:600;border-top:1px solid var(--border)">'+(attend.length?'Contrôles en cours…':window._TDBerr||blocs.length?'Aucun point relevé dans ce qui a pu être lu.':'Tout est traité.')+'</div>')+
-     '<div style="font-size:12px;color:var(--text3);margin-top:8px">Calculé le '+(d.genere_le?saEsc(new Date(d.genere_le).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})):'—')+'.'+lxTdbAge()+'</div></div>';
+     '<div style="font-size:12px;color:var(--text3);margin-top:8px">Calculé le '+(d.genere_le?saEsc(lxFmtParis(d.genere_le,true)):'—')+'.'+lxTdbAge()+'</div></div>';
 
   // Contrôles : quatre points permanents, chacun avec son état (un défaut apparaît aussi dans « À traiter »)
   var _etat=function(ok,titre,sous,page){
     var c=ok===true?'var(--green)':(ok===false?'var(--orange)':'var(--text3)');
-    return '<button type="button" class="kpi" data-lx-click="lxAller(\''+saJs(page)+'\')" style="text-align:left" title="Ouvrir : '+saEsc(titre)+'">'+
+    return '<button type="button" class="kpi" data-lx-click="lxAller(\''+saJs(page)+'\')" style="display:flex;gap:10px;align-items:center" title="Ouvrir : '+saEsc(titre)+'">'+
       '<span style="width:8px;height:8px;border-radius:50%;flex:none;background:'+c+'"></span><span><span style="display:block;font-size:14px;font-weight:600;color:var(--text)">'+saEsc(titre)+'</span><span style="font-size:12px;color:var(--text2)">'+sous+'</span></span></button>';
   };
   var nfOk=nf&&nf.verdict?nf.verdict==='ok':null;
   var svOk=(sv&&!sv.erreur)?!!sv.ok:(nuit.ok===true?true:(nuit.ok===false?false:null));
-  h+='<div style="font-size:12px;color:var(--text3);font-weight:600;margin:22px 0 10px">CONTRÔLES</div><div class="kpi-row">';
-  h+=_etat(nfOk,'Conformité de la caisse',nfOk===true?'Contrôles de la nuit conformes':(nfOk===false?saEsc((nf&&nf.problemes)||'')+' point(s) à voir':cours.indexOf('nf525')>=0?'Lecture en cours':'non vérifiée'),'qualite/nf525');
-  h+=_etat(svOk,'Sauvegardes',(sv&&sv.dernier_termine)?'Dernière : '+saEsc(new Date(sv.dernier_termine.debut).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})):(svOk===true?'Tâches de nuit conformes':(svOk===false?'à vérifier':cours.indexOf('nuit')>=0?'Lecture en cours':'non vérifiées')),'qualite/sauvegardes');
+  h+='<h2 class="lx-t2">Contrôles</h2><div class="kpi-row">';
+  h+=_etat(nfOk,'Conformité de la caisse',nfOk===true?'Contrôles de la nuit conformes':(nfOk===false?lxPl((nf&&nf.problemes)||'','point')+' à voir':cours.indexOf('nf525')>=0?'Lecture en cours':'non vérifiée'),'qualite/nf525');
+  h+=_etat(svOk,'Sauvegardes',(sv&&sv.dernier_termine)?'Dernière : '+saEsc(lxFmtParis(sv.dernier_termine.debut,true)):(svOk===true?'Tâches de nuit conformes':(svOk===false?'à vérifier':cours.indexOf('nuit')>=0?'Lecture en cours':'non vérifiées')),'qualite/sauvegardes');
   var impLu=d.impayes!=null;
   h+=_etat(impLu?imp.length===0:null,'Paiements',!impLu?'non vérifiés':(imp.length?imp.length+' impayé'+(imp.length>1?'s':''):'Aucun impayé'),'revenus/impayes');
   h+=_etat(nAtt===null?null:nAtt===0,'Assistance',nAtt===null?(supC?'Lecture en cours':'non vérifiée'):(nAtt?nAtt+' conversation'+(nAtt>1?'s':'')+' en attente':'Aucune conversation en attente'),'communication/chat');
@@ -1476,40 +1487,40 @@ function lxTdbRendu(){
   // Chiffres
   var i7=(d.inscrits_7j!=null?d.inscrits_7j:SALONS.filter(function(s){return !/^\s*(salon|luxyra)\s+d[eé]mo/i.test(s.nom||'')&&(Date.now()-new Date(s.created).getTime())<7*864e5;}).length);
   var ca30=null, ca30Inc=false; if(window._SALON_HEALTH&&window._SALONS_OK){ ca30=0; SALONS.forEach(function(s){ if(lxCategorie(s)==='test') return; var hh=_salonHealthOf(s.id); if(!hh) return; if(hh.ca_30d_reel===undefined) ca30Inc=true; else ca30+=Number(hh.ca_30d_reel)||0; }); if(ca30Inc) ca30=null; } // 26/12/2026 (revue, n° 15) : caisse réelle seulement
-  h+='<div style="font-size:12px;color:var(--text3);font-weight:600;margin:22px 0 10px">CHIFFRES</div><div class="kpi-row">';
+  h+='<h2 class="lx-t2">Chiffres</h2><div class="kpi-row">';
   var rv=lxRevenu(); // 26/12/2026 (revue, n° 18) : même chiffre sur « Aujourd'hui », « Revenus » et « Stripe »
   h+=_tdbCarte({label:'Revenu mensuel',valeur:rv.ok?fmtM(rv.total):'—',couleur:'var(--gold)',page:'revenus/mrr',
     sous:rv.ok?saEsc(rv.abonnements)+' abonnement'+(rv.abonnements>1?'s facturés':' facturé')+', remises déduites'+(rv.avant_remise!==rv.total?' · '+fmtM(rv.avant_remise)+' avant remise':'')+(ab.offerts?' · '+saEsc(ab.offerts)+' offert'+(ab.offerts>1?'s':''):''):saEsc(rv.message)});
   h+=_tdbCarte({label:'Établissements actifs',valeur:saEsc(ab.actifs!=null?ab.actifs:(ab.payants!=null?ab.payants:'—')),page:'salons/liste',
-    sous:saEsc(i7)+' inscription(s) sur 7 jours'+(ab.tests?' · comptes de test exclus':'')});
-  h+=_tdbCarte({label:'Encaissé par vos clients (30 j)',valeur:ca30==null?'—':fmtM(ca30),page:'qualite/clotures',sous:'caisse réelle, essais et tests exclus'});
+    sous:lxPl(i7,'inscription')+' sur 7 jours'+(ab.tests?' · comptes de test exclus':'')});
+  h+=_tdbCarte({label:'Encaissé par vos clients sur 30 jours',valeur:ca30==null?'—':fmtM(ca30),page:'qualite/clotures',sous:'caisse réelle, essais et tests exclus'});
   h+=_tdbCarte({label:'Essais',valeur:saEsc(ab.essais!=null?ab.essais:'—'),couleur:e7.length?'var(--orange)':'var(--text)',page:'revenus/impayes',
-    sous:saEsc(e7.length)+' se termine(nt) sous 7 jours'});
+    sous:lxPl(e7.length,'se termine','se terminent')+' sous 7 jours'});
   h+='</div>';
 
   // 4) LE RESTE, REPLIABLE
   var r='<div class="kpi-row">';
-  r+=_tdbCarte({label:'Essais finissant sous 7 j',valeur:saEsc(e7.length),couleur:e7.length?'var(--orange)':'var(--text2)',icone:'⏰',page:'revenus/impayes',
-    liste:e7.map(function(x){return saEsc(x.nom)+' — '+saEsc(x.jours)+' j';})});
-  r+=_tdbCarte({label:'Paiements échoués / impayés',valeur:saEsc(imp.length),couleur:imp.length?'var(--red)':'var(--green)',icone:'💳',page:'revenus/impayes',
+  r+=_tdbCarte({label:'Essais finissant sous 7 jours',valeur:saEsc(e7.length),couleur:e7.length?'var(--orange)':'var(--text2)',page:'revenus/impayes',
+    liste:e7.map(function(x){return saEsc(x.nom)+' : '+lxPl(x.jours,'jour');})});
+  r+=_tdbCarte({label:'Paiements échoués et impayés',valeur:saEsc(imp.length),couleur:imp.length?'var(--red)':'var(--green)',page:'revenus/impayes',
     liste:imp.map(function(x){return saEsc(x.nom)+(x.depuis?' depuis le '+fmtD(x.depuis):'');})});
-  r+=_tdbCarte({label:'Questions transmises par le bot',valeur:bo?saEsc(bo.sans_reponse||0):'?',couleur:bo&&bo.sans_reponse?'var(--orange)':'var(--text2)',icone:'🤖',page:'communication/chat',
-    sous:bo?'sans réponse humaine · '+saEsc(bo.total_30j||0)+' sur 30 j':'données indisponibles'});
-  r+=_tdbCarte({label:'« À réparer » graves',valeur:ar&&ar.graves!=null?saEsc(ar.graves):'—',couleur:ar&&ar.graves?'var(--red)':(ar&&ar.graves===0?'var(--green)':'var(--text2)'),icone:'🔧',page:'qualite/areparer',
-    sous:ar&&ar.total!=null?saEsc(ar.total)+' point(s) au total sur 72 h':(ar&&ar.erreur?'lecture impossible : '+saEsc(ar.erreur):'lecture en cours')});
+  r+=_tdbCarte({label:'Questions transmises par l’assistant',valeur:bo?saEsc(bo.sans_reponse||0):'?',couleur:bo&&bo.sans_reponse?'var(--orange)':'var(--text2)',page:'communication/chat',
+    sous:bo?'sans réponse de l’équipe · '+lxNb(bo.total_30j||0)+' sur 30 jours':'données indisponibles'});
+  r+=_tdbCarte({label:'« À réparer » graves',valeur:ar&&ar.graves!=null?saEsc(ar.graves):'—',couleur:ar&&ar.graves?'var(--red)':(ar&&ar.graves===0?'var(--green)':'var(--text2)'),page:'qualite/areparer',
+    sous:ar&&ar.total!=null?lxPl(ar.total,'point')+' au total sur 72 heures':(ar&&ar.erreur?'lecture impossible : '+saEsc(ar.erreur):'lecture en cours')});
   var nfLib={ok:'Conforme',attention:'À surveiller',ko:'Problème'};
-  r+=_tdbCarte({label:'État NF525',valeur:nf&&nf.verdict?saEsc(nf.icone||'')+' '+saEsc(nfLib[nf.verdict]||nf.verdict):'—',petit:true,couleur:!(nf&&nf.verdict)?'var(--text2)':nf.verdict==='ok'?'var(--green)':(nf.verdict==='attention'?'var(--orange)':'var(--red)'),icone:'🧾',page:'qualite/nf525',
-    sous:nf&&nf.problemes!=null?saEsc(nf.problemes)+' contrôle(s) non conforme(s)':(nf&&nf.erreur?'lecture impossible : '+saEsc(nf.erreur):'lecture en cours')});
+  r+=_tdbCarte({label:'État NF525',valeur:nf&&nf.verdict?saEsc(nfLib[nf.verdict]||nf.verdict):'—',petit:true,couleur:!(nf&&nf.verdict)?'var(--text2)':nf.verdict==='ok'?'var(--green)':(nf.verdict==='attention'?'var(--orange)':'var(--red)'),page:'qualite/nf525',
+    sous:nf&&nf.problemes!=null?lxPl(nf.problemes,'contrôle non conforme','contrôles non conformes'):(nf&&nf.erreur?'lecture impossible : '+saEsc(nf.erreur):'lecture en cours')});
   var svVal, svSous, svCol;
-  if(sv && !sv.erreur){ svVal=sv.ok?'OK':'Échec'; svCol=sv.ok?'var(--green)':'var(--red)'; svSous=sv.dernier_termine?'dernière : '+saEsc(new Date(sv.dernier_termine.debut).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))+(sv.en_retard?' (en retard)':''):'aucune exécution'; }
+  if(sv && !sv.erreur){ svVal=sv.ok?'Réussie':'Échec'; svCol=sv.ok?'var(--green)':'var(--red)'; svSous=sv.dernier_termine?'dernière : '+saEsc(lxFmtParis(sv.dernier_termine.debut,true))+(sv.en_retard?' (en retard)':''):'aucune exécution'; }
   else if(sv && sv.erreur){ svVal='?'; svCol='var(--orange)'; svSous=saEsc(sv.erreur); }
-  else { svVal=gh.error?'Indisponible':'Lecture en cours'; svCol='var(--text3)'; svSous='tâches de nuit de la base : '+(nuit.ok===true?'<span style="color:var(--green)">OK</span>':(nuit.ok===false?'<span style="color:var(--orange)">à vérifier</span>':'?')); }
-  r+=_tdbCarte({label:'Sauvegarde de nuit',valeur:svVal,petit:true,couleur:svCol,icone:'💾',page:'qualite/sauvegardes',sous:svSous});
-  r+=_tdbCarte({label:'Crédits Brevo',valeur:bv.error?'?':(cr==null?'?':saEsc(Number(cr).toLocaleString('fr-FR'))),couleur:smsFr!=null&&smsFr<C.seuil?'var(--red)':'var(--text)',icone:'📱',page:'diffusion/sms',
-    sous:bv.error?saEsc(bv.error):(smsFr!=null?'≈ '+saEsc(smsFr.toLocaleString('fr-FR'))+' SMS France (estimation)':'—')});
+  else { svVal=gh.error?'Indisponible':'Lecture en cours'; svCol='var(--text3)'; svSous='tâches de nuit : '+(nuit.ok===true?'<span style="color:var(--green)">réussies</span>':(nuit.ok===false?'<span style="color:var(--orange)">à vérifier</span>':'?')); }
+  r+=_tdbCarte({label:'Sauvegarde de nuit',valeur:svVal,petit:true,couleur:svCol,page:'qualite/sauvegardes',sous:svSous});
+  r+=_tdbCarte({label:'Crédits Brevo',valeur:bv.error?'?':(cr==null?'?':lxNb(cr)),couleur:smsFr!=null&&smsFr<C.seuil?'var(--red)':'var(--text)',page:'diffusion/sms',
+    sous:bv.error?saEsc(bv.error):(smsFr!=null?'environ '+lxNb(smsFr)+' SMS vers la France':'—')});
   r+='</div>';
   var ouvert=false; try{ ouvert=localStorage.getItem('lx_tdb_plus')==='1'; }catch(e){}
-  h+='<details class="card lx-replie"'+(ouvert?' open':'')+' data-lx-toggle="lxTdbPlusMemo(this.open)"><summary style="cursor:pointer;font-weight:700;min-height:40px;display:flex;align-items:center">Détail des indicateurs</summary><div style="margin-top:10px">'+r+'</div></details>';
+  h+='<details class="card lx-replie"'+(ouvert?' open':'')+' data-lx-toggle="lxTdbPlusMemo(this.open)"><summary style="font-weight:600">Détail des indicateurs</summary><div style="margin-top:10px">'+r+'</div></details>';
   el.innerHTML=h;
 }
 // Heure des contrôles affichés, quand elle diffère de celle des chiffres ; une relecture en cours est dite
@@ -1530,7 +1541,7 @@ function lxAlerteOuvrir(i){
 }
 function rTableau(){
   var now=new Date();
-  var h='<div class="topbar"><h1>Aujourd’hui <span>Ce qui demande votre attention, puis les chiffres</span></h1><div style="display:flex;gap:8px;align-items:center"><span style="font-size:12px;color:var(--text3);font-family:var(--mono)">'+fmtD(now.toISOString())+'</span><button class="tb-btn" data-lx-click="lxTdbCharger(true)">⟳ Actualiser</button></div></div>';
+  var h='<div class="topbar"><h1>Aujourd’hui <span>Ce qui demande votre attention, puis les chiffres</span></h1><div class="lx-li"><span class="lx-mini">'+fmtD(now.toISOString())+'</span><button class="tb-btn" data-lx-click="lxTdbCharger(true)">'+lxIc('relire')+'Actualiser</button></div></div>';
   // Invitation à abonner CET appareil aux notifications push (abonnement réel vérifié, service /admin/)
   if(window._lxAdminPushOk===undefined && !window._lxAdminPushChk && ("serviceWorker" in navigator) && ("PushManager" in window)){
     window._lxAdminPushChk=true;
@@ -1539,10 +1550,9 @@ function rTableau(){
       .catch(function(){ window._lxAdminPushOk=true; });
   }
   if(("Notification" in window) && Notification.permission!=="denied" && (Notification.permission==="default" || window._lxAdminPushOk===false) && !window._lxAdminPushLater){
-    h+='<div id="pushBanner" style="margin:0 0 14px;padding:14px 16px;border-radius:12px;background:#2a2108;border:2px solid var(--gold);display:flex;align-items:center;gap:12px;flex-wrap:wrap;color:#fff">'
-      +'<div style="font-size:20px">🔔</div>'
-      +'<div style="flex:1;min-width:200px"><div style="font-weight:700;color:var(--gold)">Cet appareil ne reçoit pas les notifications de l’admin</div>'
-      +'<div style="font-size:12px;color:#f3ead2">Messages support, inscriptions, paiements, erreurs graves : envoyées même quand l’admin est fermée.</div></div>'
+    h+='<div id="pushBanner" class="card" style="border-color:var(--gold);display:flex;align-items:center;gap:12px;flex-wrap:wrap">'
+      +'<div style="flex:1;min-width:200px"><div style="font-weight:700;color:var(--gold)">Cet appareil ne reçoit pas vos notifications</div>'
+      +'<div style="font-size:12px;color:var(--text2)">Messages du support, inscriptions, paiements, erreurs graves : vous êtes prévenu même quand le panneau est fermé.</div></div>'
       +'<button class="tb-btn primary" data-lx-click="lxPushEnable()">Activer</button>'
       +'<button class="tb-btn" data-lx-click="lxPushPlusTard()">Plus tard</button>'
       +'</div>';
@@ -1551,14 +1561,14 @@ function rTableau(){
   setTimeout(function(){ lxTdbRendu(); lxTdbCharger(false); },20);
   // Raccourcis personnels (admin_shortcuts) — conservés
   var lxIsTouch=('ontouchstart' in window)||navigator.maxTouchPoints>0;
-  h+='<div class="card" style="margin-top:16px"><h3>Raccourcis <span style="font-size:12px;color:var(--text3);font-weight:400;margin-left:8px">'+(lxIsTouch?'(↑↓ pour réordonner)':'(glisser-déposer pour réordonner)')+'</span></h3><div id="lxScGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-top:8px">';
+  h+='<div class="card" style="margin-top:16px"><h3>Raccourcis <span>'+(lxIsTouch?'flèches pour changer l’ordre':'glissez-déposez pour changer l’ordre')+'</span></h3><div id="lxScGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-top:8px">';
   (window.ADMIN_SHORTCUTS||[]).forEach(function(sc,idx){
     h+='<div class="lx-sc-card" data-idx="'+idx+'" '+(lxIsTouch?'':'draggable="true" data-lx-dragstart="lxScDrag(event,'+saNum(idx)+')" data-lx-dragover="event.preventDefault();lxScSurvol(this,1)" data-lx-dragleave="lxScSurvol(this,0)" data-lx-drop="lxScDrop(event,'+saNum(idx)+')" data-lx-dragend="lxScDragEnd()"')+' style="position:relative;border:2px solid transparent;border-radius:10px;transition:border-color .15s">';
-    h+='<button class="tb-btn" style="width:100%;padding:14px;display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;cursor:'+(lxIsTouch?'pointer':'grab')+'" data-lx-click="lxRaccourci('+saNum(idx)+')"><span style="font-size:20px">'+saEsc(sc.icon||'⭐')+'</span><span style="font-size:12px;font-weight:600">'+saEsc(sc.label||'')+'</span></button>';
+    h+='<button type="button" class="tb-btn" style="width:100%;justify-content:flex-start;text-align:left;cursor:'+(lxIsTouch?'pointer':'grab')+'" data-lx-click="lxRaccourci('+saNum(idx)+')"><span aria-hidden="true" style="font-size:16px">'+saEsc(sc.icon||'')+'</span><span>'+saEsc(lxPhrase(sc.label||''))+'</span></button>';
     if(lxIsTouch){
-      h+='<div style="position:absolute;top:4px;right:4px;display:flex;flex-direction:column;gap:2px">';
-      if(idx>0)h+='<button class="tb-btn" data-lx-click="event.stopPropagation();lxScMove('+saNum(idx)+',-1)" style="width:24px">▲</button>';
-      if(idx<(window.ADMIN_SHORTCUTS||[]).length-1)h+='<button class="tb-btn" data-lx-click="event.stopPropagation();lxScMove('+saNum(idx)+',1)" style="width:24px">▼</button>';
+      h+='<div style="display:flex;gap:4px;margin-top:4px">';
+      if(idx>0)h+='<button type="button" class="tb-btn" style="flex:1;padding:0" aria-label="Monter ce raccourci" title="Monter" data-lx-click="event.stopPropagation();lxScMove('+saNum(idx)+',-1)">▲</button>';
+      if(idx<(window.ADMIN_SHORTCUTS||[]).length-1)h+='<button type="button" class="tb-btn" style="flex:1;padding:0" aria-label="Descendre ce raccourci" title="Descendre" data-lx-click="event.stopPropagation();lxScMove('+saNum(idx)+',1)">▼</button>';
       h+='</div>';
     }
     h+='</div>';
@@ -2007,7 +2017,7 @@ async function chatIa(mode){
     var jt=await lxAdminJeton();
     var r=await fetch((window.SUPABASE_URL||"https://kxdgjtvrkwugbifgppai.supabase.co")+"/functions/v1/lx-texte-support",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+jt,"apikey":SUPABASE_KEY},body:JSON.stringify({mode:mode,texte:txt})});
     var j=await r.json().catch(function(){return {};});
-    if(!r.ok||!j.texte) throw new Error(j.error||("Service indisponible (HTTP "+r.status+")"));
+    if(!r.ok||!j.texte) throw new Error(j.error||("Service momentanément indisponible"));
     CHAT_IA.propose=String(j.texte);
     chatIaAfficher();
   }catch(e){
@@ -2224,7 +2234,7 @@ function chatRTypesEditer(i){
   m.innerHTML='<div class="mbox large">'
     +lxFenTitre(x?'Modifier la réponse type':'Nouvelle réponse type',"lxRetirerId('chatRtModal')")
     +'<label style="font-size:12px;color:var(--text2)">Titre</label><input id="rtTitre" maxlength="120" style="'+st+'">'
-    +'<div style="display:flex;gap:10px"><div style="flex:1"><label style="font-size:12px;color:var(--text2)">Raccourci (a-z, 0-9, _ -)</label><input id="rtRacc" maxlength="30" style="'+st+'"></div><div style="width:100px"><label style="font-size:12px;color:var(--text2)">Ordre</label><input id="rtOrdre" type="number" style="'+st+'"></div></div>'
+    +'<div style="display:flex;gap:10px"><div style="flex:1"><label style="font-size:12px;color:var(--text2)">Raccourci (lettres, chiffres, tirets)</label><input id="rtRacc" maxlength="30" style="'+st+'"></div><div style="width:100px"><label style="font-size:12px;color:var(--text2)">Ordre</label><input id="rtOrdre" type="number" style="'+st+'"></div></div>'
     +'<label style="font-size:14px"><input id="rtActif" type="checkbox"> Active</label>'
     +'<div style="margin-top:10px"><label style="font-size:12px;color:var(--text2)">Contenu ({prenom}, {salon})</label><textarea id="rtContenu" rows="8" maxlength="4000" style="'+st+'"></textarea></div>'
     +'<div id="rtErr" style="color:var(--red);font-size:12px;min-height:16px;margin-bottom:8px"></div>'
@@ -2240,7 +2250,7 @@ function chatRTypesEditer(i){
 async function chatRTypesEnregistrer(id){
   var err=document.getElementById('rtErr');
   var row={titre:document.getElementById('rtTitre').value.trim(),raccourci:document.getElementById('rtRacc').value.trim().toLowerCase(),ordre:parseInt(document.getElementById('rtOrdre').value,10)||100,actif:document.getElementById('rtActif').checked,contenu:document.getElementById('rtContenu').value.trim(),maj_le:new Date().toISOString()};
-  if(!/^[a-z0-9_-]{1,30}$/.test(row.raccourci)){ err.textContent='Raccourci invalide (a-z, 0-9, _ ou -, 30 caractères max)'; return; }
+  if(!/^[a-z0-9_-]{1,30}$/.test(row.raccourci)){ err.textContent='Raccourci non valable : lettres sans accent, chiffres et tirets, 30 caractères au maximum'; return; }
   if(!row.titre||!row.contenu){ err.textContent='Titre et contenu obligatoires'; return; }
   var r=id?await _sb.from('support_reponses_types').update(row).eq('id',id).select('id'):await _sb.from('support_reponses_types').insert(row).select('id');
   if(r.error||!r.data||!r.data.length){ err.textContent='Non enregistré : '+((r.error&&r.error.message)||'aucune ligne (droits ? double authentification ?)'); return; }
@@ -2285,7 +2295,7 @@ async function chatRevueCharger(){
 }
 function chatRevueAjouterKb(cle,i){
   var x=(CHAT_REVUE&&CHAT_REVUE[cle]||[])[i]; if(!x) return;
-  if(typeof kbEditer!=='function'){ lxAlert('Éditeur de la base indisponible'); return; }
+  if(typeof kbEditer!=='function'){ lxAlert('La base de l’assistant n’est pas disponible'); return; }
   kbEditer(null);
   var q=String(x.question||'').replace(/\s+/g,' ').trim();
   var d=new Date(), cleKb='faq_'+d.getFullYear()+('0'+(d.getMonth()+1)).slice(-2)+('0'+d.getDate()).slice(-2)+'_'+Math.random().toString(36).slice(2,6);
@@ -2362,7 +2372,7 @@ window._emailOnglet = window._emailOnglet || "relances";
 var EM_TYPES = {essai_j3:"J+3 · Besoin d'aide ?",essai_j7:"J+7 · Ce qu'il reste à configurer",essai_fin:"J-2 · Fin d'essai"};
 function rEmail(){
   var t=window._emailOnglet;
-  var h='<div class="topbar"><h1>Emails <span>Relances, modèles, historique</span></h1></div>';
+  var h='<div class="topbar"><h1>Modèles <span>Relances, modèles, historique</span></h1></div>';
   h+='<div style="display:flex;gap:6px;margin-bottom:14px">'+[["relances","Relances d'essai"],["modeles","Modèles"],["historique","Historique"]].map(function(o){return '<button class="tf-btn'+(t===o[0]?' active':'')+'" data-lx-click="lxPoserRendre(\'_emailOnglet\',\''+saJs(o[0])+'\')">'+o[1]+'</button>';}).join("")+'</div>';
   setTimeout(emCharger,0);
   return h+'<div id="emZone" style="color:var(--text2)">Chargement…</div>';
@@ -2377,24 +2387,24 @@ async function emCharger(){
     var n=await saToutLire(function(x,y){ return _sb.from("admin_notes_salons").select("*").eq("type","email").order("cree_le",{ascending:false}).order("id").range(x,y); });
     if(n.error){ el.innerHTML=lxErreurLecture("historique des e-mails","emCharger()",n.error); return; }
     var L=auto.map(function(x){return {d:x.envoye_le,salon:x.salon_id,txt:""+(EM_TYPES[x.type]||x.type)+(x.sujet?" — "+x.sujet:""),ouvert:x.ouvert_le};}).concat((n.data||[]).map(function(x){return {d:x.cree_le,salon:x.salon_id,txt:""+x.note,ouvert:null};})).sort(function(p,q){return new Date(q.d)-new Date(p.d);});
-    el.innerHTML='<div class="card">'+(L.length?L.map(function(x){var s=gSalon(x.salon);return '<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--border);font-size:14px"><span><span style="color:var(--text3)">'+new Date(x.d).toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit"})+'</span> <b style="cursor:pointer" data-lx-click="openD(\''+saJs(x.salon)+'\')">'+saEsc(s?s.nom:"?")+'</b> '+saEsc(x.txt)+'</span><span style="font-size:12px">'+(x.ouvert?'<span style="color:var(--green)">ouvert '+new Date(x.ouvert).toLocaleDateString("fr-FR")+'</span>':'')+'</span></div>';}).join(""):'<i>Aucun email envoyé pour l\'instant</i>')+'</div>';
+    el.innerHTML='<div class="card">'+(L.length?L.map(function(x){var s=gSalon(x.salon);return '<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--border);font-size:14px"><span><span style="color:var(--text3)">'+lxFmtParis(x.d,true)+'</span> <b style="cursor:pointer" data-lx-click="openD(\''+saJs(x.salon)+'\')">'+saEsc(s?s.nom:"?")+'</b> '+saEsc(x.txt)+'</span><span style="font-size:12px">'+(x.ouvert?'<span style="color:var(--green)">ouvert '+new Date(x.ouvert).toLocaleDateString("fr-FR")+'</span>':'')+'</span></div>';}).join(""):'<i>Aucun e-mail envoyé pour l’instant</i>')+'</div>';
     return;
   }
   // relances
   var cfg=window._appConfig||{}, on=cfg.relances_essai_actives===true;
-  var h='<div class="card" style="margin-bottom:14px;border-left:4px solid '+(on?'var(--green)':'var(--orange)')+'"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><div style="font-weight:800">Relances automatiques pendant l\'essai : '+(on?'<span style="color:var(--green)">ACTIVÉES</span>':'<span style="color:var(--orange)">désactivées</span>')+'</div><div style="font-size:12px;color:var(--text2);margin-top:4px">Chaque matin vers 10 h, un email signé Alexandre part aux établissements en essai : J+3 (besoin d\'aide ?), J+7 (les étapes qui leur manquent, personnalisées), 2 jours avant la fin (choisir son forfait). Une seule fois par étape. Les établissements à l\'étape « Client » ou « Perdu » du suivi ne reçoivent rien.</div></div><button class="tb-btn'+(on?'':' primary')+'" data-lx-click="emBasculer('+(!on)+')">'+(on?'Désactiver':'Activer les relances')+'</button></div></div>';
+  var h='<div class="card" style="margin-bottom:14px;border-left:4px solid '+(on?'var(--green)':'var(--orange)')+'"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><div style="font-weight:800">Relances automatiques pendant l\'essai : '+(on?'<span style="color:var(--green)">ACTIVÉES</span>':'<span style="color:var(--orange)">désactivées</span>')+'</div><div style="font-size:12px;color:var(--text2);margin-top:4px">Chaque matin vers 10 h, un e-mail signé Alexandre part aux établissements en essai : le 3e jour (besoin d’aide ?), le 7e jour (les étapes qui leur manquent), puis 2 jours avant la fin (choisir son forfait). Une seule fois par étape. Les établissements à l\'étape « Client » ou « Perdu » du suivi ne reçoivent rien.</div></div><button class="tb-btn'+(on?'':' primary')+'" data-lx-click="emBasculer('+(!on)+')">'+(on?'Désactiver':'Activer les relances')+'</button></div></div>';
   h+='<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">';
   Object.keys(EM_TYPES).forEach(function(k){
     var L=auto.filter(function(x){return x.type===k;}), ouv=L.filter(function(x){return x.ouvert_le;}).length;
     var conv=L.filter(function(x){var s=gSalon(x.salon_id);return s&&(s.stripeSub||s.status==="active")&&!s.isFree;}).length;
-    h+=saCarte(EM_TYPES[k],L.length+" envoyé(s)",(L.length?Math.round(ouv*100/L.length):0)+" % ouverts · "+conv+" devenu(s) client(s)");
+    h+=saCarte(EM_TYPES[k],lxPl(L.length,"envoyé"),(L.length?Math.round(ouv*100/L.length):0)+" % ouverts · "+lxPl(conv,"devenu client"));
   });
   h+='</div><div class="card"><h3>Derniers envois</h3>'+(auto.length?auto.slice(0,50).map(function(x){var s=gSalon(x.salon_id);return '<div style="display:flex;justify-content:space-between;padding:5px 0;border-top:1px solid var(--border);font-size:14px"><span><span style="color:var(--text3)">'+new Date(x.envoye_le).toLocaleDateString("fr-FR")+'</span> <b style="cursor:pointer" data-lx-click="openD(\''+saJs(x.salon_id)+'\')">'+saEsc(s?s.nom:"?")+'</b> — '+saEsc(EM_TYPES[x.type]||x.type)+'</span><span style="font-size:12px">'+(x.ouvert_le?'<span style="color:var(--green)">ouvert</span>':'<span style="color:var(--text3)">non ouvert</span>')+'</span></div>';}).join(""):'<i style="font-size:14px">Aucune relance envoyée pour l\'instant</i>')+'</div>';
   h+='<div style="font-size:12px;color:var(--text3);margin-top:8px">« Ouvert » est mesuré par une image invisible : certaines messageries la bloquent, le vrai taux est donc un peu plus élevé.</div>';
   el.innerHTML=h;
 }
 async function emBasculer(on){
-  if(!(await lxConfirm(on?"Activer les relances automatiques ? Les établissements en essai concernés recevront le prochain email demain matin.":"Désactiver les relances automatiques ?"))) return;
+  if(!(await lxConfirm(on?"Activer les relances automatiques ? Les établissements en essai concernés recevront le prochain e-mail demain matin.":"Désactiver les relances automatiques ?"))) return;
   // 2026-10-31 (I7) : écriture atomique côté serveur, seules ces clés changent
   var _patch={relances_essai_actives:on};
   var r=await _sb.rpc("admin_config_maj",{p_cles:_patch,p_auteur:"admin (relances)"});
@@ -2406,7 +2416,7 @@ async function emBasculer(on){
 }
 function emVueModeles(){
   var L=window._EM_MODELES||[];
-  var h='<div style="margin-bottom:10px"><button class="tb-btn primary" data-lx-click="emEditer(null)">+ Nouveau modèle</button> <span style="font-size:12px;color:var(--text3)">Variables : {nom} = nom de l’établissement, {prenom} = prénom du gérant. Utilisables dans « Envoyer un email » (fiche ou sélection). L’e-mail part dans le gabarit Luxyra (logo, titre = objet, signature « Alexandre » ajoutée). Mise en forme, une par ligne : « - » liste · « ! » encadré · « @ » pastille sous le titre · [Texte du bouton](https://…) · **gras**.</span></div>';
+  var h='<div style="margin-bottom:10px"><button class="tb-btn primary" data-lx-click="emEditer(null)">+ Nouveau modèle</button> <span style="font-size:12px;color:var(--text3)">{nom} est remplacé par le nom de l’établissement, {prenom} par le prénom du gérant, dans « Envoyer un e-mail » (fiche ou sélection). L’e-mail part à la charte Luxyra : logo, objet en titre, signature « Alexandre » ajoutée. Mise en forme, une par ligne : « - » liste · « ! » encadré · « @ » pastille sous le titre · [Texte du bouton](https://…) · **gras**.</span></div>';
   L.forEach(function(m){ h+='<div class="card" style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+saEsc(m.nom)+'</b><span><button class="dp-btn" data-lx-click="emEditer('+saNum(m.id)+')">Modifier</button> <button class="dp-btn danger" data-lx-click="emSupprimer('+saNum(m.id)+')">🗑</button></span></div><div style="font-size:12px;color:var(--text2);margin-top:4px">Objet : '+saEsc(m.sujet)+'</div><div style="font-size:12px;color:var(--text3);white-space:pre-line;margin-top:4px;max-height:90px;overflow:hidden">'+saEsc(m.corps)+'</div></div>'; });
   return h||'<i>Aucun modèle</i>';
 }
@@ -2431,7 +2441,7 @@ async function emSauver(id){
 async function emSupprimer(id){ if(!(await lxConfirm("Supprimer ce modèle ?"))) return; var r=await _sb.from("admin_email_modeles").delete().eq("id",id).select("id"); if(r.error||!r.data||!r.data.length){ (await lxAlert("Modèle non supprimé : "+((r.error&&r.error.message)||"aucune ligne (droits ?)"))); return; } await lxJournal("EMAIL_MODELE_SUPPRIME",{cible:"admin_email_modeles:"+id}); emCharger(); }
 
 // === Étapes de démarrage (fiche + liste) ===
-var DEMARRAGE = [["prestations","Prestations"],["horaires","Horaires"],["equipe","Équipe"],["clients","Clients"],["rdv","1er RDV"],["tickets","1er encaissement"],["clotures","1re clôture Z"],["site","Site en ligne"],["stripe","Paiements en ligne"],["logo","Logo"]];
+var DEMARRAGE = [["prestations","Prestations"],["horaires","Horaires"],["equipe","Équipe"],["clients","Clients"],["rdv","Premier rendez-vous"],["tickets","1er encaissement"],["clotures","1re clôture Z"],["site","Site en ligne"],["stripe","Paiements en ligne"],["logo","Logo"]];
 async function asChargerDemarrage(){ try{ var r=await _sb.rpc("admin_salons_demarrage"); var m={}; (r.data||[]).forEach(function(x){m[x.salon_id]=x.etapes;}); window._DEMARRAGE=m; }catch(e){} }
 function asDemarrageScore(id){ var e=(window._DEMARRAGE||{})[id]; if(!e) return null; var ok=0; DEMARRAGE.slice(0,7).forEach(function(d){ var v=e[d[0]]; if(v===true||Number(v)>0) ok++; }); return ok; }
 function asBlocDemarrage(s){
@@ -2475,7 +2485,7 @@ function rClaude(){
   h+='<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px">';
   h+='<label style="display:flex;gap:6px;align-items:center;font-size:14px"><input type="checkbox" id="lxCdUrg" style="width:auto"> Urgent</label>';
   h+='<button class="btn gold" style="margin-left:auto" data-lx-click="lxCdEnvoyer()">Envoyer à Claude</button></div>';
-  h+='<div style="font-size:12px;color:var(--text3);margin-top:8px;line-height:1.5">Les demandes écrites ici sont reprises par Claude à sa prochaine session de travail. Pour une demande urgente, ouvrez une conversation avec Claude depuis votre téléphone. Tout ce qui touche la caisse, les données des établissements, les e-mails/SMS aux clients ou les paiements attend ton OK ici.</div>';
+  h+='<div style="font-size:12px;color:var(--text3);margin-top:8px;line-height:1.5">Les demandes écrites ici sont reprises par Claude à sa prochaine session de travail. Pour une demande urgente, ouvrez une conversation avec Claude depuis votre téléphone. Tout ce qui touche la caisse, les données des établissements, les e-mails et SMS aux clients ou les paiements attend votre accord ici.</div>';
   h+='</div>';
   h+='<div id="lxCdListe" style="color:var(--text3)">Chargement…</div></div>';
   setTimeout(lxCdCharger,30);
@@ -2489,8 +2499,8 @@ async function lxCdCharger(){
   var L=r.data||[]; try{ localStorage.setItem('lx_cd_vu', new Date().toISOString()); }catch(_){} lxCdBadge(L);
   if(!L.length){ box.innerHTML='<div style="padding:20px;text-align:center">Aucune demande pour l\'instant.</div>'; return; }
   window._lxCdOuvert=window._lxCdOuvert||{};
-  var lib={nouvelle:['En attente','var(--text2)'],en_cours:['En cours','var(--blue)'],attente_ok:['Attend ton OK','var(--orange)'],faite:['Fait','var(--green)'],refusee:['Non faisable','var(--red)'],annulee:['Annulée','var(--text2)']};
-  var f=function(d){ return d? new Date(d).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : ''; };
+  var lib={nouvelle:['En attente','var(--text2)'],en_cours:['En cours','var(--blue)'],attente_ok:['Attend votre accord','var(--orange)'],faite:['Fait','var(--green)'],refusee:['Non faisable','var(--red)'],annulee:['Annulée','var(--text2)']};
+  var f=function(d){ return d? lxFmtParis(d,true) : ''; };
   var actives=L.filter(function(d){return ['nouvelle','en_cours','attente_ok'].indexOf(d.statut)>=0;});
   var finies=L.filter(function(d){return ['nouvelle','en_cours','attente_ok'].indexOf(d.statut)<0;});
   var carte=function(d,plie){
@@ -2506,9 +2516,9 @@ async function lxCdCharger(){
     if(d.statut==='attente_ok' && d.accord===null){
       if(d.proposition) h+='<div style="margin-top:8px;padding:10px;border-radius:8px;border:1px dashed var(--orange);font-size:14px;white-space:pre-wrap;word-break:break-word"><b>Proposition :</b>\n'+_esc(d.proposition)+'</div>';
       h+='<input id="lxCdCom'+d.id+'" placeholder="Commentaire (facultatif)" style="width:100%;margin-top:8px">';
-      h+='<div style="display:flex;gap:8px;margin-top:8px"><button class="btn gold" style="flex:1" data-lx-click="lxCdAccord('+saNum(d.id)+',true)">OK, vas-y</button><button class="btn ghost" style="flex:1" data-lx-click="lxCdAccord('+saNum(d.id)+',false)">Non</button></div>';
+      h+='<div style="display:flex;gap:8px;margin-top:8px"><button class="btn gold" style="flex:1" data-lx-click="lxCdAccord('+saNum(d.id)+',true)">Donner mon accord</button><button class="btn ghost" style="flex:1" data-lx-click="lxCdAccord('+saNum(d.id)+',false)">Non</button></div>';
     } else if(d.accord!==null && d.accord!==undefined){
-      h+='<div style="margin-top:6px;font-size:12px;color:var(--text3)">Ta réponse : '+(d.accord?'OK':'Non')+' · '+f(d.accord_le)+(d.commentaire_accord?' — '+_esc(d.commentaire_accord):'')+'</div>';
+      h+='<div style="margin-top:6px;font-size:12px;color:var(--text3)">Votre réponse : '+(d.accord?'OK':'Non')+' · '+f(d.accord_le)+(d.commentaire_accord?' — '+_esc(d.commentaire_accord):'')+'</div>';
     }
     if(d.statut==='nouvelle') h+='<div style="margin-top:8px"><button class="btn ghost" data-lx-click="lxCdAnnuler('+saNum(d.id)+')">Annuler la demande</button></div>';
     return h+'</div>';
@@ -2529,7 +2539,7 @@ async function lxCdCharger(){
 function lxCdVu(){ try{ return localStorage.getItem('lx_cd_vu')||''; }catch(_){ return ''; } }
 function lxCdBadge(L){ try{ var vu=lxCdVu(); var n=(L||[]).filter(function(d){return (d.statut==='attente_ok'&&d.accord===null) || (d.repondu_le && (!vu || new Date(d.repondu_le)>new Date(vu)) && window._currentSub!=='claude');}).length; window._lxCdNb=n; var b=document.getElementById('badgeClaude'); if(b){ b.textContent=n?String(n):''; b.style.display=n?'':'none'; } }catch(_){} }
 async function lxCdEnvoyer(){
-  var t=(document.getElementById('lxCdTexte').value||'').trim(); if(t.length<3){ (await lxAlert('Écris ta demande.')); return; }
+  var t=(document.getElementById('lxCdTexte').value||'').trim(); if(t.length<3){ (await lxAlert('Écrivez votre demande.')); return; }
   var u=document.getElementById('lxCdUrg').checked?'urgente':'normale';
   var r=await _sb.from('claude_demandes').insert({texte:t,urgence:u,source:'admin'});
   if(r.error){ (await lxAlert('Envoi impossible : '+r.error.message)); return; }
@@ -2557,7 +2567,7 @@ document.addEventListener('visibilitychange', function(){ if(!document.hidden) w
 function rMonitoring(){
   // 2026-10-31 (I6) : plus de notifications « locales » ici (doublon du push). Les alertes arrivent par les
   // notifications PUSH (Croissance & réglages › Réglages & notifications).
-  var h='<div class="topbar"><h1>Monitoring <span>Erreurs et santé technique</span></h1><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="tb-btn" data-lx-click="rMonitoringRefresh()">⟳ Rafraîchir</button><button class="tb-btn" data-lx-click="nav(\'croissance\',\'reglages\')">Notifications push</button></div></div>';
+  var h='<div class="topbar"><h1>Surveillance technique <span>Erreurs et état des services</span></h1><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="tb-btn" data-lx-click="rMonitoringRefresh()">'+lxIc('relire')+'Actualiser</button><button class="tb-btn" data-lx-click="nav(\'croissance\',\'reglages\')">Notifications</button></div></div>';
   h+='<style>#monitoringContent table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}#monitoringContent td,#monitoringContent th{word-break:break-word}#monitoringContent pre,#monitoringContent code{white-space:pre-wrap;word-break:break-all}@media(max-width:700px){#monitoringContent{padding:8px!important}#monitoringContent>div{padding-left:10px!important;padding-right:10px!important}.topbar h1{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:20px}.topbar h1 button{margin-left:0!important}#monitoringContent [style*="grid-template-columns"]{grid-template-columns:1fr 1fr!important}}</style>';
   // 2026-10-15 : « À réparer » et NF525 ont chacun UNE page (Qualité & conformité) ; l'état des intégrations est
   // dans Croissance & réglages › Système (plus de doublons ici).
@@ -2652,7 +2662,7 @@ async function rMonitoringRefresh(){
     var rowsIntegrations = (integrations && !integrations.error) ? (integrations.data || []) : [];
     var rowsFixQueue = (fixQueue && !fixQueue.error) ? (fixQueue.data || []) : [];
     // 26/12/2026 (revue, n° 14) : une lecture en échec est dite, jamais présentée comme « aucune erreur »
-    var lus = [[publicErrs,'pages publiques'],[serverErrs,'erreurs du serveur'],[cronHealth,'tâches automatiques'],[grouped,'erreurs regroupées'],[anomalies,'activité inhabituelle'],[quotas,'ressources surveillées'],[slowQueries,'requêtes lentes'],[topEndpoints,'adresses en erreur'],[fixQueue,'demandes de correction']];
+    var lus = [[publicErrs,'pages publiques'],[serverErrs,'erreurs des services'],[cronHealth,'tâches automatiques'],[grouped,'erreurs regroupées'],[anomalies,'activité inhabituelle'],[quotas,'ressources surveillées'],[slowQueries,'requêtes lentes'],[topEndpoints,'adresses en erreur'],[fixQueue,'demandes de correction']];
     var echecs = {}; lus.forEach(function(x){ if(!x[0] || x[0].error) echecs[x[1]] = 1; });
     container.innerHTML = _renderMonitoringHTML(rowsS, rowsR, rowsP, rowsServer, rowsCron, rowsGrouped, rowsAnomalies, rowsQuotas, rowsSlowQ, rowsTopEp, rowsIntegrations, rowsFixQueue, echecs);
   } catch(e){
@@ -2672,13 +2682,13 @@ window.lxSetGroupedPeriod = function(hours){
 window.lxSnoozeSignature = async function(signature, days){
   if(!signature) return;
   days = days || 7;
-  if(!(await lxConfirm('Ignorer cette signature d\'erreur pendant '+days+' jours ?\n\n'+signature))) return;
+  if(!(await lxConfirm('Ignorer cette erreur pendant '+days+' jours ?\n\n'+signature))) return;
   try {
     var r = await _sb.rpc('snooze_error_signature', { p_signature: signature, p_days: days, p_reason: 'Manual via panel' });
     if(r.error) throw new Error(r.error.message);
     lxJournal('ERREUR_IGNOREE',{cible:'signature:'+signature,details:days+' jours'});
     rMonitoringRefresh();
-  } catch(e){ (await lxAlert('Erreur snooze : '+(e.message||e))); }
+  } catch(e){ (await lxAlert('Erreur non ignorée : '+(e.message||e))); }
 };
 
 // === Drilldown : détail d'une signature d'erreur ===
@@ -2745,7 +2755,7 @@ window.lxShowErrorDetail = async function(signature){
         if(cls.human_explain) html += '<div style="font-size:12px;color:var(--text2);margin-bottom:8px;line-height:1.5">'+_esc(cls.human_explain)+'</div>';
         if(cls.fix_proposal){
           html += '<div style="background:var(--bg);border-radius:6px;padding:10px 12px;margin-top:6px">';
-          html += '<div style="font-size:12px;color:var(--text3);margin-bottom:4px;font-weight:700">Proposition de fix</div>';
+          html += '<div style="font-size:12px;color:var(--text3);margin-bottom:4px;font-weight:700">Proposition de correction</div>';
           html += '<div style="font-size:12px;color:var(--text2);line-height:1.5">'+_esc(cls.fix_proposal)+'</div>';
           html += '</div>';
         }
@@ -2760,13 +2770,13 @@ window.lxShowErrorDetail = async function(signature){
         html += '<button class="tb-btn primary" data-lx-click="lxRequestClaudeFix(\''+sigJs+'\')" style="flex:1">Demander à Claude de corriger</button>';
         // Bouton auto-fix si la classif autorise
         if(cls.autofix_safe && cls.kind==='postgrest_cache'){
-          html += '<button class="tb-btn" data-lx-click="lxAutoFixPgrst()" style="flex:1">Recharger schéma (auto)</button>';
+          html += '<button class="tb-btn" data-lx-click="lxAutoFixPgrst()" style="flex:1">Relire la structure de la base</button>';
         }
         // Bouton "Marquer résolu" — pour les cas où tu sais qu'un fix a été appliqué
         html += '<button class="tb-btn" data-lx-click="lxMarkResolvedManual(\''+sigJs+'\')" style="flex:1">✓ Marquer résolu</button>';
         // Bouton "Pas un bug" (snooze 30j)
         if(cls.actionable === false){
-          html += '<button class="tb-btn" data-lx-click="lxSnoozeSignature(\''+sigJs+'\', 30)" style="flex:1">Ignorer 30j</button>';
+          html += '<button class="tb-btn" data-lx-click="lxSnoozeSignature(\''+sigJs+'\', 30)" style="flex:1">Ignorer 30 jours</button>';
         }
         html += '</div>';
         html += '</div>';
@@ -2774,7 +2784,7 @@ window.lxShowErrorDetail = async function(signature){
     } catch(_) {}
 
     html += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:18px">';
-    html += '<div style="padding:10px 14px;background:var(--bg2);border-radius:8px"><div style="font-size:12px;color:var(--text3)">Occurrences (7j)</div><div style="font-size:20px;font-weight:800;color:var(--red)">'+rows.length+'</div></div>';
+    html += '<div style="padding:10px 14px;background:var(--bg2);border-radius:8px"><div style="font-size:12px;color:var(--text3)">Répétitions sur 7 jours</div><div style="font-size:20px;font-weight:800;color:var(--red)">'+rows.length+'</div></div>';
     html += '<div style="padding:10px 14px;background:var(--bg2);border-radius:8px"><div style="font-size:12px;color:var(--text3)">Établissements touchés</div><div style="font-size:20px;font-weight:800;color:var(--orange)">'+Object.keys(distinctSalons).length+'</div></div>';
     if(Object.keys(distinctPages).length>0){
       html += '<div style="padding:10px 14px;background:var(--bg2);border-radius:8px"><div style="font-size:12px;color:var(--text3)">Pages distinctes</div><div style="font-size:20px;font-weight:800;color:var(--text2)">'+Object.keys(distinctPages).length+'</div></div>';
@@ -2797,7 +2807,7 @@ window.lxShowErrorDetail = async function(signature){
     html += '<div style="font-size:12px;color:var(--text3);margin-bottom:8px">Dernières occurrences ('+Math.min(rows.length, 20)+')</div>';
     html += '<div style="display:flex;flex-direction:column;gap:8px;max-height:50vh;overflow-y:auto">';
     rows.forEach(function(o, idx){
-      var ago = new Date(o.occurred_at).toLocaleString('fr-FR');
+      var ago = lxFmtParis(o.occurred_at,true);
       html += '<div style="background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:10px 12px">';
       html += '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:6px">';
       html += '<div style="font-size:12px;color:var(--text3)"><strong style="color:var(--text2)">#'+(idx+1)+'</strong> · '+_esc(ago)+' · '+_esc(o.salon_nom||'—')+(o.operator_name?' · '+_esc(o.operator_name):'')+'</div>';
@@ -2817,7 +2827,7 @@ window.lxShowErrorDetail = async function(signature){
       }
       if(metaBits.length) html += '<div style="font-size:12px;color:var(--text3);margin-bottom:6px">'+metaBits.join(' · ')+'</div>';
       if(o.stack){
-        html += '<details style="margin-top:6px"><summary style="cursor:pointer;font-size:12px;color:var(--text3)">Stack trace</summary>';
+        html += '<details style="margin-top:6px"><summary style="cursor:pointer;font-size:12px;color:var(--text3)">Trace de l’erreur</summary>';
         html += '<pre style="margin:6px 0 0;padding:8px;background:var(--bg);border-radius:6px;font-size:12px;color:var(--text2);overflow-x:auto;white-space:pre-wrap;word-break:break-all">'+_esc(o.stack)+'</pre>';
         html += '</details>';
       }
@@ -2838,37 +2848,37 @@ window.lxCloseErrorDetail = function(){
 // === Actions depuis le tel (sans Cowork mobile) ===
 window.lxRequestClaudeFix = async function(signature){
   if(!signature) return;
-  var note = (await lxSaisie('Note pour Claude (optionnel) — décris ce que tu vois côté établissement, contexte, ce que tu attendais :'));
+  var note = (await lxSaisie('Note pour Claude (facultative) : décrivez ce que vous voyez, le contexte et ce que vous attendiez.'));
   // null = annulé, '' = pas de note mais quand même envoyer
   if(note === null) return;
   try {
     var r = await _sb.rpc('admin_request_claude_fix', { p_signature: signature, p_user_notes: note || null });
     if(r.error) throw new Error(r.error.message);
     var msg = r.data && r.data.was_existing
-      ? '✓ Mise à jour de la demande existante (id #'+r.data.id+'). Claude traitera à la prochaine ouverture Cowork.'
-      : '✓ Demande envoyée à Claude (id #'+r.data.id+'). Elle sera traitée à la prochaine ouverture Cowork sur PC.';
+      ? 'Demande existante mise à jour (n° '+r.data.id+'). Claude traitera à la prochaine ouverture Cowork.'
+      : 'Demande envoyée à Claude (n° '+r.data.id+'). Elle sera traitée à la prochaine ouverture Cowork sur PC.';
     (await lxAlert(msg));
   } catch(e){ (await lxAlert('Erreur : '+(e.message||e))); }
 };
 
 window.lxAutoFixPgrst = async function(){
-  if(!(await lxConfirm('Recharger le cache schéma PostgREST ?\n\nCette action est sûre et réversible — elle force Supabase à re-lire la structure de la base. À utiliser si tu vois "Could not find the table" en cache après une migration.'))) return;
+  if(!(await lxConfirm('Relire la structure de la base ?\n\nCette action est sans danger. Elle sert après une mise à jour, si une page signale une table introuvable.'))) return;
   try {
     var r = await _sb.rpc('admin_autofix_postgrest_reload');
     if(r.error) throw new Error(r.error.message);
     lxJournal('POSTGREST_RECHARGE',{cible:'postgrest'});
-    (await lxAlert('✓ Cache schéma rechargé. Attends 5-10 sec puis rafraîchis le panel.'));
+    (await lxAlert('Structure relue. Patientez 10 secondes, puis actualisez la page.'));
   } catch(e){ (await lxAlert('Erreur : '+(e.message||e))); }
 };
 
 window.lxMarkResolvedManual = async function(signature){
   if(!signature) return;
-  if(!(await lxConfirm('Marquer cette erreur comme résolue ?\n\nElle disparaîtra du panel groupé. Si elle réapparaît, un badge "RÉOUVERTE" rouge s\'affichera.'))) return;
+  if(!(await lxConfirm('Marquer cette erreur comme résolue ?\n\nElle disparaîtra du panel groupé. Si elle réapparaît, un badge "Réapparue" rouge s\'affichera.'))) return;
   try {
     var r = await _sb.rpc('mark_error_resolved', { p_signature_hash: signature, p_commit_sha: null, p_notes: 'Marqué manuel depuis panel' });
     if(r.error) throw new Error(r.error.message);
     lxJournal('ERREUR_RESOLUE',{cible:'signature:'+signature});
-    (await lxAlert('✓ Signature marquée résolue. La ligne disparaîtra du panel groupé au prochain refresh.'));
+    (await lxAlert('Erreur marquée comme résolue. La ligne disparaîtra à la prochaine actualisation.'));
     lxCloseErrorDetail();
     if(typeof rMonitoringRefresh==='function') rMonitoringRefresh();
   } catch(e){ (await lxAlert('Erreur : '+(e.message||e))); }
@@ -2912,7 +2922,7 @@ function rAReparer(){
   setTimeout(function(){ lxARCharger(false); }, 20);
   return '<div class="topbar"><h1>À réparer <span>Tous les vrais problèmes, sans le bruit</span></h1></div><div id="lxARPage"></div>';
 }
-function _lxARDate(t){ try{ return t ? new Date(t).toLocaleString('fr-FR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }) : '—'; }catch(_){ return '—'; } }
+function _lxARDate(t){ try{ return t ? lxFmtParis(t,true) : '—'; }catch(_){ return '—'; } }
 function _lxARHtml(){
   var c = window._lxAR, items = c.items;
   var nbG = items ? items.filter(function(x){ return x.niveau === 'grave'; }).length : 0;
@@ -2920,7 +2930,7 @@ function _lxARHtml(){
   var h = '<div class="card" style="border-left:4px solid ' + bord + '">';
   h += '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">';
   h += '<h3 style="margin:0">À réparer' + (items && items.length ? ' <span style="color:var(--text3);font-weight:500">(' + items.length + (nbG ? ' dont ' + nbG + ' grave' + (nbG > 1 ? 's' : '') : '') + ')</span>' : '') + '</h3>';
-  h += '<button class="tb-btn" data-lx-click="lxARCharger(true)">⟳ Vérifier</button></div>';
+  h += '<button class="tb-btn" data-lx-click="lxARCharger(true)">'+lxIc('relire')+'Vérifier</button></div>';
   if(c.errAR){
     h += '<div style="color:var(--red);font-size:14px">Vérification impossible : ' + saEsc(c.errAR) + '</div>';
   }else if(!items){
@@ -2949,7 +2959,7 @@ function _lxARHtml(){
       h += '</div>';
     });
   }
-  h += '<div style="font-size:12px;color:var(--text3);margin-top:8px">Les messages normaux (refus SMS RGPD, avertissements affichés, coupures réseau, requêtes lentes…) ne sont pas listés ici.</div>';
+  h += '<div style="font-size:12px;color:var(--text3);margin-top:8px">Les messages normaux (SMS refusés faute d’accord du client, avertissements affichés, coupures de réseau, lenteurs…) ne sont pas listés ici.</div>';
   return h + '</div>';
 }
 window.lxARDetail = function(i){
@@ -2989,14 +2999,14 @@ function _lxNfHtml(){
     h += '<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border)">';
     h += '<div style="font-weight:700;font-size:14px">' + saEsc(s.icone) + ' ' + saEsc(s.nom) + ' <span style="font-weight:400;font-size:12px;color:var(--text3)">· caisse ' + (s.mode_caisse === 'reel' ? 'réelle' : 'en mode test') + (s.ferme ? ' · fermé' : '') + '</span></div>';
     ko.forEach(function(l){ h += ligne(l); });
-    if(ok.length) h += '<details style="margin-top:2px"><summary style="cursor:pointer;font-size:12px;color:var(--text3)">' + (ko.length ? ok.length + ' autre(s) contrôle(s) conforme(s)' : 'Les ' + ok.length + ' contrôles sont conformes') + '</summary>' + ok.map(ligne).join('') + '</details>';
+    if(ok.length) h += '<details style="margin-top:2px"><summary style="cursor:pointer;font-size:12px;color:var(--text3)">' + (ko.length ? lxPl(ok.length,'autre contrôle conforme') : 'Les ' + ok.length + ' contrôles sont conformes') + '</summary>' + ok.map(ligne).join('') + '</details>';
     h += '</div>';
   });
   // 2026-10-16 (incident Z n°128) : annotations correctives signées (Z jamais modifiée, montants exacts = journal des tickets)
   if(c.annot && c.annot.length){
     h += '<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border)"><div style="font-weight:700;font-size:14px">Annotations correctives de clôtures Z</div>';
     c.annot.forEach(function(a){
-      h += '<div style="font-size:12px;line-height:1.45;padding:5px 0">' + saEsc((a.salons && a.salons.nom) || '') + ' — annotation n°' + saEsc(a.num) + ' du ' + _lxARDate(a.created_at) + ' : <b>Z n°' + saEsc(a.cloture_num) + ' du ' + saEsc(a.cloture_date) + '</b> clôturée ' + saEsc(a.wrong_nb_tickets) + ' ticket(s) / ' + Number(a.wrong_total_ca).toFixed(2) + ' € → exact ' + saEsc(a.correct_nb_tickets) + ' ticket(s) / ' + Number(a.correct_total_ca).toFixed(2) + ' € (journal des tickets). ' + saEsc(a.motif) + '<br><span style="font-family:var(--code);font-size:12px;color:var(--text3);word-break:break-all">Empreinte ' + saEsc(a.hash) + ' · JET 900</span></div>';
+      h += '<div style="font-size:12px;line-height:1.45;padding:5px 0">' + saEsc((a.salons && a.salons.nom) || '') + ' — annotation n°' + saEsc(a.num) + ' du ' + _lxARDate(a.created_at) + ' : <b>Z n°' + saEsc(a.cloture_num) + ' du ' + saEsc(a.cloture_date) + '</b> clôturée ' + lxPl(a.wrong_nb_tickets,'ticket')+' / ' + Number(a.wrong_total_ca).toFixed(2) + ' € → exact ' + lxPl(a.correct_nb_tickets,'ticket')+' / ' + Number(a.correct_total_ca).toFixed(2) + ' € (journal des tickets). ' + saEsc(a.motif) + '<br><span style="font-family:var(--code);font-size:12px;color:var(--text3);word-break:break-all">Empreinte ' + saEsc(a.hash) + ' · JET 900</span></div>';
     });
     h += '</div>';
   }
@@ -3012,12 +3022,12 @@ function _lxExpliquerErreur(msg, source, t){
   if(/NF525_TEST_NUIT_KO/.test(m)){
     if((m.match(/ACCEPTE/g)||[]).length===1 && /journal audit: suppression ACCEPTEE/.test(m) && t && new Date(t).getTime()<Date.parse('2026-10-12T20:00:00Z'))
       return R('info','Test de nuit de la caisse : fausse alerte (corrigée le 12/10)','Le test visait une ligne technique du journal (erreur d\'affichage), effaçable par conception. Aucune donnée de caisse n\'a été touchée.','Rien à faire.');
-    return R('grave','Test de nuit : une protection de la caisse ne répond pas','Chaque nuit, Luxyra essaie de modifier ou supprimer des données de caisse ; tout doit être refusé. Ici, une tentative est passée (elle a été annulée aussitôt).','Prévenir Claude immédiatement.');
+    return R('grave','Test de nuit : une protection de la caisse ne répond pas','Chaque nuit, Luxyra essaie de modifier ou supprimer des données de caisse ; tout doit être refusé. Ici, une tentative est passée (elle a été annulée aussitôt).','Prévenez Claude immédiatement.');
   }
-  if(/NF525_SIGNATURE_KO|signature.*(invalide|KO)/i.test(m)) return R('grave','Contrôle des signatures de caisse en échec','Le contrôle automatique a trouvé un enregistrement de caisse dont la signature ne correspond plus.','Prévenir Claude immédiatement.');
-  if(/^Slow query|slow_query/i.test(m)||src==='slow_query') return R('info','Requête un peu lente','Une opération de la base a pris plus d\'une seconde en moyenne. Sans effet visible tant que l\'appli reste fluide.','Rien à faire.');
+  if(/NF525_SIGNATURE_KO|signature.*(invalide|KO)/i.test(m)) return R('grave','Contrôle des signatures de caisse en échec','Le contrôle automatique a trouvé un enregistrement de caisse dont la signature ne correspond plus.','Prévenez Claude immédiatement.');
+  if(/^Slow query|slow_query/i.test(m)||src==='slow_query') return R('info','Opération un peu lente','Une opération de la base a pris plus d\'une seconde en moyenne. Sans effet visible tant que l’application reste fluide.','Rien à faire.');
   if(/Map container is already initialized/i.test(m)) return R('info','Carte de la page de l’établissement affichée deux fois','Erreur d\'affichage sans conséquence pour le client (corrigée le 12/10).','Rien à faire.');
-  if(/ticket encaiss[eé] inalt[eé]rable/i.test(m)) return R('info','Tentative de modifier un ticket déjà encaissé','La caisse a refusé, comme prévu par la loi : un ticket encaissé ne se modifie pas (on fait un avoir).','Rien à faire.');
+  if(/ticket encaiss[eé] inalt[eé]rable/i.test(m)) return R('info','Tentative de modifier un ticket déjà encaissé','La caisse a refusé, comme prévu par la loi : un ticket encaissé ne se modifie pas, on fait un avoir.','Rien à faire.');
   if(/ferm[eé]\/absent ce jour/i.test(m)) return R('info','Message affiché : jour fermé ou collaborateur absent','Simple avertissement montré à l\'utilisateur.','Rien à faire.');
   if(/Aucun administrateur configur/i.test(m)) return R('surveiller','Aucun administrateur défini dans l\'établissement','Certaines actions (annulation, remise…) demandent un code administrateur.','Vérifier l\'équipe de l\'établissement concerné.');
   if(/Acc[eè]s refus[eé]/i.test(m)) return R('info','Action refusée faute de droits','Un utilisateur a tenté une action réservée au titulaire du compte.','Rien à faire.');
@@ -3025,18 +3035,18 @@ function _lxExpliquerErreur(msg, source, t){
   // 2026-10-15 : messages normaux montrés à l'utilisateur (pas des pannes) -> « sans gravité », masqués du résumé
   if(/refus[ée]?\s*\(RGPD\)|a refus[ée] (les )?sms|sans (accord|consentement)|n'a pas (donné son accord|consenti)/i.test(m)) return R('info','SMS non envoyé : le client n\'a pas donné son accord','Fonctionnement normal : Luxyra bloque les SMS aux clients qui n\'ont pas accepté d\'en recevoir (RGPD).','Rien à faire.');
   // 2026-10-15 : page publique pas chargée chez un visiteur (le message cite « Stripe=undefined » : ce n'est PAS un paiement)
-  if(/SITE JS NON DEMARRE|boot_failed/i.test(m)) return R('surveiller','Page de réservation pas chargée chez un visiteur','Le site ne s\'est pas complètement chargé sur l\'appareil d\'un visiteur (connexion lente, page quittée ou mise à jour en cours). Aucun paiement n\'est concerné.','Rien à faire si c\'est isolé ; prévenir Claude si cela se répète.');
+  if(/SITE JS NON DEMARRE|boot_failed/i.test(m)) return R('surveiller','Page de réservation pas chargée chez un visiteur','Le site ne s\'est pas complètement chargé sur l\'appareil d\'un visiteur (connexion lente, page quittée ou mise à jour en cours). Aucun paiement n\'est concerné.','Rien à faire si c\'est isolé ; prévenez Claude si cela se répète.');
   // 06/11/2026 : contrôle quotidien « établissement Pro sans Stripe Connect » = information (pas une panne) ; image « data: » = espace réservé, pas une panne
   if(/stripe_connect_inactive|sans Stripe Connect actif/i.test(m)) return R('info','Établissement Pro sans compte Stripe connecté','Les réservations en ligne fonctionnent ; seuls les acomptes / empreintes en ligne seraient indisponibles. Signalé seulement si l\'établissement a activé un acompte ou une empreinte.','Rien à faire, sauf si l\'établissement veut encaisser des acomptes en ligne.');
   if(/Resource load failed: <img> data:/i.test(m)) return R('info','Image d\'attente d\'une pièce jointe (corrigé le 06/11)','Petite image intégrée affichée avant la photo réelle d\'une pièce jointe du support. Sans effet pour l\'utilisateur.','Rien à faire.');
-  if(/stripe/i.test(m)) return R('grave','Problème avec les paiements en ligne (Stripe)','Un paiement, un acompte ou un abonnement a pu échouer.','Regarder le détail ou prévenir Claude.');
-  if(/permission denied|row-level security|RLS/i.test(m)) return R('surveiller','Accès aux données refusé','Une page a tenté de lire ou d\'écrire une donnée sans autorisation.','Prévenir Claude si cela se répète.');
-  if(/does not exist|column|relation|function .* not exist|PGRST/i.test(m)) return R('grave','Élément manquant dans la base','Une fonction de l\'appli appelle un élément qui n\'existe pas : une fonctionnalité peut être en panne.','Prévenir Claude.');
-  if(/email|brevo|smtp/i.test(m)) return R('surveiller','Envoi d\'e-mail en échec','Un e-mail (confirmation, rappel…) n\'est peut-être pas parti.','Prévenir Claude si cela se répète.');
-  if(/sms/i.test(m)) return R('surveiller','Envoi de SMS en échec','Un SMS n\'est peut-être pas parti.','Prévenir Claude si cela se répète.');
+  if(/stripe/i.test(m)) return R('grave','Problème avec les paiements en ligne (Stripe)','Un paiement, un acompte ou un abonnement a pu échouer.','Regardez le détail ou prévenez Claude.');
+  if(/permission denied|row-level security|RLS/i.test(m)) return R('surveiller','Accès aux données refusé','Une page a tenté de lire ou d\'écrire une donnée sans autorisation.','Prévenez Claude si cela se répète.');
+  if(/does not exist|column|relation|function .* not exist|PGRST/i.test(m)) return R('grave','Élément manquant dans la base','Une fonction de l\'appli appelle un élément qui n\'existe pas : une fonctionnalité peut être en panne.','Prévenez Claude.');
+  if(/email|brevo|smtp/i.test(m)) return R('surveiller','Envoi d\'e-mail en échec','Un e-mail (confirmation, rappel…) n\'est peut-être pas parti.','Prévenez Claude si cela se répète.');
+  if(/sms/i.test(m)) return R('surveiller','Envoi de SMS en échec','Un SMS n\'est peut-être pas parti.','Prévenez Claude si cela se répète.');
   if(/^\s*\{?.{0,12}\[ALERT\]/.test(m) && !/TypeError|ReferenceError|is not a function/i.test(m)) return R('info','Message affiché à un utilisateur','Simple avertissement montré dans l\'appli (pas une panne).','Rien à faire.');
-  if(/TypeError|ReferenceError|is not a function|undefined|null/i.test(m)) return R('surveiller','Erreur dans une page de l\'appli','Un bouton ou un écran a rencontré un problème technique.','Prévenir Claude si cela se répète ou si quelqu\'un s\'en plaint.');
-  return R('surveiller','Erreur technique','Message d\'origine : '+m.slice(0,140),'Prévenir Claude si cela se répète.');
+  if(/TypeError|ReferenceError|is not a function|undefined|null/i.test(m)) return R('surveiller','Erreur dans une page de l\'appli','Un bouton ou un écran a rencontré un problème technique.','Prévenez Claude si cela se répète ou si quelqu\'un s\'en plaint.');
+  return R('surveiller','Erreur technique','Message d\'origine : '+m.slice(0,140),'Prévenez Claude si cela se répète.');
 }
 function _lxMonitoringEnClair(serverErrs, publicErrs, recent, incomplet){
   var since=Date.now()-86400000, items=[];
@@ -3055,7 +3065,7 @@ function _lxMonitoringEnClair(serverErrs, publicErrs, recent, incomplet){
   var coul={grave:'var(--red)',surveiller:'var(--orange)',info:'var(--text2)'}, lib={grave:'Grave',surveiller:'À surveiller',info:'Sans gravité'};
   // 2026-10-15 : seuls les points utiles (grave / à surveiller) sont listés ; le « sans gravité » est replié
   var _info=arr.filter(function(g){return g.x.niveau==='info';}); arr=arr.filter(function(g){return g.x.niveau!=='info';});
-  if(_info.length) h+='<div style="font-size:12px;color:var(--text3);margin-bottom:6px">'+_info.reduce(function(n,g){return n+g.n;},0)+' message(s) sans gravité masqué(s) <a href="#" data-lx-click="lxBasculerSuivant(this);return false" style="color:var(--text2)">afficher</a></div><div style="display:none;font-size:12px;color:var(--text3);margin-bottom:8px">'+_info.map(function(g){return '• '+_esc(g.x.titre)+(g.n>1?' ×'+g.n:'');}).join('<br>')+'</div>';
+  if(_info.length) h+='<div style="font-size:12px;color:var(--text3);margin-bottom:6px">'+lxPl(_info.reduce(function(n,g){return n+g.n;},0),'message sans gravité masqué','messages sans gravité masqués')+' <a href="#" data-lx-click="lxBasculerSuivant(this);return false" style="color:var(--text2)">afficher</a></div><div style="display:none;font-size:12px;color:var(--text3);margin-bottom:8px">'+_info.map(function(g){return '• '+_esc(g.x.titre)+(g.n>1?' ×'+g.n:'');}).join('<br>')+'</div>';
   arr.forEach(function(g){
     var hh=new Date(g.last).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
     var sal=Object.keys(g.salons);
@@ -3097,7 +3107,7 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
   var color1h = total1h>0 ? 'var(--red)' : 'var(--text2)';
   var color24h = total24h>0 ? 'var(--orange)' : 'var(--text2)';
   var h='';
-  try{ h+=_lxMonitoringEnClair(serverErrs, publicErrs, recent, !!(echecs['pages publiques']||echecs['erreurs du serveur'])); }catch(_e){}
+  try{ h+=_lxMonitoringEnClair(serverErrs, publicErrs, recent, !!(echecs['pages publiques']||echecs['erreurs des services'])); }catch(_e){}
   // Queue des demandes envoyées à Claude (visible depuis tel)
   fixQueue = fixQueue || [];
   if(fixQueue.length > 0){
@@ -3108,7 +3118,7 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
     h+='</div>';
     fixQueue.forEach(function(fq){
       var clsTitle = (fq.classification && fq.classification.human_title) || 'Erreur';
-      var since = fq.requested_at ? new Date(fq.requested_at).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '—';
+      var since = fq.requested_at ? lxFmtParis(fq.requested_at,true) : '—';
       var statusBadge = fq.status==='in_progress'
         ? '<span style="padding:2px 8px;border-radius:5px;background:rgba(255,152,0,.15);color:var(--orange);font-size:12px;font-weight:800">EN COURS</span>'
         : '<span style="padding:2px 8px;border-radius:5px;background:rgba(212,168,67,.15);color:var(--gold);font-size:12px;font-weight:800">EN ATTENTE</span>';
@@ -3179,9 +3189,9 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
       var stBg = st==='ok' ? 'rgba(102,187,106,.08)' : (st==='stale' ? 'rgba(255,213,79,.08)' : (st==='down' ? 'rgba(239,83,80,.08)' : 'rgba(158,158,158,.06)'));
       var stIcon = st==='ok' ? '✓' : (st==='stale' ? '⏱' : (st==='down' ? '✕' : '?'));
       var stLabel = st==='ok' ? 'OK' : (st==='stale' ? 'Périmé' : (st==='down' ? 'EN PANNE' : 'Pas de données'));
-      var svcLabels = { supabase_db:'Supabase DB', stripe_api:'Stripe API', brevo_api:'Brevo API', cloudflare_worker:'Cloudflare Worker' };
+      var svcLabels = { supabase_db:'Base de données', stripe_api:'Stripe', brevo_api:'Brevo', cloudflare_worker:'Routage du site' };
       var svcName = svcLabels[it.service] || it.service;
-      var lastCheckTxt = it.last_check_at ? new Date(it.last_check_at).toLocaleString('fr-FR',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'}) : '—';
+      var lastCheckTxt = it.last_check_at ? lxFmtParis(it.last_check_at,true) : '—';
       h+='<div style="padding:14px;background:'+stBg+';border:1px solid '+stColor+'33;border-radius:10px">';
       h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">';
       h+='<div style="font-weight:700;font-size:14px;color:var(--text2)">'+_esc(svcName)+'</div>';
@@ -3196,13 +3206,13 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
       h+='</div>';
     });
     h+='</div>';
-    h+='<div style="font-size:12px;color:var(--text3);margin-top:8px">Vérification automatique toutes les 30 min. Périmé = pas de vérification récente (problème de monitoring). EN PANNE = service répond mais en erreur.</div></div>';
+    h+='<div style="font-size:12px;color:var(--text3);margin-top:8px">Vérification automatique toutes les 30 minutes. « Périmé » : pas de vérification récente. « En panne » : le service répond par une erreur.</div></div>';
   }
 
   // === Top endpoints qui échouent (server_errors groupé par http_path) ===
   topEndpoints = topEndpoints || [];
   if(topEndpoints.length > 0){
-    h+='<div style="margin-bottom:24px"><h2 style="font-size:16px;margin:0 0 12px;color:var(--gold)">Top endpoints en erreur (24h)</h2>';
+    h+='<div style="margin-bottom:24px"><h2 style="font-size:16px;margin:0 0 12px;color:var(--gold)">Adresses les plus en erreur sur 24 heures</h2>';
     h+='<div style="background:var(--bg2);border:1px solid var(--border);border-radius:12px;overflow:hidden">';
     h+='<table style="width:100%;border-collapse:collapse;font-size:12px">';
     h+='<thead style="background:var(--bg3)"><tr>'
@@ -3217,7 +3227,7 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
       var sevColor = ep.worst_severity==='critical' ? 'var(--red)' : (ep.worst_severity==='error'?'var(--orange)':'var(--orange)');
       var statusColor = (ep.last_status>=500) ? 'var(--red)' : ((ep.last_status>=400)?'var(--orange)':'var(--text3)');
       var msgShort = (ep.sample_msg||'').length>80 ? ep.sample_msg.slice(0,80)+'…' : (ep.sample_msg||'—');
-      var lastShort = ep.last_seen ? new Date(ep.last_seen).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '—';
+      var lastShort = ep.last_seen ? lxFmtParis(ep.last_seen,true) : '—';
       h+='<tr style="border-top:1px solid var(--border)">'
         +'<td style="padding:8px 12px;color:var(--text2);font-family:var(--code);font-size:12px;max-width:280px;overflow:hidden;text-overflow:ellipsis" title="'+_esc(ep.http_path||'')+'">'+_esc(ep.http_path||'—')+'</td>'
         +'<td style="text-align:center;padding:8px 12px;color:'+sevColor+';font-weight:800">'+_esc(ep.nb_errors)+'</td>'
@@ -3228,15 +3238,15 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
         +'</tr>';
     });
     h+='</tbody></table></div>';
-    h+='<div style="font-size:12px;color:var(--text3);margin-top:8px">Endpoints (HTTP path) ayant généré le plus d\'erreurs sur 24h. Permet de cibler la fonction edge qui plante le plus.</div></div>';
+    h+='<div style="font-size:12px;color:var(--text3);margin-top:8px">Adresses internes qui ont produit le plus d’erreurs en 24 heures.</div></div>';
   }
 
-  // === FIX 2026-05-17 nuit : Anomalies business (silence = bug) ===
+  // === FIX 2026-05-17 nuit : Activité inhabituelle (silence = bug) ===
   anomalies = anomalies || [];
   if(anomalies.length > 0){
     h+='<div style="margin-bottom:24px;padding:18px;border-radius:12px;background:rgba(255,152,0,.08);border:1px solid rgba(255,152,0,.3)">';
-    h+='<h2 style="font-size:16px;margin:0 0 12px;color:var(--orange)">Anomalies business détectées ('+anomalies.length+')</h2>';
-    h+='<div style="font-size:12px;color:var(--text3);margin-bottom:12px">Le silence aussi est un bug : on compare l\'activité du jour à la moyenne 14j.</div>';
+    h+='<h2 style="font-size:16px;margin:0 0 12px;color:var(--orange)">Activité inhabituelle détectées ('+anomalies.length+')</h2>';
+    h+='<div style="font-size:12px;color:var(--text3);margin-bottom:12px">Un silence inhabituel est aussi un signe : l’activité du jour est comparée à la moyenne de 14 jours.</div>';
     anomalies.forEach(function(a){
       var ratio = a.ratio != null ? Math.round(a.ratio * 100) + '%' : '—';
       h+='<div style="padding:10px 12px;background:var(--bg2);border-left:3px solid var(--orange);border-radius:8px;margin-bottom:8px">';
@@ -3293,16 +3303,16 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
     grouped.forEach(function(g){
       var sevColor = g.severity_max==='critical' ? 'var(--red)' : (g.severity_max==='error'?'var(--orange)':(g.severity_max==='warning'?'var(--orange)':'var(--text2)'));
       var sevBg = g.severity_max==='critical' ? 'rgba(239,83,80,.1)' : (g.severity_max==='error'?'rgba(255,152,0,.1)':(g.severity_max==='warning'?'rgba(255,213,79,.1)':'rgba(158,158,158,.1)'));
-      var srcLabel = g.source_type==='audit_log'?'JS app':(g.source_type==='server_errors'?'Serveur':'JS public');
+      var srcLabel = g.source_type==='audit_log'?'Application':(g.source_type==='server_errors'?'Serveur':'JS public');
       var msgShort = (g.msg||'').length>80 ? g.msg.slice(0,80)+'…' : (g.msg||'—');
-      var firstShort = g.first_seen ? new Date(g.first_seen).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '—';
-      var lastShort = g.last_seen ? new Date(g.last_seen).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '—';
+      var firstShort = g.first_seen ? lxFmtParis(g.first_seen,true) : '—';
+      var lastShort = g.last_seen ? lxFmtParis(g.last_seen,true) : '—';
       var sigEscaped = saJs(g.signature||''); // 2026-10-14 : barres obliques inverses, guillemets, < et retours ligne aussi
       // Badge réouverte (priorité visuelle max)
       var statusBadge = '';
       var rowBg = '';
       if(g.reopened){
-        statusBadge = '<span style="display:inline-block;margin-left:6px;padding:2px 6px;border-radius:5px;background:rgba(239,83,80,.18);color:var(--red);font-size:12px;font-weight:800" title="Cette erreur avait été marquée résolue mais elle est réapparue. Le fix n\'a pas fonctionné.">RÉOUVERTE</span>';
+        statusBadge = '<span style="display:inline-block;margin-left:6px;padding:2px 6px;border-radius:5px;background:rgba(239,83,80,.18);color:var(--red);font-size:12px;font-weight:800" title="Cette erreur avait été marquée résolue, mais elle est réapparue.">Réapparue</span>';
         rowBg = 'background:rgba(239,83,80,.04);';
       }
       h+='<tr style="border-top:1px solid var(--border);cursor:pointer;'+rowBg+'" title="Cliquer pour voir le détail" data-lx-click="lxShowErrorDetail(\''+sigEscaped+'\')">'
@@ -3317,7 +3327,7 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
         +'</tr>';
     });
     h+='</tbody></table></div>';
-    h+='<div style="font-size:12px;color:var(--text3);margin-top:8px">Cliquer sur une ligne pour voir les occurrences détaillées (stack, salon, user agent…). Les erreurs résolues sont masquées sauf si elles réapparaissent (badge RÉOUVERTE).</div></div>';
+    h+='<div style="font-size:12px;color:var(--text3);margin-top:8px">Ouvrez une ligne pour voir le détail. Les erreurs résolues sont masquées, sauf si elles réapparaissent.</div></div>';
   }
 
   // === Détail des erreurs récentes ===
@@ -3344,7 +3354,7 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
       }
       if(meta) h+='<div style="font-size:12px;margin-top:4px">'+meta+'</div>';
       if(r.stack){
-        h+='<details style="margin-top:8px"><summary style="cursor:pointer;font-size:12px;color:var(--text3)">Stack trace</summary>';
+        h+='<details style="margin-top:8px"><summary style="cursor:pointer;font-size:12px;color:var(--text3)">Trace de l’erreur</summary>';
         h+='<pre style="margin:8px 0 0;padding:10px;background:var(--bg);border-radius:6px;font-size:12px;color:var(--text2);overflow-x:auto;white-space:pre-wrap;word-break:break-all">'+_esc(r.stack)+'</pre>';
         h+='</details>';
       }
@@ -3356,13 +3366,13 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
       h+='<div style="text-align:center;padding:60px 20px;color:var(--text3)">'
         +'<div style="font-size:26px;margin-bottom:12px">🎉</div>'
         +'<div style="font-weight:700;font-size:16px;color:var(--text2)">Pas une seule erreur JavaScript détectée sur 7 jours</div>'
-        +'<div style="font-size:12px;margin-top:6px">Le hook window.onerror est actif sur chaque tablette de salon.</div>'
+        +'<div style="font-size:12px;margin-top:6px">La surveillance est active sur chaque appareil des établissements.</div>'
         +'</div>';
     }
   }
   // === Section "Pages publiques anonymes" — index, tarifs, pro, inscription, etc. ===
   if(publicErrs && publicErrs.length > 0){
-    h+='<div style="margin:30px 0 12px;display:flex;align-items:center;gap:10px"><h2 style="font-size:16px;margin:0;color:var(--gold)">Erreurs sur pages publiques</h2><span style="font-size:12px;color:var(--text3)">'+publicErrs.length+' erreur(s)</span></div>';
+    h+='<div style="margin:30px 0 12px;display:flex;align-items:center;gap:10px"><h2 style="font-size:16px;margin:0;color:var(--gold)">Erreurs sur pages publiques</h2><span style="font-size:12px;color:var(--text3)">'+lxPl(publicErrs.length,'erreur')+'</span></div>';
     h+='<div style="background:var(--bg2);border:1px solid var(--border);border-radius:12px;overflow:hidden">';
     h+='<table style="width:100%;border-collapse:collapse;font-size:12px">';
     h+='<thead style="background:var(--bg3)"><tr>'
@@ -3379,7 +3389,7 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
     for(var pi=0; pi<Math.min(publicErrs.length, 20); pi++){
       var pe = publicErrs[pi];
       var col = sourceColors[pe.source] || 'var(--text2)';
-      var ago = new Date(pe.reported_at).toLocaleString('fr-FR');
+      var ago = lxFmtParis(pe.reported_at,true);
       var msg = saEsc(pe.message || ''); // 2026-10-14 : guillemets aussi (attribut title)
       h+='<tr style="border-top:1px solid var(--border)">'
         +'<td style="padding:8px 12px"><span style="display:inline-block;padding:3px 8px;border-radius:6px;font-size:12px;font-weight:700;background:'+col+'22;color:'+col+'">'+saEsc(pe.source)+'</span></td>'
@@ -3390,17 +3400,17 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
         +'</tr>';
     }
     h+='</tbody></table></div>';
-    h+='<div style="font-size:12px;color:var(--text3);margin-top:8px">Erreurs capturées sur les pages publiques sans contexte salon (homepage, tarifs, inscription, etc.). Le hook lx-monitoring.js est actif sur toutes les pages HTML publiques.</div>';
+    h+='<div style="font-size:12px;color:var(--text3);margin-top:8px">Erreurs relevées sur les pages publiques (accueil, tarifs, inscription…), sans lien avec un établissement.</div>';
   } else if(echecs['pages publiques']){ h+=_nonLu('Pages publiques');
   } else {
-    h+='<div style="margin-top:24px;padding:16px;background:rgba(76,175,80,.08);border:1px solid rgba(76,175,80,.25);border-radius:12px;font-size:14px;color:var(--green)"><strong>Pages publiques</strong> · Aucune erreur récente sur index, tarifs, pro, inscription, compte, bons cadeaux, recherche.</div>';
+    h+='<div style="margin-top:24px;padding:16px;background:rgba(76,175,80,.08);border:1px solid rgba(76,175,80,.25);border-radius:12px;font-size:14px;color:var(--green)"><strong>Pages publiques</strong> · Aucune erreur récente sur l’accueil, les tarifs, l’inscription, le compte, les bons cadeaux et la recherche.</div>';
   }
   // === Section "Erreurs serveur" — Worker Cloudflare, Edge functions Supabase, Cron ===
   if(serverErrs && serverErrs.length > 0){
     var nbCritical = serverErrs.filter(function(s){return s.severity==='critical';}).length;
     h+='<div style="margin:30px 0 12px;display:flex;align-items:center;gap:10px">'
-      +'<h2 style="font-size:16px;margin:0;color:'+(nbCritical>0?'var(--red)':'var(--gold)')+'">Erreurs serveur</h2>'
-      +'<span style="font-size:12px;color:var(--text3)">'+serverErrs.length+' erreur(s)'+(nbCritical>0?' · '+nbCritical+' critique(s)':'')+'</span>'
+      +'<h2 style="font-size:16px;margin:0;color:'+(nbCritical>0?'var(--red)':'var(--gold)')+'">Erreurs des services</h2>'
+      +'<span style="font-size:12px;color:var(--text3)">'+lxPl(serverErrs.length,'erreur')+(nbCritical>0?' · '+lxPl(nbCritical,'critique'):'')+'</span>'
       +'</div>';
     h+='<div style="background:var(--bg2);border:1px solid var(--border);border-radius:12px;overflow:hidden">';
     h+='<table style="width:100%;border-collapse:collapse;font-size:12px">';
@@ -3415,7 +3425,7 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
     for(var si=0; si<Math.min(serverErrs.length, 20); si++){
       var se = serverErrs[si];
       var sevCol = sevColors[se.severity] || 'var(--text2)';
-      var ago = new Date(se.reported_at).toLocaleString('fr-FR');
+      var ago = lxFmtParis(se.reported_at,true);
       var msg = saEsc(se.message || ''); // 2026-10-14 : guillemets aussi (attribut title)
       h+='<tr style="border-top:1px solid var(--border)">'
         +'<td style="padding:8px 12px"><span style="display:inline-block;padding:3px 8px;border-radius:6px;font-size:12px;font-weight:800;background:'+sevCol+'22;color:'+sevCol+'">'+saEsc(se.severity)+'</span></td>'
@@ -3426,22 +3436,22 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
         +'</tr>';
     }
     h+='</tbody></table></div>';
-    h+='<div style="font-size:12px;color:var(--text3);margin-top:8px">Worker Cloudflare, edge functions Supabase et jobs cron. Les criticals déclenchent une alerte mail automatique.</div>';
-  } else if(echecs['erreurs du serveur']){ h+=_nonLu('Serveur');
+    h+='<div style="font-size:12px;color:var(--text3);margin-top:8px">Routage du site, traitements et tâches automatiques. Les erreurs graves déclenchent un e-mail d’alerte.</div>';
+  } else if(echecs['erreurs des services']){ h+=_nonLu('Serveur');
   } else {
-    h+='<div style="margin-top:24px;padding:16px;background:rgba(76,175,80,.08);border:1px solid rgba(76,175,80,.25);border-radius:12px;font-size:14px;color:var(--green)"><strong>Serveur</strong> · Aucune erreur récente sur le worker Cloudflare, les edge functions Supabase ou les jobs cron.</div>';
+    h+='<div style="margin-top:24px;padding:16px;background:rgba(76,175,80,.08);border:1px solid rgba(76,175,80,.25);border-radius:12px;font-size:14px;color:var(--green)"><strong>Services</strong> · Aucune erreur récente sur le routage du site, les traitements et les tâches automatiques.</div>';
   }
-  // === FIX 2026-05-17 nuit : Slow queries Postgres (pg_stat_statements) ===
+  // === FIX 2026-05-17 nuit : Opérations lentes de la base (pg_stat_statements) ===
   slowQueries = slowQueries || [];
   if(slowQueries.length > 0){
-    h+='<div style="margin-top:24px"><h2 style="font-size:16px;margin:0 0 12px;color:var(--gold)">Slow queries Postgres ('+slowQueries.length+', moyenne ≥ 200ms)</h2>';
+    h+='<div style="margin-top:24px"><h2 style="font-size:16px;margin:0 0 12px;color:var(--gold)">Opérations lentes de la base ('+slowQueries.length+', moyenne de 200 ms ou plus)</h2>';
     h+='<div style="background:var(--bg2);border:1px solid var(--border);border-radius:12px;overflow:hidden">';
     h+='<table style="width:100%;border-collapse:collapse;font-size:12px">';
     h+='<thead style="background:var(--bg3)"><tr>'
       +'<th style="text-align:left;padding:8px 12px;color:var(--text3);font-size:12px">REQUÊTE</th>'
       +'<th style="text-align:center;padding:8px 12px;color:var(--text3);font-size:12px">CALLS</th>'
       +'<th style="text-align:right;padding:8px 12px;color:var(--text3);font-size:12px">MOY (ms)</th>'
-      +'<th style="text-align:right;padding:8px 12px;color:var(--text3);font-size:12px">MAX (ms)</th>'
+      +'<th style="text-align:right;padding:8px 12px;color:var(--text3);font-size:12px">Maximum (ms)</th>'
       +'<th style="text-align:right;padding:8px 12px;color:var(--text3);font-size:12px">TOTAL (ms)</th>'
       +'<th style="text-align:right;padding:8px 12px;color:var(--text3);font-size:12px">% DB</th>'
       +'</tr></thead><tbody>';
@@ -3466,14 +3476,14 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
   cronHealth = cronHealth || [];
   if(cronHealth.length > 0){
     var anyFail = cronHealth.some(function(c){ return Number(c.ko_7j||0) > 0; });
-    h+='<div style="margin-top:24px"><h2 style="font-size:16px;margin:0 0 12px;color:'+(anyFail?'var(--orange)':'var(--gold)')+'">Cron jobs (7j) '
+    h+='<div style="margin-top:24px"><h2 style="font-size:16px;margin:0 0 12px;color:'+(anyFail?'var(--orange)':'var(--gold)')+'">Tâches automatiques sur 7 jours '
       +'<span style="font-size:12px;color:var(--text3);font-weight:400">'+cronHealth.length+' job'+(cronHealth.length>1?'s':'')+'</span></h2>';
     h+='<div style="background:var(--bg2);border:1px solid var(--border);border-radius:12px;overflow:hidden"><table style="width:100%;border-collapse:collapse;font-size:12px">';
     h+='<thead style="background:var(--bg3)"><tr>'
       +'<th style="text-align:left;padding:8px 12px;color:var(--text3);font-size:12px">Job</th>'
       +'<th style="text-align:left;padding:8px 12px;color:var(--text3);font-size:12px">Schedule</th>'
-      +'<th style="text-align:center;padding:8px 12px;color:var(--text3);font-size:12px">OK 7j</th>'
-      +'<th style="text-align:center;padding:8px 12px;color:var(--text3);font-size:12px">KO 7j</th>'
+      +'<th style="text-align:center;padding:8px 12px;color:var(--text3);font-size:12px">Réussites</th>'
+      +'<th style="text-align:center;padding:8px 12px;color:var(--text3);font-size:12px">Échecs</th>'
       +'<th style="text-align:right;padding:8px 12px;color:var(--text3);font-size:12px">Dernier succès</th>'
       +'<th style="text-align:right;padding:8px 12px;color:var(--text3);font-size:12px">Dernier échec</th>'
       +'</tr></thead><tbody>';
@@ -3485,12 +3495,12 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
         +'<td style="padding:8px 12px;color:var(--text3);font-family:var(--code);font-size:12px">'+_esc(c.schedule||'')+'</td>'
         +'<td style="text-align:center;padding:8px 12px;color:'+(ok>0?'var(--green)':'var(--text3)')+';font-weight:'+(ok>0?'700':'500')+'">'+ok+'</td>'
         +'<td style="text-align:center;padding:8px 12px;color:'+(ko>0?'var(--red)':'var(--text3)')+';font-weight:'+(ko>0?'800':'500')+'">'+ko+'</td>'
-        +'<td style="text-align:right;padding:8px 12px;color:var(--text3);font-size:12px;white-space:nowrap">'+(c.dernier_succes?new Date(c.dernier_succes).toLocaleString('fr-FR',{timeZone:'Europe/Paris'}):'—')+'</td>'
-        +'<td style="text-align:right;padding:8px 12px;color:'+(c.dernier_echec?'var(--red)':'var(--text3)')+';font-size:12px;white-space:nowrap" title="'+_esc(c.dernier_msg_echec||'')+'">'+(c.dernier_echec?new Date(c.dernier_echec).toLocaleString('fr-FR',{timeZone:'Europe/Paris'}):'—')+'</td>'
+        +'<td style="text-align:right;padding:8px 12px;color:var(--text3);font-size:12px;white-space:nowrap">'+(c.dernier_succes?lxFmtParis(c.dernier_succes,true):'—')+'</td>'
+        +'<td style="text-align:right;padding:8px 12px;color:'+(c.dernier_echec?'var(--red)':'var(--text3)')+';font-size:12px;white-space:nowrap" title="'+_esc(c.dernier_msg_echec||'')+'">'+(c.dernier_echec?lxFmtParis(c.dernier_echec,true):'—')+'</td>'
         +'</tr>';
     });
     h+='</tbody></table></div>';
-    h+='<div style="font-size:12px;color:var(--text3);margin-top:8px">Tout échec cron est automatiquement reporté dans Server errors via trigger.</div></div>';
+    h+='<div style="font-size:12px;color:var(--text3);margin-top:8px">Tout échec d’une tâche apparaît aussi dans les erreurs des services.</div></div>';
   }
   h+='<div style="text-align:center;color:var(--text3);font-size:12px;margin-top:24px">Actualisé toutes les 60 secondes quand la page est affichée — dernière mise à jour : '+new Date().toLocaleTimeString('fr-FR')+'</div>';
   return h;
@@ -3547,7 +3557,7 @@ async function lxCohortesCharger(){
 }
 function lxCohortesHtml(o){
   if(!o) return '<div class="card" style="color:var(--text3)">Chargement…</div>';
-  if(o.err) return '<div class="card" style="border-left:4px solid var(--orange)"><b>Lecture impossible</b> : '+saEsc(o.err)+' <button class="tb-btn" data-lx-click="lxAnaCacheClear()">Réessayer</button></div>';
+  if(o.err) return '<div class="card" style="border-color:var(--orange)"><b>Lecture impossible</b> : '+saEsc(o.err)+' <button class="tb-btn" data-lx-click="lxAnaCacheClear()">Réessayer</button></div>';
   var rows=o.lignes; if(!rows.length) return '<div class="card" style="text-align:center;padding:40px;color:var(--text3)">Aucune inscription à analyser.</div>';
   function heat(p){if(p>=70)return 'background:rgba(212,175,55,.45);color:var(--gold)';if(p>=40)return 'background:rgba(212,175,55,.25)';if(p>=15)return 'background:rgba(212,175,55,.12)';return 'background:var(--bg3);color:var(--text3)';}
   var th=function(t,a){ return '<th style="text-align:'+a+';padding:10px 8px;color:var(--text3);font-weight:600">'+t+'</th>'; };
@@ -3564,7 +3574,7 @@ function lxCohortesHtml(o){
     h+='</tr>';
   });
   h+='<tr style="border-top:2px solid var(--gold);background:var(--bg3)"><td style="padding:12px 8px;font-weight:800;color:var(--gold)">TOTAL</td><td style="text-align:right;padding:12px 8px;font-family:var(--mono);font-weight:800;color:var(--gold)">'+T.n+'</td>'+['m1','m3','m6'].map(function(k){ return '<td style="text-align:center;padding:12px 8px;font-family:var(--mono);font-weight:800;color:var(--gold)">'+(T[k][1]?Math.round(T[k][0]*100/T[k][1])+' %':'—')+'</td>'; }).join('')+'</tr></tbody></table></div>';
-  return h+'<div style="font-size:12px;color:var(--text3);margin-top:8px;padding:0 4px">Compté sur les relevés faits le 1er de chaque mois : « 1 mois » = abonné payant à la fin du mois suivant l’inscription. « — » : période pas encore atteinte, ou mois sans relevé (avant mai 2026). Le total ne porte que sur les mois mesurés. Comptes de test exclus.</div>';
+  return h+'<div style="font-size:12px;color:var(--text3);margin-top:8px;padding:0 4px">Compté sur les relevés faits le 1er de chaque mois : « 1 mois » = abonné payant à la fin du mois suivant l’inscription. Un tiret : période pas encore atteinte, ou mois sans relevé (avant mai 2026). Le total ne porte que sur les mois mesurés. Comptes de test exclus.</div>';
 }
 
 async function loadClotures(){
@@ -3603,15 +3613,15 @@ function rClotures(){
   var TC=deMode(_cm), nTestZ=TZ?somme(deMode('test'),'nb'):'—', nReelZ=TZ?somme(deMode('reel'),'nb'):'—';
   if(_cm==='reel') zs=zs.filter(function(z){return !_estTestZ(z);}); else if(_cm==='test') zs=zs.filter(_estTestZ);
   // FIX 2026-07-13 : colonnes reelles de 'clotures' (date_cloture / total_ca), pas 'z_closures'.
-  var h='<div class="topbar"><h1>Clôtures Z <span>'+(TC?somme(TC,'nb'):'—')+' clôture(s) '+({reel:'réelles',test:'de test',all:'au total'}[_cm])+' — '+zs.length+' affichée(s) ci-dessous</span></h1><div style="display:flex;gap:6px;flex-wrap:wrap">'
+  var h='<div class="topbar"><h1>Clôtures Z <span>'+lxPl(TC?somme(TC,'nb'):'—','clôture')+' '+({reel:'réelles',test:'de test',all:'au total'}[_cm])+' — '+lxPl(zs.length,'affichée')+' ci-dessous</span></h1><div style="display:flex;gap:6px;flex-wrap:wrap">'
     +'<button class="tb-btn'+(_cm==='reel'?' primary':'')+'" data-lx-click="lxPoserRendre(\'_clotMode\',\'reel\')">Réelles ('+nReelZ+')</button>'
     +'<button class="tb-btn'+(_cm==='test'?' primary':'')+'" data-lx-click="lxPoserRendre(\'_clotMode\',\'test\')">Test ('+nTestZ+')</button>'
     +'<button class="tb-btn'+(_cm==='all'?' primary':'')+'" data-lx-click="lxPoserRendre(\'_clotMode\',\'all\')">Toutes</button>'
-    +'<select data-lx-change="lxClotSalon(this.value)"><option value="">Tous les établissements</option>'+SALONS.map(function(x){return '<option value="'+x.id+'"'+(window._clotSalon===x.id?' selected':'')+'>'+saEsc(x.nom)+'</option>';}).join('')+'</select><button class="tb-btn'+(window._clotDate?' primary':'')+'" data-lx-click="lxClotJour()">'+(window._clotDate?'✓ Aujourd\'hui':'Aujourd\'hui seulement')+'</button><button class="tb-btn" data-lx-click="lxClotRelire()">⟳ Actualiser</button></div></div>';
+    +'<select data-lx-change="lxClotSalon(this.value)"><option value="">Tous les établissements</option>'+SALONS.map(function(x){return '<option value="'+x.id+'"'+(window._clotSalon===x.id?' selected':'')+'>'+saEsc(x.nom)+'</option>';}).join('')+'</select><button class="tb-btn'+(window._clotDate?' primary':'')+'" data-lx-click="lxClotJour()">'+(window._clotDate?'✓ Aujourd\'hui':'Aujourd\'hui seulement')+'</button><button class="tb-btn" data-lx-click="lxClotRelire()">'+lxIc('relire')+'Actualiser</button></div></div>';
   h+='<div class="kpi-row">';
   h+='<div class="kpi"><div class="kpi-label">Z aujourd\'hui</div><div class="kpi-value" style="color:var(--gold)">'+(TC?somme(TC,'jour'):'—')+'</div></div>';
   h+='<div class="kpi"><div class="kpi-label">Clôtures</div><div class="kpi-value" style="color:var(--blue)">'+(TC?somme(TC,'nb'):'—')+'</div></div>';
-  h+='<div class="kpi"><div class="kpi-label">CA cumulé ('+({reel:'réel',test:'test',all:'réel + test'}[_cm])+')</div><div class="kpi-value" style="color:var(--gold)">'+(TC?fmtM(somme(TC,'ca')):'—')+'</div>'+(TC?'':'<div class="kpi-sub">total non calculé</div>')+'</div>';
+  h+='<div class="kpi"><div class="kpi-label">CA cumulé ('+({reel:'réel',test:'test',all:'réelle et test'}[_cm])+')</div><div class="kpi-value" style="color:var(--gold)">'+(TC?fmtM(somme(TC,'ca')):'—')+'</div>'+(TC?'':'<div class="kpi-sub">total non calculé</div>')+'</div>';
   h+='<div class="kpi"><div class="kpi-label">Écarts de caisse</div><div class="kpi-value" style="color:'+(!TC?'var(--text2)':somme(TC,'ecarts')?'var(--red)':'var(--green)')+'">'+(TC?somme(TC,'ecarts'):'—')+'</div></div>';
   h+='</div>';
   if(!zs.length){
@@ -3620,11 +3630,11 @@ function rClotures(){
   }
   // Synthèse par établissement
   var parE={}; (TC||[]).forEach(function(z){ var k=z.salon_id; var o=parE[k]||(parE[k]={n:0,ca:0,der:null,ec:0}); o.n+=Number(z.nb)||0; o.ca+=Number(z.ca)||0; if(!o.der||String(z.derniere)>String(o.der)) o.der=z.derniere; o.ec+=Number(z.ecarts)||0; });
-  if(TC) h+='<div class="card"><h3>Par établissement</h3><div style="overflow-x:auto"><table><tr><th>Établissement</th><th>Clôtures</th><th>CA TTC</th><th>Dernière</th><th>Écarts</th></tr>';
+  if(TC) h+='<div class="card"><h3>Par établissement</h3><div style="overflow-x:auto"><table><tr><th>Établissement</th><th>Clôtures</th><th>Chiffre d’affaires TTC</th><th>Dernière</th><th>Écarts</th></tr>';
   Object.keys(parE).sort(function(a,b){return parE[b].ca-parE[a].ca;}).forEach(function(k){ var o=parE[k], sa=gSalon(k);
     h+='<tr style="cursor:pointer" data-lx-click="lxPoserRendre(\'_clotSalon\',\''+saJs(k)+'\')"><td>'+saEsc(sa?sa.nom:'?')+'</td><td>'+o.n+'</td><td style="font-family:var(--mono);color:var(--gold)">'+fmtM(o.ca)+'</td><td>'+fmtD(o.der)+'</td><td style="color:'+(o.ec?'var(--red)':'var(--text3)')+'">'+(o.ec||'—')+'</td></tr>'; });
   if(TC) h+='</table></div></div>';
-  h+='<div class="table-wrap"><div style="overflow-x:auto"><table><tr><th>Date</th><th>N°</th><th>Établissement</th><th>Caisse</th><th>CA TTC</th><th>Dont HT</th><th>Tickets</th><th>Annul.</th><th>Écart caisse</th><th>Hash</th></tr><tbody>';
+  h+='<div class="table-wrap"><div style="overflow-x:auto"><table><tr><th>Date</th><th>N°</th><th>Établissement</th><th>Caisse</th><th>Chiffre d’affaires TTC</th><th>Dont HT</th><th>Tickets</th><th>Annulations</th><th>Écart de caisse</th><th>Empreinte</th></tr><tbody>';
   zs.forEach(function(z){
     var sa=gSalon(z.salon_id);
     var ec=Number(z.ecart_caisse||0);
@@ -3640,7 +3650,7 @@ function rClotures(){
       +'<td style="font-family:var(--mono);font-size:12px;color:var(--text3)">'+String(z.hash||'').slice(0,12)+'…</td></tr>';
   });
   h+='</tbody></table></div></div>';
-  if(window.Z_CLOSURES.length<(window.Z_TOTAL||0)) h+='<div style="text-align:center;margin:12px 0"><button class="tb-btn" data-lx-click="lxClotPlus()">Charger plus ('+(window.Z_TOTAL-window.Z_CLOSURES.length)+' restante(s))</button></div>';
+  if(window.Z_CLOSURES.length<(window.Z_TOTAL||0)) h+='<div style="text-align:center;margin:12px 0"><button class="tb-btn" data-lx-click="lxClotPlus()">Charger plus ('+lxPl(window.Z_TOTAL-window.Z_CLOSURES.length,'restante')+')</button></div>';
   return h;
 }
 
@@ -3671,13 +3681,13 @@ function rLegalPage(){
   // Conformité : ne plus afficher de coches vertes codées en dur. Renvoyer vers la page vérifiée.
   h+='<div class="card" style="margin-top:16px"><h3>Conformité</h3>';
   h+='<div style="font-size:14px;color:var(--text2);line-height:1.8">L\'état de conformité <strong>NF525 et RGPD</strong> n\'est pas affiché ici en statique : il est calculé en temps réel (triggers d\'inaltérabilité, archivage, RLS…) sur la page dédiée.</div>';
-  h+='<button class="tb-btn" style="margin-top:12px" data-lx-click="nav(\'qualite\',\'nf525\')">État NF525 vérifié →</button> <button class="tb-btn" style="margin-top:12px" data-lx-click="nav(\'qualite\',\'rgpd\')">🇪🇺 RGPD & purges →</button>';
+  h+='<button class="tb-btn" style="margin-top:12px" data-lx-click="nav(\'qualite\',\'nf525\')">État NF525 vérifié</button> <button class="tb-btn" style="margin-top:12px" data-lx-click="nav(\'qualite\',\'rgpd\')">RGPD & purges</button>';
   h+='<div style="font-size:12px;color:var(--text3);margin-top:12px;line-height:1.6">Rappel : Luxyra fonctionne avec une <strong>attestation individuelle de l’éditeur</strong>, prévue à l’article 286, I, 3° bis du Code général des impôts. Aucune certification par un organisme n’a été demandée.</div>';
   h+='</div>';
   return h;
 }
 function rSystemPage(){
-  var h='<div class="topbar"><h1>Système <span>État services</span> <button class="tb-btn" data-lx-click="loadSystemHealth()" style="margin-left:12px">⟳ Rafraîchir</button></h1></div>';
+  var h='<div class="topbar"><h1>Système <span>État des services</span> <button class="tb-btn" data-lx-click="loadSystemHealth()" style="margin-left:12px">'+lxIc('relire')+'Actualiser</button></h1></div>';
   h+='<div id="systemHealthBox"><div style="padding:30px;text-align:center;color:var(--text3)">Chargement…</div></div>';
   setTimeout(loadSystemHealth, 50);
   return h;
@@ -3711,10 +3721,10 @@ async function loadSystemHealth(){
 
     // Mapping pour affichage en français
     var serviceLabels = {
-      supabase_db: { name:'Supabase DB', sub: (SUPABASE_URL||'').replace('https://','').slice(0,30) },
-      stripe_api: { name:'Stripe API', sub: 'Paiements (mode ' + _stripeMode + ')' },
-      brevo_api: { name:'Brevo API', sub:'API joignable (envois non vérifiés en temps réel)' },
-      cloudflare_worker: { name:'Cloudflare Worker', sub:'Routeur HTTP luxyra.fr (/health)' }
+      supabase_db: { name:'Base de données', sub: (SUPABASE_URL||'').replace('https://','').slice(0,30) },
+      stripe_api: { name:'Stripe', sub: 'Paiements (mode ' + _stripeMode + ')' },
+      brevo_api: { name:'Brevo', sub:'Service joignable (les envois ne sont pas vérifiés en temps réel)' },
+      cloudflare_worker: { name:'Routage du site', sub:'Adresse luxyra.fr' }
     };
 
     function statusBadge(st){
@@ -3745,12 +3755,12 @@ async function loadSystemHealth(){
     var chatOn = !!window.CHAT_SUB;
     html += '<div class="kpi"><div class="kpi-label">Realtime chat</div>';
     html += '<div class="kpi-value" style="color:'+(chatOn?'var(--green)':'var(--text3)')+';font-size:20px">'+(chatOn?'✓ Actif':'○ Inactif')+'</div>';
-    html += '<div class="kpi-sub">WebSocket Supabase</div></div>';
+    html += '<div class="kpi-sub">Liaison permanente avec la base</div></div>';
     html += '</div>';
 
     html += '<div style="margin-top:14px;padding:10px 14px;background:rgba(212,168,67,.06);border:1px solid rgba(212,168,67,.2);border-radius:8px;font-size:12px;color:var(--text3)">';
     html += 'État vérifié automatiquement toutes les 30 minutes. ';
-    html += 'Cliquer <strong>⟳ Rafraîchir</strong> pour relire l\'état actuel.';
+    html += 'Cliquer <strong>'+lxIc('relire')+'Actualiser</strong> pour relire l\'état actuel.';
     html += '</div>';
 
     box.innerHTML = html;
@@ -3860,7 +3870,7 @@ function asLignes(L){
 }
 function asExport(selection){
   var L=selection?asSelection():asFiltrer();
-  var cols=["Nom","Ville","CP","Adresse","Email","Téléphone","SIRET","Forme","Gérant","Forfait","Offert","Statut","Fin essai","Étape","Étiquettes","Rappel","Clients","Collaborateurs","Tickets 30 j","CA 30 j","Dernier ticket","Crédits SMS","Créé le"];
+  var cols=["Nom","Ville","CP","Adresse","E-mail","Téléphone","SIRET","Forme","Gérant","Forfait","Offert","Statut","Fin essai","Étape","Étiquettes","Rappel","Clients","Collaborateurs","Tickets 30 j","CA 30 j","Dernier ticket","Crédits SMS","Créé le"];
   var q=lxCsv;
   var rows=[cols.map(q).join(";")];
   L.forEach(function(s){ var su=asSuivi(s.id), hh=_salonHealthOf(s.id)||{};
@@ -3925,7 +3935,7 @@ function emApercuConfirmer(html, n){
     f.innerHTML='<div class="mbox large" style="padding:0;display:flex;flex-direction:column;overflow:hidden">'
       +'<div style="padding:16px 18px 10px"><div class="lx-fen-t" style="margin:0"><h2>Aperçu de l’e-mail</h2></div><div style="font-size:12px;color:var(--text2);margin-top:2px">Tel qu’il sera reçu. {nom} et {prenom} sont remplacés par ceux du premier établissement de la sélection.</div></div>'
       +'<div data-r="vue" style="overflow:auto;flex:1;border-top:1px solid var(--border);border-bottom:1px solid var(--border)"></div>'
-      +'<div style="display:flex;gap:10px;padding:12px 18px"><button type="button" data-r="non" class="dp-btn" style="flex:1">Annuler</button><button type="button" data-r="oui" class="tb-btn primary" style="flex:2">Envoyer à '+n+' établissement(s)</button></div></div>';
+      +'<div style="display:flex;gap:10px;padding:12px 18px"><button type="button" data-r="non" class="dp-btn" style="flex:1">Annuler</button><button type="button" data-r="oui" class="tb-btn primary" style="flex:2">Envoyer à '+lxPl(n,'établissement')+'</button></div></div>';
     f.querySelector('[data-r="vue"]').innerHTML=html;
     var finir=function(v){ document.removeEventListener("keydown",touche,true); f.remove(); resolve(v); };
     var touche=function(e){ if(e.key==="Escape"){ e.preventDefault(); e.stopPropagation(); finir(false); } };
@@ -3944,7 +3954,7 @@ async function emEnvoyerUn(charge){
     var r; try{ r=await fetch("/api/email/custom",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+(await lxAdminJeton())},body:JSON.stringify(charge)}); }catch(e){ return {ok:false,raison:"réponse non reçue, à vérifier"}; }
     var j=await r.json().catch(function(){return null;});
     if(r.ok&&j&&j.success===true) return {ok:true}; // 27/12/2026 (M2) : le serveur répond 200 avec success:false quand l'envoi est refusé
-    if(r.status!==429||k>=4) return {ok:false,raison:String((j&&j.error)||(r.ok?"envoi non confirmé par le serveur, à vérifier":"erreur "+r.status)).slice(0,120)};
+    if(r.status!==429||k>=4) return {ok:false,raison:String((j&&j.error)||(r.ok?"envoi non confirmé, à vérifier":"erreur "+r.status)).slice(0,120)};
     await new Promise(function(f){ setTimeout(f,21000); });
   }
 }
@@ -3967,7 +3977,7 @@ async function _asGroupe(action){
   var L=asSelection(); if(!L.length) return;
   if(action==="email"){
     var mod=await emChoisirModele(); if(mod===false) return;
-    var sujet=(await lxSaisie("Objet de l'email ("+L.length+" établissement(s)) :",mod?mod.sujet:"")); if(!sujet) return;
+    var sujet=(await lxSaisie("Objet de l’e-mail ("+lxPl(L.length,"établissement")+") :",mod?mod.sujet:"")); if(!sujet) return;
     var corps=mod?((await lxConfirm("Envoyer le modèle « "+mod.nom+" » tel quel ?\n\n"+mod.corps.slice(0,400)))?mod.corps:null):(await lxSaisie("Message ({nom} = nom de l’établissement, {prenom} = prénom du gérant).\nMise en forme, une par ligne : « - » liste · « ! » encadré · « @ » pastille sous le titre · [Texte du bouton](https://…) · **gras**.\nLa signature « Alexandre, fondateur de Luxyra » est ajoutée automatiquement.","",{multiligne:true,titre:"Message"})); if(!corps) return;
     var _ex=L[0]||{}, _txEx=corps.replace(/\{nom\}/g,_ex.nom||"").replace(/\{prenom\}/g,_ex.gerantPrenom||"");
     if(!(await emApercuConfirmer(saMailLuxyra(sujet,_txEx), L.length))) return;
@@ -3985,26 +3995,26 @@ async function _asGroupe(action){
     }
     var nonT=L.slice(ok+ko); window._GRP=null; asGroupeAvance(0); // arrêté avant la fin
     await lxJournal("EMAIL_GROUPE",{cible:"salons:"+L.length,details:{sujet:sujet,envoyes:ok,echecs:ko,arretes:nonT.length,salons:okN.slice(0,50),non_envoyes:koN.slice(0,30)},apres:{envoyes:okI,non_envoyes:koI.concat(nonT.map(function(x){return x.id;}))}}); // 27/12/2026 (M2) : « salons » = réellement envoyés
-    (await lxAlert(""+ok+" envoyé(s)"+(ko?", "+ko+" échec(s)\n\n"+koN.slice(0,30).join(", "):"")+(nonT.length?"\n\nEnvoi arrêté : "+nonT.length+" établissement(s) non traité(s) : "+nonT.slice(0,30).map(function(x){return x.nom||x.id;}).join(", ")+(nonT.length>30?"…":"")+".":""))); return;
+    (await lxAlert(""+lxPl(ok,"envoyé")+(ko?", "+lxPl(ko,"échec")+"\n\n"+koN.slice(0,30).join(", "):"")+(nonT.length?"\n\nEnvoi arrêté : "+lxPl(nonT.length,"établissement non traité","établissements non traités")+" : "+nonT.slice(0,30).map(function(x){return x.nom||x.id;}).join(", ")+(nonT.length>30?"…":"")+".":""))); return;
   }
   if(action==="sms"){
-    var n=await lxChoix("Combien de SMS ajouter à chacun des "+L.length+" établissement(s) ?",[[20,"20 SMS"],[50,"50 SMS"],[100,"100 SMS"],[250,"250 SMS"],[500,"500 SMS"]],{titre:"Offrir des SMS"}); if(!(n>0&&n<=5000)) return;
+    var n=await lxChoix("Combien de SMS ajouter à chacun des "+lxPl(L.length,"établissement")+" ?",[[20,"20 SMS"],[50,"50 SMS"],[100,"100 SMS"],[250,"250 SMS"],[500,"500 SMS"]],{titre:"Offrir des SMS"}); if(!(n>0&&n<=5000)) return;
     var motif=(await lxSaisie("Motif (gardé dans l'historique) :","Geste commercial")); if(motif===null) return;
     // 31/10 (lot D) : les échecs ne sont plus passés sous silence
     window._GRP={titre:"Ajout des SMS",fait:0,total:L.length}; asGroupeAvance(0);
     var okS=0, koS=[]; for(var k=0;k<L.length&&!window._GRP.arret;k++){ asGroupeAvance(k); var _v=null; try{ _v=await smsMouvement(L[k].id,n,motif,true); }catch(_e){ _v=null; } if(_v===null||_v===undefined||_v===false) koS.push(L[k].nom||L[k].id); else okS++; }
     var nonS=L.slice(okS+koS.length); window._GRP=null; asGroupeAvance(0);
-    (await lxAlert("+"+n+" SMS ajoutés à "+okS+" établissement(s)"+(koS.length?"\n\nNon ajoutés ("+koS.length+") : "+koS.slice(0,30).join(", ")+(koS.length>30?"…":""):"")+(nonS.length?"\n\nArrêté avant la fin, rien ajouté à : "+nonS.slice(0,30).map(function(x){return x.nom||x.id;}).join(", ")+(nonS.length>30?"…":""):""))); if(typeof loadData==="function") loadData(); return;
+    (await lxAlert("+"+n+" SMS ajoutés à "+lxPl(okS,"établissement")+(koS.length?"\n\nNon ajoutés ("+koS.length+") : "+koS.slice(0,30).join(", ")+(koS.length>30?"…":""):"")+(nonS.length?"\n\nArrêté avant la fin, rien ajouté à : "+nonS.slice(0,30).map(function(x){return x.nom||x.id;}).join(", ")+(nonS.length>30?"…":""):""))); if(typeof loadData==="function") loadData(); return;
   }
   if(action==="essai"){
     var jours=await lxChoix("Prolonger l'essai de combien de jours ? (établissements en essai uniquement)",[[3,"3 jours"],[7,"7 jours"],[14,"14 jours"],[30,"30 jours"]],{titre:"Prolonger l’essai"}); if(!(jours>0&&jours<=90)) return;
     var nb=0, koE=[], horsEssai=0; for(var m=0;m<L.length;m++){ var x=L[m]; if(x.status!=="trial"){ horsEssai++; continue; } var d=new Date(Math.max(Date.now(), new Date(x.trialEnd||Date.now()).getTime())); d.setDate(d.getDate()+jours);
       var _rg=await _sb.rpc("admin_salon_maj",{p_id:x.id,p_patch:{trial_end:d.toISOString()},p_action:"TRIAL_EXTEND",p_details:"+"+jours+" j (action groupée)"}); if(_rg.error||!_rg.data){ koE.push((x.nom||x.id)+(_rg.error?" ("+String(_rg.error.message||"").slice(0,60)+")":"")); continue; } nb++;
       try{ await _sb.from("admin_notes_salons").insert({salon_id:x.id,type:"autre",note:"Essai prolongé de "+jours+" j (jusqu'au "+d.toLocaleDateString("fr-FR")+")",auteur:"admin"}); }catch(e){} }
-    (await lxAlert("Essai prolongé pour "+nb+" établissement(s)"+(horsEssai?"\n("+horsEssai+" hors essai, ignoré(s))":"")+(koE.length?"\n\nÉchec ("+koE.length+") : "+koE.slice(0,20).join(" ; "):""))); if(typeof loadData==="function") loadData(); return;
+    (await lxAlert("Essai prolongé pour "+lxPl(nb,"établissement")+(horsEssai?"\n("+horsEssai+" hors essai, ignoré(s))":"")+(koE.length?"\n\nÉchec ("+koE.length+") : "+koE.slice(0,20).join(" ; "):""))); if(typeof loadData==="function") loadData(); return;
   }
   if(action==="etape"){
-    var e=await lxChoix("Nouvelle étape pour "+L.length+" établissement(s) :",Object.keys(ETAPES).map(function(k){return [k,ETAPES[k]];}),{titre:"Étape de suivi"}); if(!e) return;
+    var e=await lxChoix("Nouvelle étape pour "+lxPl(L.length,"établissement")+" :",Object.keys(ETAPES).map(function(k){return [k,ETAPES[k]];}),{titre:"Étape de suivi"}); if(!e) return;
     var koP=[]; for(var p=0;p<L.length;p++) if(!(await asSauverSuivi(L[p].id,{etape:e},true))) koP.push(L[p].nom||L[p].id);
     asRafraichir(); await asGroupeBilan(L.length,koP); return;
   }
@@ -4042,7 +4052,7 @@ async function asChargerNotes(id){
   var r=await _sb.from("admin_notes_salons").select("*").eq("salon_id",id).order("cree_le",{ascending:false}).limit(100);
   if(r.error){ el.innerHTML=lxErreurLecture("échanges notés","asChargerNotes('"+saJs(id)+"')",r.error); return; }
   var ic={note:"📝",appel:"📞",email:"✉️",rdv:"🤝",autre:"•"};
-  el.innerHTML=(r.data||[]).length?(r.data||[]).map(function(n){return '<div style="padding:6px 0;border-top:1px solid var(--border)"><span style="color:var(--text3)">'+new Date(n.cree_le).toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit"})+'</span> '+(ic[n.type]||"•")+' '+saEsc(n.note)+'</div>';}).join(""):'<i>Aucun échange noté</i>';
+  el.innerHTML=(r.data||[]).length?(r.data||[]).map(function(n){return '<div style="padding:6px 0;border-top:1px solid var(--border)"><span style="color:var(--text3)">'+lxFmtParis(n.cree_le,true)+'</span> '+(ic[n.type]||"•")+' '+saEsc(n.note)+'</div>';}).join(""):'<i>Aucun échange noté</i>';
 }
 async function asAjouterNote(id){
   var i=document.getElementById("asNote-"+id), t=document.getElementById("asNoteType-"+id); var v=(i&&i.value||"").trim(); if(!v) return;
@@ -4337,7 +4347,7 @@ document.addEventListener('keydown',function(e){
 async function lxFermerSalon(id){
   var s=gSalon(id); if(!s||!_online) return;
   if(s.fermeLe){ (await lxAlert("Déjà fermé le "+new Date(s.fermeLe).toLocaleDateString("fr-FR"))); return; }
-  if(!(await lxConfirm("FERMER DÉFINITIVEMENT « "+s.nom+" » ?\n\n• Page publique et présence dans la recherche retirées\n• Réservations en ligne à venir annulées (sans message aux clients)\n• Fiches clients anonymisées\n• Accès de l'équipe coupés ; le gérant garde l'accès en lecture seule (Mode archives)\n\nCONSERVÉ 6 ANS : tickets, clôtures, signatures, journal, archives, factures.\n\nAction irréversible. Continuer ?",{titre:"Fermer définitivement",ok:"Fermer définitivement",danger:true}))) return;
+  if(!(await lxConfirm("Fermer définitivement « "+s.nom+" » ?\n\n• Page publique et présence dans la recherche retirées\n• Réservations en ligne à venir annulées (sans message aux clients)\n• Fiches clients anonymisées\n• Accès de l'équipe coupés ; le gérant garde l'accès en lecture seule (Mode archives)\n\nConservés 6 ans : tickets, clôtures, signatures, journal, archives, factures.\n\nAction irréversible. Continuer ?",{titre:"Fermer définitivement",ok:"Fermer définitivement",danger:true}))) return;
   var motif=(await lxSaisie("Motif de la fermeture (obligatoire) :\nex. « cessation d'activité », « compte de démonstration »"));
   if(!motif||motif.trim().length<3){ (await lxAlert("Motif obligatoire : fermeture annulée.")); return; }
   var word=(await lxSaisie("Pour confirmer, tapez exactement le nom de l'établissement :\n\n"+s.nom));
@@ -4346,7 +4356,7 @@ async function lxFermerSalon(id){
   if(r.error){ (await lxAlert(""+r.error.message+"\n\nRien n'a été modifié.")); return; }
   var d=r.data||{};
   if(!d.ok){ (await lxAlert(""+(d.err||"Fermeture refusée")+"\n\nRien n'a été modifié.")); return; }
-  (await lxAlert("« "+s.nom+" » est fermé définitivement.\n\n"+(d.clientes_anonymisees||0)+" fiche(s) client(s) anonymisée(s)\n"+(d.rdv_annules||0)+" réservation(s) à venir annulée(s)\n"+(d.operateurs_desactives||0)+" accès équipe coupé(s)\n\nDonnées de caisse conservées 6 ans."));
+  (await lxAlert("« "+s.nom+" » est fermé définitivement.\n\n"+lxPl(d.clientes_anonymisees||0,"fiche client anonymisée")+"\n"+lxPl(d.rdv_annules||0,"réservation à venir annulée","réservations à venir annulées")+"\n"+lxPl(d.operateurs_desactives||0,"accès équipe coupé","accès équipe coupés")+"\n\nDonnées de caisse conservées 6 ans."));
   await loadData(); render(); openD(id);
 }
 
@@ -4359,7 +4369,7 @@ async function lxSuspendre(id){
     etat=await lxPrelevementEtat(id); ouvertes=etat.factures_ouvertes||[];
     var ch=await lxChoix("« "+s.nom+" » a un abonnement en cours. Que faire du prélèvement pendant la suspension ?",[["pause","Suspendre et mettre le prélèvement en pause (conseillé)"],["non","Suspendre seulement : le prélèvement continue"]],{titre:"Suspendre le compte"});
     if(ch===null) return; pause=(ch==="pause");
-    suites.push(pause?"Le prélèvement est mis en pause : les prochaines factures de l’abonnement sont annulées jusqu’à la réactivation, pas reportées.":"Le prélèvement de l’abonnement CONTINUE : l’établissement paiera sans avoir accès à l’application.");
+    suites.push(pause?"Le prélèvement est mis en pause : les prochaines factures de l’abonnement sont annulées jusqu’à la réactivation, pas reportées.":"Le prélèvement de l’abonnement continue : l’établissement paiera sans avoir accès à l’application.");
     // 27/12/2026 (M4) : la pause ne concerne pas une facture déjà émise, que Stripe continue de présenter
     var liste=ouvertes.map(function(f){ return f.numero+" ("+saE(f.montant)+")"; }).join(", "), plu=ouvertes.length>1;
     if(ouvertes.length){
@@ -4422,13 +4432,13 @@ async function lxReactiver(id){
   if(s.stripeSub){
     // 27/12/2026 (M1) : abonnement terminé chez Stripe : réactiver donnerait un accès gratuit sans limite
     var ep=await lxPrelevementEtat(id);
-    if(ep.statut==="canceled"&&!lxOffreEnCours(s)){ (await lxAlert("L’abonnement de « "+s.nom+" » est résilié chez Stripe : le réactiver donnerait un accès gratuit sans limite.\n\nPour lui rendre l’accès, offrez un forfait avec une durée (onglet Abonnement). Il pourra ensuite se réabonner.")); lxFicheAbonnement(id); return; }
+    if(ep.statut==="canceled"&&!lxOffreEnCours(s)){ (await lxAlert("L’abonnement de « "+s.nom+" » est résilié chez Stripe : le réactiver donnerait un accès gratuit sans limite.\n\nPour lui rendre l’accès, offrez un forfait avec une durée (rubrique Abonnement). Il pourra ensuite se réabonner.")); lxFicheAbonnement(id); return; }
     if(!(await lxConfirm("Réactiver le compte de « "+s.nom+" » ?\n\nL’accès à l’application est rendu. "+(lxOffreEnCours(s)?"Son plan offert reste en place"+(s.freeUntil?" jusqu’au "+fmtD(s.freeUntil):"")+" : pas de prélèvement d’ici là.":"Si le prélèvement de l’abonnement était en pause, il reprend."),{titre:"Réactiver le compte",ok:"Réactiver"}))) return;
   } else if(lxOffreEnCours(s)){
     if(!(await lxConfirm("Réactiver le compte de « "+s.nom+" » ?\n\nPlan offert "+(s.freeUntil?"jusqu’au "+fmtD(s.freeUntil):"sans limite de durée")+", sans abonnement.",{titre:"Réactiver le compte",ok:"Réactiver"}))) return;
   } else {
     var ch=[]; if(s.trialEnd&&new Date(s.trialEnd)>new Date()) ch.push(["reste","Reprendre l’essai jusqu’au "+fmtD(s.trialEnd)]);
-    ch.push([7,"Rouvrir l’essai pour 7 jours"],[14,"Rouvrir l’essai pour 14 jours"],[30,"Rouvrir l’essai pour 30 jours"],["offert","Offrir un forfait (durée à choisir dans l’onglet Abonnement)"]);
+    ch.push([7,"Rouvrir l’essai pour 7 jours"],[14,"Rouvrir l’essai pour 14 jours"],[30,"Rouvrir l’essai pour 30 jours"],["offert","Offrir un forfait (durée à choisir dans la rubrique Abonnement)"]);
     var v=await lxChoix("« "+s.nom+" » n’a pas d’abonnement"+(s.trialEnd&&new Date(s.trialEnd)<new Date()?" et son essai est terminé depuis le "+fmtD(s.trialEnd):"")+".\n\nComment lui rendre l’accès ?",ch,{titre:"Réactiver le compte"});
     if(v===null) return;
     if(v==="offert"){ window._asOngletCourant="abonnement"; openD(id); var cx=document.getElementById("dpFree"); if(cx){ cx.checked=true; cx.scrollIntoView({block:"center"}); } toast("Choisissez le forfait et la durée, puis enregistrez."); return; }
@@ -4453,7 +4463,7 @@ async function actS(id,act){
   }
   else if(act==="plan"){var np=s.plan==="essential"?"pro":"essential";if(!(await lxConfirm("Changer le plan de "+s.nom+" en "+np.toUpperCase()+" ?")))return;await saMaj("salons",{plan:np},id,["plan"],"PLAN_CHANGE",(s.plan||"")+" -> "+np);(await lxAlert("Plan changé en "+np));}
   else if(act==="reset"){var _rr=await _sb.auth.resetPasswordForEmail(s.email);if(_rr&&_rr.error){(await lxAlert("Envoi impossible : "+_rr.error.message));return;}await saJournal(id,"RESET_PASSWORD_LINK","Lien envoyé à l’adresse du compte de l’établissement");(await lxAlert("Lien de réinitialisation envoyé à "+s.email));return;}
-  else if(act==="delete"){ (await lxAlert("La suppression d’un établissement n’est plus possible depuis le panel.\n\nFermez-le (zone sensible) : la purge automatique du serveur supprime ensuite ses données selon les durées légales.")); return; }
+  else if(act==="delete"){ (await lxAlert("La suppression d’un établissement n’est plus possible depuis le panneau.\n\nFermez-le (zone sensible) : la purge automatique supprime ensuite ses données selon les durées légales.")); return; }
   }catch(eA){ (await lxAlert("Action non appliquée : "+(eA&&eA.message||eA))); return; }
   await loadData();render();if(act!=="delete")openD(id);
 }
@@ -4510,26 +4520,26 @@ function closeMod(){ var a=document.getElementById("lxModalArea"); if(a){ a.inne
 
 // ===== INSCRIPTIONS =====
 function rInscriptions(){
-  var h='<div class="topbar"><h1>Inscriptions <span>'+INSCRIPTIONS.length+' comptes créés</span></h1></div>'+lxListeErreur("inscriptions","inscriptions");
-  if(!INSCRIPTIONS.length)return window._LECT.inscriptions?h:h+'<div class="card" style="text-align:center;padding:40px"><div style="font-size:26px;margin-bottom:12px">📝</div><div style="color:var(--text3)">Aucune inscription. Les nouvelles inscriptions apparaîtront ici automatiquement.</div></div>';
-  h+='<div class="table-wrap"><div class="table-header"><div class="table-title">Inscriptions (auto-enregistrées à la création du compte)</div></div>';
-  h+='<div style="overflow-x:auto"><table><tr><th>Date</th><th>Établissement</th><th>Gérant</th><th>Email</th><th>Tél</th><th>Ville</th><th>Métier</th><th>Forme jur.</th><th>Contrat</th></tr>';
+  var h='<div class="topbar"><h1>Inscriptions <span>'+lxPl(INSCRIPTIONS.length,'compte créé')+'</span></h1></div>'+lxListeErreur("inscriptions","inscriptions");
+  if(!INSCRIPTIONS.length)return window._LECT.inscriptions?h:h+lxVide('Aucune inscription. Les nouvelles inscriptions apparaîtront ici automatiquement.');
+  h+='<div class="table-wrap"><div class="table-header"><div class="table-title">Enregistrées automatiquement à la création du compte</div></div>';
+  h+='<div style="overflow-x:auto"><table><tr><th>Date</th><th>Établissement</th><th>Gérant</th><th>E-mail</th><th>Téléphone</th><th>Ville</th><th>Métier</th><th>Forme juridique</th><th>Contrat</th></tr>';
   INSCRIPTIONS.forEach(function(ins){
-    var dt=ins.created_at?new Date(ins.created_at).toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit"}):"—";
+    var dt=ins.created_at?lxFmtParis(ins.created_at,true):"—";
     h+='<tr>';
-    h+='<td style="font-size:12px;font-family:var(--mono);white-space:nowrap">'+dt+'</td>';
+    h+='<td style="font-size:12px;min-width:86px">'+dt+'</td>';
     h+='<td style="font-weight:700">'+saEsc(ins.nom_salon||"—")+'</td>';
     h+='<td>'+saEsc(ins.gerant||"—")+'</td>';
-    h+='<td><a href="mailto:'+saEsc(ins.email||"")+'" style="color:var(--gold)">'+saEsc(ins.email||"—")+'</a></td>';
+    h+='<td><a class="lx-lien" href="mailto:'+saEsc(ins.email||"")+'">'+saEsc(ins.email||"—")+'</a></td>';
     h+='<td>'+saEsc(ins.telephone||"—")+'</td>';
     h+='<td>'+saEsc(ins.ville||"—")+'</td>';
-    h+='<td>'+saEsc(ins.metier||"—")+'</td>';
+    h+='<td>'+saEsc(lxMetier(ins.metier))+'</td>';
     h+='<td>'+saEsc(ins.forme_juridique||"—")+'</td>';
     h+='<td>';
     // 2026-10-15 : même source que la fiche du salon -> si le journal n'a pas l'empreinte, on prend la signature enregistrée sur le salon
     if(!ins.contrat_hash && ins.salon_id && typeof SALONS!=="undefined"){ try{ var _sS=SALONS.find(function(x){return x.id===ins.salon_id;}); var _sg=_sS&&(typeof _sS.contratSignature==="string"?JSON.parse(_sS.contratSignature):_sS.contratSignature); if(_sg&&_sg.contrat_hash){ ins.contrat_hash=_sg.contrat_hash; } }catch(_eSg){} }
     if(ins.contrat_hash){
-      h+='<span style="color:var(--green);font-size:12px;font-weight:700;cursor:pointer" data-a="'+saEsc(JSON.stringify([ins.contrat_hash||"",ins.gerant||"",ins.nom_salon||"",ins.email||"",ins.created_at||""]))+'" data-lx-click="lxContratHash(this)" title="Cliquer pour voir le hash">Signé</span>';
+      h+='<button type="button" class="lx-lien" style="color:var(--green)" data-a="'+saEsc(JSON.stringify([ins.contrat_hash||"",ins.gerant||"",ins.nom_salon||"",ins.email||"",ins.created_at||""]))+'" data-lx-click="lxContratHash(this)" title="Voir l’empreinte du contrat signé">Signé</button>';
     }else{
       h+='<span style="color:var(--orange);font-size:12px">Non signé</span>';
     }
@@ -4545,21 +4555,21 @@ function rInscriptions(){
     if(docsPending.length){
       h+='<div style="font-size:14px;color:var(--gold);font-weight:700;margin-bottom:8px">'+docsPending.length+' en attente de vérification</div>';
       docsPending.forEach(function(s){
-        h+='<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border)">';
+        h+='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--border)">';
         h+='<div><strong>'+saEsc(s.nom)+'</strong> <span style="font-size:12px;color:var(--text3)">'+saEsc(s.ville)+'</span></div>';
         h+='<div style="display:flex;gap:6px">';
-        if(s.docKbis)h+='<a href="#" data-lx-click="lxOuvrirDoc(\''+saJs(s.docKbis)+'\');return false" style="padding:4px 10px;border-radius:6px;background:rgba(45,154,94,.1);color:var(--green);font-size:12px;font-weight:700;text-decoration:none">Kbis</a>';
-        if(s.docId)h+='<a href="#" data-lx-click="lxOuvrirDoc(\''+saJs(s.docId)+'\');return false" style="padding:4px 10px;border-radius:6px;background:rgba(45,154,94,.1);color:var(--green);font-size:12px;font-weight:700;text-decoration:none">Pièce ID</a>';
-        h+='<button class="td-btn" data-lx-click="verifSalon(&#39;'+s.id+'&#39;,&#39;verified&#39;)" title="Valider">✅</button>';
+        if(s.docKbis)h+='<button type="button" class="tb-btn" data-lx-click="lxOuvrirDoc(\''+saJs(s.docKbis)+'\')">Kbis</button>';
+        if(s.docId)h+='<button type="button" class="tb-btn" data-lx-click="lxOuvrirDoc(\''+saJs(s.docId)+'\')">Pièce d’identité</button>';
+        h+='<button type="button" class="tb-btn primary" data-lx-click="verifSalon(&#39;'+s.id+'&#39;,&#39;verified&#39;)">Valider</button>';
         h+='</div></div>';
       });
     }
     if(docsNeeded.length){
-      h+='<div style="font-size:14px;color:var(--orange);font-weight:700;margin:12px 0 8px">'+docsNeeded.length+' abonné(s) sans documents</div>';
+      h+='<div style="font-size:14px;color:var(--orange);font-weight:700;margin:12px 0 8px">'+lxPl(docsNeeded.length,'abonné')+' sans documents</div>';
       docsNeeded.forEach(function(s){
         h+='<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);font-size:14px">';
-        h+='<span><strong>'+saEsc(s.nom)+'</strong> — '+saEsc(s.email)+'</span>';
-        h+='<span style="color:var(--orange);font-size:12px">'+(s.docKbis?'Kbis':'Kbis')+' '+((s.docId||s.docIdSupprimeLe)?'ID':'ID')+'</span>';
+        h+='<span><strong>'+saEsc(s.nom)+'</strong> · '+saEsc(s.email)+'</span>';
+        h+='<span style="color:var(--orange);font-size:12px">'+[s.docKbis?'':'Kbis',(s.docId||s.docIdSupprimeLe)?'':'pièce d’identité'].filter(Boolean).join(' et ')+' à recevoir'+'</span>';
         h+='</div>';
       });
     }
@@ -4569,15 +4579,15 @@ function rInscriptions(){
 }
 
 function showContratHash(hash,gerant,salon,email,date){
-  var d=date?new Date(date).toLocaleString("fr-FR"):"—";
-  lxAlert("PREUVE DE SIGNATURE DU CONTRAT\n\nSignataire : "+gerant+"\nÉtablissement : "+salon+"\nEmail : "+email+"\nDate : "+d+"\n\nHash SHA-256 :\n"+hash);
+  var d=date?lxFmtParis(date,true):"—";
+  lxAlert("Signataire : "+gerant+"\nÉtablissement : "+salon+"\nE-mail : "+email+"\nDate : "+d+"\n\nEmpreinte du contrat :\n"+hash,{titre:"Preuve de signature du contrat"});
 }
 
 // 03/11/2026 : conditions particulières du contrat (admin seulement, tracé dans le journal admin). Une modification
 // redemande la signature à l'établissement (bandeau dans l'appli), car elles font partie du texte signé.
 async function admConditionsParticulieres(salonId){
   var s=SALONS.find(function(x){return x.id===salonId;}); if(!s){ lxAlert("Établissement introuvable"); return; }
-  var v=await lxSaisie("Conditions particulières du contrat de « "+(s.nom||"")+" ».\nElles s’ajoutent au contrat et font partie du texte signé : après une modification, l’établissement devra signer à nouveau (bandeau dans son appli).\nLaisser vide pour les retirer.", s.conditionsParticulieres||"", {multiligne:true, titre:"Conditions particulières"});
+  var v=await lxSaisie("Conditions particulières du contrat de « "+(s.nom||"")+" ».\nElles s’ajoutent au contrat et font partie du texte signé : après une modification, l’établissement devra signer à nouveau (bandeau dans son application).\nLaisser vide pour les retirer.", s.conditionsParticulieres||"", {multiligne:true, titre:"Conditions particulières"});
   if(v===null) return; v=String(v).trim().slice(0,2000);
   if(v===String(s.conditionsParticulieres||"").trim()) return;
   var r=await _sb.rpc("admin_salon_maj",{p_id:salonId,p_patch:{conditions_particulieres:v||null},p_action:"CONDITIONS_PARTICULIERES",p_details:v?"Conditions particulières modifiées":"Conditions particulières retirées"});
@@ -4625,23 +4635,23 @@ function showSalonContrat(salonId){
 
 // ===== DEMANDES =====
 function rDemandes(){
-  var h='<div class="topbar"><h1>Demandes d’essai <span>'+DEMANDES.length+'</span></h1></div>'+lxListeErreur("demandes","demandes d’essai");
-  if(!DEMANDES.length)return window._LECT.demandes?h:h+'<div class="card" style="text-align:center;padding:40px"><div style="font-size:26px;margin-bottom:12px">📩</div><div style="color:var(--text3)">Aucune demande. Les demandes du formulaire luxyra.fr apparaîtront ici.</div></div>';
-  h+='<div class="table-wrap"><div class="table-header"><div class="table-title">Depuis le site vitrine</div></div><div style="overflow-x:auto"><table><tr><th>Date</th><th>Établissement</th><th>Contact</th><th>Email</th><th>Tél</th><th>Ville</th><th>Métier</th><th>Plan</th><th>Statut</th><th>Actions</th></tr>';
+  var h='<div class="topbar"><h1>Demandes d’essai <span>'+lxPl(DEMANDES.length,'demande')+'</span></h1></div>'+lxListeErreur("demandes","demandes d’essai");
+  if(!DEMANDES.length)return window._LECT.demandes?h:h+lxVide('Aucune demande. Les demandes du formulaire luxyra.fr apparaîtront ici.');
+  h+='<div class="table-wrap"><div class="table-header"><div class="table-title">Depuis le site vitrine</div></div><div style="overflow-x:auto"><table><tr><th>Date</th><th>Établissement</th><th>Contact</th><th>E-mail</th><th>Téléphone</th><th>Ville</th><th>Métier</th><th>Forfait</th><th>Statut</th><th></th></tr>';
   DEMANDES.forEach(function(d){
-    var dt=d.created_at?new Date(d.created_at).toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"—";
-    var stC=d.status==="new"?"var(--gold)":d.status==="contacted"?"var(--blue)":"var(--green)";
+    var dt=d.created_at?lxFmtParis(d.created_at,true):"—";
+    var stC=d.status==="new"?"gold":d.status==="contacted"?"blue":"green";
     var stL=d.status==="new"?"Nouveau":d.status==="contacted"?"Contacté":"Traité";
-    h+='<tr'+(d.status==="new"?' style="font-weight:600"':'')+'><td style="font-size:12px;font-family:var(--mono)">'+dt+'</td>';
+    h+='<tr'+(d.status==="new"?' style="font-weight:600"':'')+'><td style="font-size:12px;min-width:86px">'+dt+'</td>';
     h+='<td>'+saEsc(d.nom_salon||d.nom_etablissement||"—")+'</td><td>'+saEsc(d.nom_contact||"—")+'</td>';
-    h+='<td><a href="mailto:'+saEsc(d.email||"")+'">'+saEsc(d.email||"—")+'</a></td>';
-    h+='<td>'+saEsc(d.telephone||"—")+'</td><td>'+saEsc(d.ville||"—")+'</td><td>'+saEsc(d.metier||"—")+'</td><td>'+saEsc(d.plan||"—")+'</td>';
-    h+='<td><span style="color:'+stC+';font-size:12px;font-weight:700">'+saEsc(stL)+'</span></td>';
+    h+='<td><a class="lx-lien" href="mailto:'+saEsc(d.email||"")+'">'+saEsc(d.email||"—")+'</a></td>';
+    h+='<td>'+saEsc(d.telephone||"—")+'</td><td>'+saEsc(d.ville||"—")+'</td><td>'+saEsc(lxMetier(d.metier))+'</td><td>'+saEsc(SA_FORFAIT[d.plan]||d.plan||"—")+'</td>';
+    h+='<td><span class="badge badge-'+stC+'">'+saEsc(stL)+'</span></td>';
     h+='<td><div class="td-actions">';
-    if(d.status==="new")h+='<button class="td-btn" data-lx-click="updDem(&#39;'+d.id+'&#39;,&#39;contacted&#39;)" title="Contacté">📞</button>';
-    if(d.status!=="done")h+='<button class="td-btn" data-lx-click="updDem(&#39;'+d.id+'&#39;,&#39;done&#39;)" title="Traité">✅</button>';
-    h+='<button class="td-btn" data-lx-click="createFromDem(&#39;'+d.id+'&#39;)" title="Envoyer un lien d’inscription" aria-label="Envoyer un lien d’inscription">✉️</button>';
-    h+='<button class="td-btn danger" data-lx-click="delDem(&#39;'+d.id+'&#39;)" title="Supprimer">🗑️</button>';
+    if(d.status==="new")h+=lxTd('updDem(&#39;'+d.id+'&#39;,&#39;contacted&#39;)','tel','Contacté','Marquer comme contacté');
+    if(d.status!=="done")h+=lxTd('updDem(&#39;'+d.id+'&#39;,&#39;done&#39;)','valide','Traité','Marquer comme traité');
+    h+=lxTd('createFromDem(&#39;'+d.id+'&#39;)','mail','Lien','Envoyer un lien d’inscription');
+    h+=lxTd('delDem(&#39;'+d.id+'&#39;)','corbeille','Supprimer','Supprimer cette demande',true);
     h+='</div></td></tr>';
   });
   h+='</table></div></div>';return h;
@@ -4769,71 +4779,52 @@ function toast(msg, type){
 }
 
 function rMigrations(){
-  var h='<div class="topbar" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px"><h1 style="margin:0">Migrations <span>'+MIGRATIONS.length+'</span></h1>';
-  h+='<button class="tb-btn" data-lx-click="lxTestMigrationPush()">Tester push notification</button>';
+  var h='<div class="topbar"><h1>Migrations <span>'+lxPl(MIGRATIONS.length,'demande')+'</span></h1>';
+  h+='<button class="tb-btn" data-lx-click="lxTestMigrationPush()">Tester la notification</button>';
   h+='</div>'+lxListeErreur("migrations","demandes de migration");
-  if(!MIGRATIONS.length)return window._LECT.migrations?h:h+'<div class="card" style="text-align:center;padding:40px"><div style="font-size:26px;margin-bottom:12px">📥</div><div style="color:var(--text3)">Aucune demande de migration. Les demandes du formulaire <strong>/migration</strong> et de l\'app salon (Settings → Migration) apparaîtront ici.</div></div>';
+  if(!MIGRATIONS.length)return window._LECT.migrations?h:h+lxVide('Aucune demande de migration. Les demandes du formulaire public et de l’application (Paramètres, Migration) apparaîtront ici.');
 
   // Stats compactes
   var counts={new:0,contacted:0,in_progress:0,completed:0,cancelled:0};
   MIGRATIONS.forEach(function(m){if(counts[m.status]!==undefined)counts[m.status]++;});
-  h+='<div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap">';
-  h+='<div class="card" style="flex:1;min-width:120px;padding:14px"><div style="font-size:12px;color:var(--text3)">Nouvelles</div><div style="font-size:20px;font-weight:700;color:var(--gold)">'+counts.new+'</div></div>';
-  h+='<div class="card" style="flex:1;min-width:120px;padding:14px"><div style="font-size:12px;color:var(--text3)">Contactés</div><div style="font-size:20px;font-weight:700;color:var(--blue)">'+counts.contacted+'</div></div>';
-  h+='<div class="card" style="flex:1;min-width:120px;padding:14px"><div style="font-size:12px;color:var(--text3)">En cours</div><div style="font-size:20px;font-weight:700;color:var(--orange)">'+counts.in_progress+'</div></div>';
-  h+='<div class="card" style="flex:1;min-width:120px;padding:14px"><div style="font-size:12px;color:var(--text3)">Complétées</div><div style="font-size:20px;font-weight:700;color:var(--green)">'+counts.completed+'</div></div>';
-  h+='</div>';
+  h+='<div class="kpi-row">'+[["Nouvelles",counts.new,"gold"],["Contactées",counts.contacted,"blue"],["En cours",counts.in_progress,"orange"],["Terminées",counts.completed,"green"]].map(function(x){ return '<div class="kpi"><div class="kpi-label">'+x[0]+'</div><div class="kpi-value" style="color:var(--'+x[2]+')">'+lxNb(x[1])+'</div></div>'; }).join('')+'</div>';
 
   // Labels lisibles
-  var SOURCE_LABELS={"caisse-salon":"Caisse salon","reservation-online":"Plateforme résa","planning":"Planning/agenda","excel":"Excel/CSV","papier":"Papier","autre":"Autre"};
-  var STATUS_LABELS={"new":"Nouveau","contacted":"Contacté","in_progress":"En cours","completed":"Complété","cancelled":"Annulé"};
-  var STATUS_COLORS={"new":"var(--gold)","contacted":"var(--blue)","in_progress":"var(--orange)","completed":"var(--green)","cancelled":"var(--red)"};
-  var SCOPE_META={
-    clients:    {icon:"👤", label:"Fiche client"},
-    fiches_tech:{icon:"📋", label:"Fiches techniques"},
-    photos:     {icon:"📷", label:"Photos clients"},
-    rdvs:       {icon:"📅", label:"Historique RDV"},
-    archives:   {icon:"📚", label:"Anciennes factures (archive)"},
-    fidelite:   {icon:"⭐", label:"Programme fidélité"},
-    abos:       {icon:"💳", label:"Cartes abonnement"}
-  };
-  function renderScopeIcons(scope){
-    if(!scope || typeof scope!=="object") return '<span style="color:var(--text3);font-size:12px">—</span>';
-    var html='<div style="display:flex;gap:4px;flex-wrap:wrap">';
-    Object.keys(SCOPE_META).forEach(function(k){
-      var meta=SCOPE_META[k];
-      var on=!!scope[k];
-      html+='<span title="'+(on?"✓ ":"✗ ")+meta.label+'" style="display:inline-block;font-size:14px;line-height:1;padding:2px;'+(on?"":"opacity:.18;filter:grayscale(1)")+'">'+meta.icon+'</span>';
-    });
-    html+='</div>';
-    return html;
+  var SOURCE_LABELS={"caisse-salon":"Logiciel de caisse","reservation-online":"Plateforme de réservation","planning":"Agenda","excel":"Excel ou CSV","papier":"Papier","autre":"Autre"};
+  var STATUS_LABELS={"new":"Nouvelle","contacted":"Contactée","in_progress":"En cours","completed":"Terminée","cancelled":"Annulée"};
+  var STATUS_COLORS={"new":"gold","contacted":"blue","in_progress":"orange","completed":"green","cancelled":"red"};
+  var SCOPE_META={clients:"Fiches clients",fiches_tech:"Fiches techniques",photos:"Photos clients",rdvs:"Historique des rendez-vous",archives:"Anciennes factures",fidelite:"Programme de fidélité",abos:"Cartes d’abonnement"};
+  function renderScopeIcons(scope){ // éléments à reprendre, écrits en mots (les icônes grisées n'étaient pas lisibles)
+    if(!scope || typeof scope!=="object") return '—';
+    var L=Object.keys(SCOPE_META).filter(function(k){ return !!scope[k]; }).map(function(k){ return SCOPE_META[k]; });
+    return L.length?L.join(', '):'Rien de coché';
   }
 
   h+='<div class="table-wrap"><div class="table-header"><div class="table-title">Toutes les demandes</div></div><div style="overflow-x:auto"><table>';
-  h+='<tr><th>Date</th><th>Établissement</th><th>Source</th><th>Contact</th><th>Volume</th><th>Périmètre</th><th>Origine</th><th>Statut</th><th>Actions</th></tr>';
+  h+='<tr><th>Date</th><th>Établissement</th><th>Source</th><th>Contact</th><th>Volume</th><th>À reprendre</th><th>Origine</th><th>Statut</th><th></th></tr>';
   MIGRATIONS.forEach(function(m){
-    var dt=m.created_at?new Date(m.created_at).toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit"}):"—";
+    var dt=m.created_at?lxFmtParis(m.created_at,true):"—";
     var sourceLbl=(SOURCE_LABELS[m.source_type]||saEsc(m.source_type||"—"));
     if(m.source_software_name)sourceLbl+=' <span style="font-size:12px;color:var(--text3)">('+escHtml(m.source_software_name)+')</span>';
-    var stC=STATUS_COLORS[m.status]||"var(--text2)";
+    var stC=STATUS_COLORS[m.status]||"gris";
     var stL=STATUS_LABELS[m.status]||m.status;
-    var origin=m.salon_id?'<span title="Demande depuis l\'app (salon abonné, ID '+saEsc(m.salon_id)+')" style="color:var(--gold);font-size:12px;font-weight:700">App</span>':'<span title="Demande publique" style="color:var(--text3);font-size:12px">Public</span>';
+    var origin=m.salon_id?'<span title="Établissement inscrit, identifiant '+saEsc(m.salon_id)+'">Application</span>':'Formulaire public';
     h+='<tr'+(m.status==="new"?' style="font-weight:600"':'')+'>';
-    h+='<td style="font-size:12px;font-family:var(--mono);white-space:nowrap">'+dt+'</td>';
+    h+='<td style="font-size:12px;min-width:86px">'+dt+'</td>';
     h+='<td><div style="font-weight:600">'+escHtml(m.salon_name)+'</div></td>';
     h+='<td style="font-size:14px">'+sourceLbl+'</td>';
-    h+='<td style="font-size:12px"><a href="mailto:'+escHtml(m.email)+'" style="color:var(--gold)">'+escHtml(m.email)+'</a><br><a href="tel:'+escHtml(m.phone)+'" style="color:var(--text2)">'+escHtml(m.phone)+'</a></td>';
+    h+='<td style="font-size:12px"><a class="lx-lien" href="mailto:'+escHtml(m.email)+'">'+escHtml(m.email)+'</a><br><a class="lx-lien" href="tel:'+escHtml(m.phone)+'">'+escHtml(m.phone)+'</a></td>';
     h+='<td style="font-size:12px">'+escHtml(m.client_count_range||"—")+'</td>';
     h+='<td>'+renderScopeIcons(m.data_scope)+'</td>';
     h+='<td>'+origin+'</td>';
-    h+='<td><span style="color:'+stC+';font-size:12px;font-weight:700;white-space:nowrap">'+saEsc(stL)+'</span></td>';
-    h+='<td><div class="td-actions" style="flex-wrap:wrap;gap:4px">';
-    if(m.message)h+='<button class="td-btn" data-lx-click="showMigrationMessage(&#39;'+m.id+'&#39;)" title="Voir le message">💬</button>';
-    if(m.status==="new")h+='<button class="td-btn" data-lx-click="updMig(&#39;'+m.id+'&#39;,&#39;contacted&#39;)" title="Marquer contacté">📞</button>';
-    if(m.status==="new"||m.status==="contacted")h+='<button class="td-btn" data-lx-click="updMig(&#39;'+m.id+'&#39;,&#39;in_progress&#39;)" title="Démarrer migration">🔧</button>';
-    if(m.status!=="completed")h+='<button class="td-btn" data-lx-click="updMig(&#39;'+m.id+'&#39;,&#39;completed&#39;)" title="Marquer complété (retire l\'entrée du menu app de l’établissement)">✅</button>';
-    if(m.status!=="cancelled"&&m.status!=="completed")h+='<button class="td-btn" data-lx-click="updMig(&#39;'+m.id+'&#39;,&#39;cancelled&#39;)" title="Annuler">🚫</button>';
-    h+='<button class="td-btn danger" data-lx-click="delMig(&#39;'+m.id+'&#39;)" title="Supprimer">🗑️</button>';
+    h+='<td><span class="badge badge-'+stC+'">'+saEsc(stL)+'</span></td>';
+    h+='<td><div class="td-actions">';
+    if(m.message)h+=lxTd('showMigrationMessage(&#39;'+m.id+'&#39;)','bulle','Message','Voir le message');
+    if(m.status==="new")h+=lxTd('updMig(&#39;'+m.id+'&#39;,&#39;contacted&#39;)','tel','Contactée','Marquer comme contactée');
+    if(m.status==="new"||m.status==="contacted")h+=lxTd('updMig(&#39;'+m.id+'&#39;,&#39;in_progress&#39;)','outil','Démarrer','Démarrer la migration');
+    if(m.status!=="completed")h+=lxTd('updMig(&#39;'+m.id+'&#39;,&#39;completed&#39;)','valide','Terminer','Marquer comme terminée (retire « Migration » du menu de l’établissement)');
+    if(m.status!=="cancelled"&&m.status!=="completed")h+=lxTd('updMig(&#39;'+m.id+'&#39;,&#39;cancelled&#39;)','interdit','Annuler','Annuler la demande');
+    h+=lxTd('delMig(&#39;'+m.id+'&#39;)','corbeille','Supprimer','Supprimer cette demande',true);
     h+='</div></td></tr>';
   });
   h+='</table></div></div>';
@@ -4842,9 +4833,8 @@ function rMigrations(){
 
 function showMigrationMessage(id){
   var m=MIGRATIONS.find(function(x){return x.id===id;});if(!m)return;
-  var msgHtml=m.message?escHtml(m.message):"<em style='color:rgba(255,255,255,.4)'>Aucun message rédigé par le client</em>"; // 31/10 contre-audit : plus de balises réactivées
-  var html='<div style="text-align:left;font-size:14px;line-height:1.7;color:var(--text);background:rgba(0,0,0,.25);border:1px solid rgba(212,168,67,.15);border-radius:10px;padding:14px;white-space:pre-wrap;font-family:-apple-system,Segoe UI,sans-serif">'+msgHtml+'</div>'
-    +'<div style="margin-top:10px;font-size:12px;color:rgba(255,255,255,.4);text-align:center">— '+escHtml(m.salon_name)+' —</div>';
+  var msgHtml=m.message?escHtml(m.message):'Aucun message rédigé par le client'; // 31/10 contre-audit : plus de balises réactivées
+  var html='<div class="lx-info" style="background:var(--bg3);margin:0">'+msgHtml+'</div><div class="lx-mini" style="margin-top:10px">'+escHtml(m.salon_name)+'</div>';
   lxAdminAlert(html,{html:true,title:"Précisions"});
 }
 
@@ -4866,10 +4856,10 @@ async function updMig(id,st){
   if(!m){await lxAdminAlert("Demande introuvable",{title:"Erreur"});return;}
 
   var confirmCfg={
-    contacted:{title:"Contact effectué",okLabel:"Marquer contacté",msg:"Marquer cette demande comme CONTACTÉE ?\n\nC'est noté à des fins de suivi interne, l’établissement n'est pas notifié."},
-    in_progress:{title:"Démarrer migration",okLabel:"Démarrer",msg:"Démarrer la migration pour\n"+m.salon_name+" ?\n\nLe salon continue de voir « Migration en cours » dans son app."},
-    completed:{title:"Marquer complété",okLabel:"Compléter",msg:"Marquer la migration COMPLÉTÉE ?\n\n→ L'entrée « Migration » disparaît du menu Paramètres de l'app de l’établissement.\n→ L’établissement est notifié au prochain reload."},
-    cancelled:{title:"Annuler la demande",okLabel:"Annuler",danger:true,msg:"Annuler cette demande ?\n\n→ Le statut côté app de l’établissement est retiré.\n→ L’établissement pourra refaire une nouvelle demande."},
+    contacted:{title:"Contact effectué",okLabel:"Marquer contacté",msg:"Marquer cette demande comme contactée ?\n\nCette information sert à votre suivi : l’établissement n’est pas prévenu."},
+    in_progress:{title:"Démarrer la migration",okLabel:"Démarrer",msg:"Démarrer la migration pour\n"+m.salon_name+" ?\n\nL’établissement continue de voir « Migration en cours » dans son application."},
+    completed:{title:"Terminer la migration",okLabel:"Terminer",msg:"Marquer la migration comme terminée ?\n\n« Migration » disparaît du menu Paramètres de l’application de l’établissement, qui le verra à sa prochaine ouverture."},
+    cancelled:{title:"Annuler la demande",okLabel:"Annuler la demande",danger:true,msg:"Annuler cette demande ?\n\nLe statut est retiré de l’application de l’établissement, qui pourra refaire une demande."},
   };
   var c = confirmCfg[st];
   if(c){
@@ -4879,7 +4869,7 @@ async function updMig(id,st){
 
   try {
     var u1=await _sb.from("migration_requests").update({status:st,status_updated_at:new Date().toISOString()}).eq("id",id);
-    if(u1.error){await lxAdminAlert("Erreur update demande : "+u1.error.message,{title:"Échec"});return;}
+    if(u1.error){await lxAdminAlert("La demande n’a pas été modifiée : "+u1.error.message,{title:"Échec"});return;}
     lxJournal("MIGRATION_STATUT",{salon:m.salon_id||null,cible:"migration_requests:"+id,details:m.salon_name||"",avant:{status:m.status},apres:{status:st}});
 
     // Synchro config_json salon : completed → "completed" ; cancelled → null
@@ -4887,7 +4877,7 @@ async function updMig(id,st){
       var newCfgStatus = st==="completed" ? "completed" : null;
       var sync = await _migSyncSalonConfig(m.salon_id, newCfgStatus);
       if(!sync.ok){
-        await lxAdminAlert("Statut mis à jour mais sync salon échouée : "+sync.err,{title:"Sync partielle"});
+        await lxAdminAlert("Le statut est modifié ici, mais pas dans l’application de l’établissement : "+sync.err,{title:"Modification partielle"});
         await loadMigrations();render();
         return;
       }
@@ -4895,8 +4885,8 @@ async function updMig(id,st){
 
     var labels={
       contacted:{t:"Contact noté",b:"La demande est marquée comme contactée."},
-      in_progress:{t:"Migration démarrée",b:"L’établissement voit « Migration en cours » dans son app."},
-      completed:{t:"Migration complétée",b:"L'entrée « Migration » disparaît du menu Paramètres de l'app de l’établissement."},
+      in_progress:{t:"Migration démarrée",b:"L’établissement voit « Migration en cours » dans son application."},
+      completed:{t:"Migration terminée",b:"« Migration » disparaît du menu Paramètres de l’application de l’établissement."},
       cancelled:{t:"Demande annulée",b:"L’établissement peut refaire une nouvelle demande quand il le souhaite."},
     };
     var lbl=labels[st];
@@ -4919,7 +4909,7 @@ async function lxTestMigrationPush(){
       },
       body:JSON.stringify({
         event_type:"migration",
-        title:"Test push migration",
+        title:"📥 Test push migration",
         body:"Si tu vois ceci sur ton téléphone, le canal Migration est opérationnel ✓",
         url:"https://admin.luxyra.fr/?tab=salons&sub=migrations",
         target_user_id:_uid
@@ -4927,11 +4917,11 @@ async function lxTestMigrationPush(){
     });
     var j = await r.json();
     if(j.sent>0){
-      await lxAdminAlert(""+j.sent+" notification"+(j.sent>1?"s":"")+" envoyée"+(j.sent>1?"s":"")+" à votre/vos appareil"+(j.sent>1?"s":"")+".\n\nSi rien ne s'affiche dans les prochaines secondes :\n• Vérifiez que les notifications de luxyra.fr sont autorisées sur le téléphone\n• Vérifiez que le toggle 'events_migration' est ON\n• Vérifiez que le téléphone n'est pas en mode 'Ne pas déranger'",{title:"Push envoyé"});
+      await lxAdminAlert(""+j.sent+" notification"+(j.sent>1?"s":"")+" envoyée"+(j.sent>1?"s":"")+" à "+(j.sent>1?"vos appareils":"votre appareil")+".\n\nSi rien ne s'affiche dans les prochaines secondes :\n• Vérifiez que les notifications de luxyra.fr sont autorisées sur le téléphone\n• Vérifiez que « Migrations » est coché pour cet appareil dans les notifications\n• Vérifiez que le téléphone n'est pas en mode « Ne pas déranger »",{title:"Notification envoyée"});
     } else if(j.failed>0){
-      await lxAdminAlert("Aucune notification reçue. "+j.failed+" appareil"+(j.failed>1?"s ont":" a")+" échoué (sans doute expiré).\n\n→ Allez dans Croissance & réglages › Réglages & notifications pour réactiver vos appareils.",{title:"Échec d'envoi"});
+      await lxAdminAlert("Aucune notification reçue. "+j.failed+" appareil"+(j.failed>1?"s ont":" a")+" échoué (sans doute expiré).\n\nOuvrez Croissance & réglages, puis Réglages & notifications, pour réactiver vos appareils.",{title:"Échec d'envoi"});
     } else {
-      await lxAdminAlert("Aucun appareil souscrit pour les notifs Migration.\n\n→ Activez les notifications push depuis Croissance & réglages › Réglages & notifications.",{title:"Aucun appareil"});
+      await lxAdminAlert("Aucun appareil n’est inscrit aux notifications de migration.\n\nActivez-les dans Croissance & réglages, puis Réglages & notifications.",{title:"Aucun appareil"});
     }
   } catch(e){
     await lxAdminAlert("Erreur lors du test : "+e.message,{title:"Échec"});
@@ -4943,8 +4933,8 @@ async function delMig(id){
   var m=MIGRATIONS.find(function(x){return x.id===id;});
   if(!m){await lxAdminAlert("Demande introuvable",{title:"Erreur"});return;}
 
-  var msg = "Supprimer définitivement la demande de\n"+m.salon_name+" ?\n\nAction irréversible — la trace en historique est perdue.";
-  if(m.salon_id) msg += "\n\nLe statut « Migration en cours » sera également retiré de l'app de l’établissement (si présent).";
+  var msg = "Supprimer définitivement la demande de\n"+m.salon_name+" ?\n\nCette action est irréversible : la demande disparaît de l’historique.";
+  if(m.salon_id) msg += "\n\nLe statut « Migration en cours » sera aussi retiré de l’application de l’établissement, s’il y est.";
   var ok = await lxAdminConfirm(msg,{title:"Suppression définitive",okLabel:"Supprimer",danger:true});
   if(!ok)return;
 
@@ -4953,12 +4943,12 @@ async function delMig(id){
     if(m.salon_id){
       var sync = await _migSyncSalonConfig(m.salon_id, null);
       if(!sync.ok){
-        var keepGoing = await lxAdminConfirm("Erreur sync salon : "+sync.err+"\n\nSupprimer quand même la demande ?",{title:"Sync échouée",okLabel:"Supprimer quand même",danger:true});
+        var keepGoing = await lxAdminConfirm("L’application de l’établissement n’a pas été mise à jour : "+sync.err+"\n\nSupprimer quand même la demande ?",{title:"Mise à jour impossible",okLabel:"Supprimer quand même",danger:true});
         if(!keepGoing)return;
       }
     }
     var d=await _sb.from("migration_requests").delete().eq("id",id);
-    if(d.error){await lxAdminAlert("Erreur suppression : "+d.error.message,{title:"Échec"});return;}
+    if(d.error){await lxAdminAlert("La demande n’a pas été supprimée : "+d.error.message,{title:"Échec"});return;}
     lxJournal("MIGRATION_SUPPRIMEE",{salon:m.salon_id||null,cible:"migration_requests:"+id,avant:{salon_name:m.salon_name,status:m.status}});
     await loadMigrations();render();
     await lxAdminAlert("La demande a été supprimée définitivement.",{title:"Suppression effectuée"});
@@ -5027,7 +5017,7 @@ function lxCroissanceReelle(){
   (SALONS||[]).forEach(function(s){ if(!s.created) return; var k=lxMoisParis(s.created); if(idx[k]===undefined) return; mois[idx[k]].ins++; if(mrrOf(s)>0) mois[idx[k]].pay++; });
   var max=Math.max(1,Math.max.apply(null,mois.map(function(m){return m.ins;})));
   var h='';
-  mois.forEach(function(m){ h+='<div class="chart-bar-row"><div class="chart-bar-label">'+saEsc(m.l)+'</div><div class="chart-bar-track"><div class="chart-bar-fill" style="width:'+Math.max(m.ins?6:0,Math.round(m.ins*100/max))+'%;background:linear-gradient(90deg,var(--gold),var(--green))">'+(m.ins?saEsc(m.ins)+' inscrit(s)':'')+'</div></div><div class="chart-bar-val" style="width:110px">'+saEsc(m.pay)+' payant(s)</div></div>'; });
+  mois.forEach(function(m){ h+='<div class="chart-bar-row"><div class="chart-bar-label">'+saEsc(m.l)+'</div><div class="chart-bar-track"><div class="chart-bar-fill" style="width:'+Math.max(m.ins?6:0,Math.round(m.ins*100/max))+'%;background:linear-gradient(90deg,var(--gold),var(--green))">'+(m.ins?lxPl(m.ins,'inscrit'):'')+'</div></div><div class="chart-bar-val" style="width:110px">'+lxPl(m.pay,'payant')+'</div></div>'; });
   var hist=window._mrrHist||{}, ks=Object.keys(hist).sort(), vals=ks.map(function(k){return Number(hist[k])||0;});
   var nz=vals.filter(function(v){return v>0;}).length;
   if(ks.length>=3 && nz>=2){
@@ -5036,7 +5026,7 @@ function lxCroissanceReelle(){
   } else {
     h+='<div style="font-size:12px;color:var(--text3);margin-top:10px">Pas encore de projection : il faut au moins 2 relevés mensuels avec un revenu (aujourd\'hui : '+saEsc(nz)+'). La tendance s\'affichera automatiquement.</div>';
   }
-  h+='<div style="font-size:12px;color:var(--text3);margin-top:4px">« payant(s) » = établissements inscrits ce mois-là qui paient aujourd\'hui.</div>';
+  h+='<div style="font-size:12px;color:var(--text3);margin-top:4px">« Payants » : établissements inscrits ce mois-là qui paient aujourd’hui.</div>';
   return h;
 }
 // ===== CHURN & MOUVEMENTS DE MRR (axe 3) =====
@@ -5070,9 +5060,9 @@ async function lxLoadMrrMovements(){
     function row(lbl,val,col){ return '<div class="chart-bar-row"><div class="chart-bar-label">'+lbl+'</div><div class="chart-bar-val" style="color:'+col+';font-family:var(--mono)">'+(val>=0?'+':'')+fmtM(val)+'</div></div>'; }
     var html='<div style="font-size:12px;color:var(--text3);margin-bottom:10px">'+_ymLabel(prev.snapshot_month)+' → '+_ymLabel(cur.snapshot_month)+'</div>';
     html+=row('Nouveau',mNew,'var(--green)');
-    html+=row('Expansion',mExp,'var(--green)');
-    html+=row('Contraction',-mContr,'var(--orange)');
-    html+=row('Churn',-mChurn,'var(--red)');
+    html+=row('Hausse de forfait',mExp,'var(--green)');
+    html+=row('Baisse de forfait',-mContr,'var(--orange)');
+    html+=row('Départs',-mChurn,'var(--red)');
     html+='<div style="border-top:1px solid var(--border);margin-top:8px;padding-top:8px">'+row('= Variation nette',net,net>=0?'var(--gold)':'var(--red)')+'</div>';
     html+='<div style="font-size:12px;color:var(--text2);margin-top:12px">Taux de départ : <strong style="color:'+(churnRate>5?'var(--red)':'var(--green)')+'">'+String(churnRate).replace('.',',')+' %</strong> <span style="color:var(--text3)">('+nChurn+' / '+payStart+' établissements payants en début de période)</span></div>';
     box.innerHTML=html;
@@ -5084,7 +5074,7 @@ async function lxLoadMrrMovements(){
 // SMS — GESTION PRO (2026-10-09) : tableau de bord, par salon, réglages
 // ============================================================
 window._smsOnglet = window._smsOnglet || "dash";
-var SMS_CTX = {rappel_24h:"Rappels 24 h",rappel_2h:"Rappels 2 h",confirmation_rdv:"Confirmations RDV",confirmation_rdv_groupe:"Confirmations (groupe)",campagne:"Campagnes",custom:"Messages manuels",anniversaire:"Anniversaires",autre:"Autres"};
+var SMS_CTX = {rappel_24h:"Rappels 24 h",rappel_2h:"Rappels 2 h",confirmation_rdv:"Confirmations de rendez-vous",confirmation_rdv_groupe:"Confirmations (groupe)",campagne:"Campagnes",custom:"Messages manuels",anniversaire:"Anniversaires",autre:"Autres"};
 function rSMS(){
   var t=window._smsOnglet;
   var h='<div style="display:flex;gap:6px;margin-bottom:14px">'+[["dash","Tableau de bord"],["salons","Par établissement"],["reglages","Réglages & packs"]].map(function(o){return '<button class="tf-btn'+(t===o[0]?' active':'')+'" data-lx-click="lxPoserRendre(\'_smsOnglet\',\''+saJs(o[0])+'\')">'+o[1]+'</button>';}).join("")+'</div>';
@@ -5107,11 +5097,11 @@ function smsVueDash(d){
   var cout=C.cout!=null?smsFactures*C.cout:null, packs=d.packs_mois||{};
   var bas=(d.salons||[]).filter(function(s){return (s.plan==="pro") && s.credits<C.seuil;});
   var h='<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">';
-  h+=saCarte("SMS facturés ce mois",smsFactures,ceMois.brevo+" message(s) · + "+ceMois.natif+" via téléphone (gratuits)"+(Number(cm.rembourses)?" · "+cm.rembourses+" rendu(s) après échec":""));
+  h+=saCarte("SMS facturés ce mois",smsFactures,lxPl(ceMois.brevo,"message")+" · + "+ceMois.natif+" via téléphone (gratuits)"+(Number(cm.rembourses)?" · "+lxPl(cm.rembourses,"rendu")+" après échec":""));
   h+=saCarte("Coût Brevo du mois",cout!=null?saE(cout):"?",C.cout!=null?"à "+C.cout.toLocaleString("fr-FR")+" € / SMS":"coût unitaire à renseigner (Réglages)");
-  h+=saCarte("Packs vendus ce mois",saE(packs.eur||0),(packs.nb||0)+" pack(s) · "+(packs.sms||0)+" SMS","var(--gold)");
+  h+=saCarte("Packs vendus ce mois",saE(packs.eur||0),lxPl(packs.nb||0,"pack")+" · "+(packs.sms||0)+" SMS","var(--gold)");
   h+=saCarte("Marge brute du mois",cout!=null?saE((packs.eur||0)-cout):"?","packs vendus − coût Brevo",cout!=null&&((packs.eur||0)-cout)<0?"var(--red)":"var(--green)");
-  h+=saCarte("Salons Pro sous "+C.seuil+" SMS",bas.length,bas.map(function(s){return saEsc(s.nom)+" ("+saEsc(s.credits)+")";}).join(", ")||"aucun",bas.length?"var(--orange)":null);
+  h+=saCarte("Établissements Pro sous "+C.seuil+" SMS",bas.length,bas.map(function(s){return saEsc(s.nom)+" ("+saEsc(s.credits)+")";}).join(", ")||"aucun",bas.length?"var(--orange)":null);
   h+='</div>';
   // 2026-10-15 : crédits restants du compte Brevo Luxyra face aux crédits vendus aux établissements
   h+='<div class="card" style="margin-bottom:14px"><h3>Crédits Brevo</h3><div id="brevoCredits" style="font-size:14px;color:var(--text2)">Chargement…</div></div>';
@@ -5120,7 +5110,7 @@ function smsVueDash(d){
   var lv=d.livraison_30j||{}, rap=null; try{ rap=d.rapprochement?JSON.parse(d.rapprochement):null; }catch(e){}
   h+='<div class="card" style="margin-bottom:14px"><h3>Distribution (30 derniers jours)</h3><div style="display:flex;gap:14px;flex-wrap:wrap;font-size:14px;margin-top:6px">'
     +'<span>Livrés : <b>'+saEsc(lv.livre||0)+'</b></span><span>Envoyés (accusé en attente) : <b>'+((lv.envoye||0)+(lv.en_attente||0))+'</b></span><span style="color:'+((lv.echec||0)?'var(--red)':'inherit')+'">Non distribués : <b>'+saEsc(lv.echec||0)+'</b></span><span>↩️ Crédits rendus aux établissements : <b>'+saEsc(d.rembourses_30j||0)+'</b></span></div>';
-  if(rap) h+='<div style="font-size:12px;color:var(--text2);margin-top:8px">Contrôle du '+saEsc(rap.jour)+' : Luxyra '+saEsc(rap.luxyra)+' envoi(s) · Brevo '+(rap.brevo==null?'?':saEsc(rap.brevo))+(rap.brevo!=null&&rap.brevo!==rap.luxyra?' <b style="color:var(--orange)">écart</b>':' ✓')+(rap.soldeBrevo!=null?' · solde du compte Brevo Luxyra : <b style="color:'+(rap.soldeBrevo<200?'var(--red)':'inherit')+'">'+saEsc(rap.soldeBrevo)+'</b> crédits':'')+'</div>';
+  if(rap) h+='<div style="font-size:12px;color:var(--text2);margin-top:8px">Contrôle du '+saEsc(rap.jour)+' : Luxyra '+lxPl(rap.luxyra,'envoi')+' · Brevo '+(rap.brevo==null?'?':saEsc(rap.brevo))+(rap.brevo!=null&&rap.brevo!==rap.luxyra?' <b style="color:var(--orange)">écart</b>':' ✓')+(rap.soldeBrevo!=null?' · solde du compte Brevo Luxyra : <b style="color:'+(rap.soldeBrevo<200?'var(--red)':'inherit')+'">'+saEsc(rap.soldeBrevo)+'</b> crédits':'')+'</div>';
   else h+='<div style="font-size:12px;color:var(--text3);margin-top:8px">Le contrôle Luxyra ↔ Brevo tourne chaque matin vers 10 h (premier résultat demain).</div>';
   h+='</div>';
   // Revenus SMS sur 12 mois : ventes de packs (Stripe) face au coût Brevo
@@ -5159,7 +5149,7 @@ async function smsChargerRevenus(d){
   });
   var mT=C.cout!=null?T.eur-T.cout:null;
   h+='<tr style="font-weight:900"><td>Total</td><td>'+T.nb+'</td><td>'+saE(T.eur)+'</td><td>'+T.sms+'</td><td>'+(C.cout!=null?saE(T.cout):'?')+'</td><td style="color:'+(mT==null?'inherit':mT<0?'var(--red)':'var(--green)')+'">'+(mT!=null?saE(mT):'?')+'</td></tr></table></div>';
-  h+='<div style="font-size:12px;color:var(--text3);margin-top:6px">Encaissé = montant payé par les établissements pour les packs (Stripe). Coût = SMS facturés × '+(C.cout!=null?C.cout.toLocaleString("fr-FR")+' €':'coût unitaire à renseigner dans Réglages')+'. Les 30 SMS inclus chaque mois dans le forfait Pro sont comptés dans le coût mais payés par l\'abonnement, d\'où une marge des packs parfois négative. ≈ : mois antérieurs au comptage exact.</div>';
+  h+='<div style="font-size:12px;color:var(--text3);margin-top:6px">Encaissé = montant payé par les établissements pour les packs (Stripe). Coût = SMS facturés × '+(C.cout!=null?C.cout.toLocaleString("fr-FR")+' €':'coût unitaire à renseigner dans Réglages')+'. Les 30 SMS inclus chaque mois dans le forfait Pro sont comptés dans le coût mais payés par l\'abonnement, d’où une marge des packs parfois négative. « Environ » : mois antérieurs au comptage exact.</div>';
   el.innerHTML=h;
 }
 // ===== CRÉDITS BREVO (2026-10-15) =====
@@ -5197,7 +5187,7 @@ function brevoRendu(){
   h+='<div style="display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 10px">';
   h+=saCarte("Crédits SMS Brevo",credits==null?"?":saEsc(nf(credits)),credits==null?"aucun plan « sms » renvoyé par Brevo":"solde du compte Brevo Luxyra");
   h+=saCarte("≈ SMS France",smsFr==null?"?":"≈ "+saEsc(nf(smsFr)),"crédits ÷ "+saEsc(C.ratio.toLocaleString("fr-FR"))+" (estimation)",smsFr==null?null:bas?"var(--red)":"var(--green)");
-  h+=saCarte("Crédits vendus aux établissements",saEsc(nf(vendus)),nbSal+" établissement(s) avec un solde > 0","var(--gold)");
+  h+=saCarte("Crédits vendus aux établissements",saEsc(nf(vendus)),lxPl(nbSal,"établissement")+" avec un solde > 0","var(--gold)");
   h+=saCarte("Crédits Brevo disponibles − vendus",smsFr==null?"?":saEsc((smsFr-vendus>=0?"+":"")+nf(smsFr-vendus))+" SMS",manque?"recharge Brevo à prévoir":"couverture suffisante",smsFr==null?null:manque?"var(--red)":"var(--green)");
   h+='</div>';
   if(bas||manque){
@@ -5206,15 +5196,15 @@ function brevoRendu(){
       +(manque?'Les établissements détiennent plus de crédits ('+saEsc(nf(vendus))+') que le compte Brevo ne peut en envoyer (≈ '+saEsc(nf(smsFr))+'). ':'')
       +'Recharger le compte Brevo.</div>';
   }
-  var T={free:"Gratuit",payAsYouGo:"Crédits email (pay as you go)",subscription:"Abonnement email",reseller:"Revendeur"};
+  var T={free:"Gratuit",payAsYouGo:"Crédits e-mail à la consommation",subscription:"Abonnement e-mail",reseller:"Revendeur"};
   var ep=d.emailPlans||[];
-  h+='<div style="font-size:12px;margin-bottom:6px"><b>Email / plan :</b> '+(ep.length?ep.map(function(p){
+  h+='<div style="font-size:12px;margin-bottom:6px"><b>Abonnement e-mail :</b> '+(ep.length?ep.map(function(p){
     return saEsc(T[p.type]||p.type)+' : <b>'+(p.credits==null?'?':saEsc(nf(p.credits)))+'</b>'+(p.creditsType?' <span style="color:var(--text3)">('+saEsc(p.creditsType)+')</span>':'')+(p.endDate?' <span style="color:var(--text3)">jusqu\'au '+saEsc(saD(p.endDate))+'</span>':'');
-  }).join(' · '):'<span style="color:var(--text3)">aucun plan email renvoyé</span>')+'</div>';
+  }).join(' · '):'<span style="color:var(--text3)">aucun abonnement e-mail indiqué</span>')+'</div>';
   var a=d.account||{};
   h+='<div style="font-size:12px;color:var(--text3)">Compte Brevo : '+saEsc(a.companyName||"—")+' · '+saEsc(a.email||"—")
     +' · relevé '+(d.fetchedAt?saEsc(new Date(d.fetchedAt).toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"})):'?')
-    +(d.cached?' (cache, il y a '+saEsc(d.ageSec)+' s)':'')+(d.stale?' <b style="color:var(--orange)">'+saEsc(d.warning||"valeurs anciennes")+'</b>':'')+' &nbsp;'+btn+'</div>';
+    +(d.cached?' (relevé il y a '+saEsc(d.ageSec)+' s)':'')+(d.stale?' <b style="color:var(--orange)">'+saEsc(d.warning||"valeurs anciennes")+'</b>':'')+' &nbsp;'+btn+'</div>';
   h+=brevoFormRatio(C);
   el.innerHTML=h;
 }
@@ -5244,12 +5234,12 @@ async function brevoSauverReglages(){
 }
 function smsVueSalons(d){
   var C=smsCfg();
-  var h='<div class="table-wrap"><div style="overflow-x:auto"><table><tr><th>Établissement</th><th>Solde</th><th>Ce mois</th><th>30 j</th><th>Dernier envoi</th><th>En attente</th><th>Mode</th><th>État</th><th>Actions</th></tr>';
+  var h='<div class="table-wrap"><div style="overflow-x:auto"><table><tr><th>Établissement</th><th>Solde</th><th>Ce mois</th><th>Sur 30 jours</th><th>Dernier envoi</th><th>En attente</th><th>Mode</th><th>État</th><th></th></tr>';
   (d.salons||[]).forEach(function(s){
     var bas=s.plan==="pro"&&s.credits<C.seuil;
     h+='<tr><td><b>'+saEsc(s.nom)+'</b><div style="font-size:12px;color:var(--text3)">'+saEsc(s.plan)+' · '+saEsc(s.status)+'</div></td>';
     h+='<td style="font-weight:800;color:'+(s.credits<=0?'var(--red)':bas?'var(--orange)':'var(--green)')+'">'+saEsc(s.credits)+'</td><td>'+saEsc(s.envoyes_mois)+'</td><td>'+saEsc(s.envoyes_30j)+'</td>';
-    h+='<td style="font-size:12px">'+(s.dernier_envoi?new Date(s.dernier_envoi).toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"—")+'</td>';
+    h+='<td style="font-size:12px">'+(s.dernier_envoi?lxFmtParis(s.dernier_envoi,true):"—")+'</td>';
     h+='<td>'+(s.en_attente?'<span title="SMS non envoyés faute de crédits" style="color:var(--orange)">'+saEsc(s.en_attente)+'</span>':'0')+'</td><td style="font-size:12px">'+(s.mode==="native"?"téléphone":"Brevo")+'</td>';
     h+='<td>'+(s.bloque?'<span style="color:var(--red);font-weight:700">Bloqué</span>':'<span style="color:var(--green)">Actif</span>')+'</td>';
     h+='<td><div style="display:flex;gap:4px;flex-wrap:wrap"><button class="dp-btn" data-lx-click="smsAjuster(\''+saJs(s.id)+'\',1)">+ SMS</button><button class="dp-btn" data-lx-click="smsAjuster(\''+saJs(s.id)+'\',-1)">− SMS</button><button class="dp-btn" data-lx-click="smsHistorique(\''+saJs(s.id)+'\')">Historique</button><button class="dp-btn" style="font-size:12px;padding:3px 7px;color:'+(s.bloque?'var(--green)':'var(--red)')+'" data-lx-click="smsBloquer(\''+saJs(s.id)+'\','+(!s.bloque)+')">'+(s.bloque?'Débloquer':'Bloquer')+'</button></div></td></tr>';
@@ -5274,16 +5264,16 @@ async function smsHistorique(id,nom){
   if(nom==null){ var _sx=(window._smsStats&&window._smsStats.salons||[]).filter(function(x){return x.id===id;})[0]||gSalon(id); nom=_sx?_sx.nom:""; }
   var r=await _sb.from("sms_mouvements").select("*").eq("salon_id",id).order("cree_le",{ascending:false}).limit(100);
   if(r.error){ (await lxAlert("L’historique des crédits SMS n’a pas pu être lu. Réessayez dans un instant.")); return; }
-  var T={achat_pack:"Achat pack",bonus:"Bonus",ajout_admin:"Ajout admin",retrait_admin:"Retrait admin"};
-  var L=(r.data||[]).map(function(x){return new Date(x.cree_le).toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit"})+"  "+(T[x.type]||x.type)+"  "+(x.delta>0?"+":"")+x.delta+" → solde "+(x.solde_apres==null?"?":x.solde_apres)+(x.montant_eur?"  ("+Number(x.montant_eur).toFixed(2)+" €)":"")+(x.motif?"  — "+x.motif:"");});
+  var T={achat_pack:"Achat pack",bonus:"Bonus",ajout_admin:"Ajout manuel",retrait_admin:"Retrait manuel"};
+  var L=(r.data||[]).map(function(x){return lxFmtParis(x.cree_le,true)+"  "+(T[x.type]||x.type)+"  "+(x.delta>0?"+":"")+x.delta+" → solde "+(x.solde_apres==null?"?":x.solde_apres)+(x.montant_eur?"  ("+Number(x.montant_eur).toFixed(2)+" €)":"")+(x.motif?"  — "+x.motif:"");});
   (await lxAlert("Historique des crédits SMS — "+nom+"\n\n"+(L.length?L.join("\n"):"Aucun mouvement enregistré (historique tenu depuis le 09/10/2026).")));
 }
 function smsFormReglages(){
   var c=window._appConfig||{};
-  var champs=[["sms_pack_100_eur","Prix pack 100 SMS (€)"],["sms_pack_250_eur","Prix pack 250 SMS (€)"],["sms_pack_500_eur","Prix pack 500 SMS (€)"],["sms_pack_1000_eur","Prix pack 1000 SMS (€)"],["sms_bonus_first_pay","SMS offerts au 1er paiement Pro"],["sms_price_ttc","Prix unitaire de référence (€)"],["sms_cost_brevo_eur","Coût réel Brevo par SMS (€)"],["sms_seuil_alerte","Seuil « solde bas » (SMS)"]];
+  var champs=[["sms_pack_100_eur","Prix pack 100 SMS (€)"],["sms_pack_250_eur","Prix pack 250 SMS (€)"],["sms_pack_500_eur","Prix pack 500 SMS (€)"],["sms_pack_1000_eur","Prix pack 1000 SMS (€)"],["sms_bonus_first_pay","SMS offerts au premier paiement Pro"],["sms_price_ttc","Prix unitaire de référence (€)"],["sms_cost_brevo_eur","Coût réel Brevo par SMS (€)"],["sms_seuil_alerte","Seuil « solde bas » (SMS)"]];
   var h='<div class="card" style="margin-bottom:14px"><h3>Réglages SMS</h3><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px">';
   champs.forEach(function(f){ var v=c[f[0]]; if(f[0]==="sms_seuil_alerte"&&v==null) v=20; h+='<div><label style="font-size:12px;color:var(--text2);display:block;margin-bottom:3px">'+f[1]+'</label><input id="smsC_'+f[0]+'" type="number" step="0.001" value="'+saEsc(v)+'" style="width:100%"></div>'; });
-  h+='</div><button class="tb-btn primary" style="margin-top:12px" data-lx-click="smsSauverReglages()">Enregistrer les réglages</button><div style="font-size:12px;color:var(--text3);margin-top:6px">Les nouveaux prix s\'appliquent immédiatement dans l\'app des établissements, sur le site et au paiement.</div></div>';
+  h+='</div><button class="tb-btn primary" style="margin-top:12px" data-lx-click="smsSauverReglages()">Enregistrer les réglages</button><div style="font-size:12px;color:var(--text3);margin-top:6px">Les nouveaux prix s\'appliquent immédiatement dans l’application des établissements, sur le site et au paiement.</div></div>';
   return h;
 }
 async function smsSauverReglages(){
@@ -5323,8 +5313,8 @@ function rSMSReglages(){
     ? '<div class="kpi-value">'+fmt3(brevoCost)+'</div><div class="kpi-sub">Saisi manuellement (factures Brevo)</div>'
     : '<div class="kpi-value" style="color:var(--orange)">non renseigné</div><div class="kpi-sub">À saisir : Croissance & réglages › Réglages & notifications › Avancé</div>';
   h+='<div class="kpi-row"><div class="kpi"><div class="kpi-label">Coût d\'achat / SMS (Brevo)</div>'+coutKpi+'</div>';
-  h+='<div class="kpi"><div class="kpi-label">Prix unitaire facturé</div><div class="kpi-value">'+fmt3(smsPriceSell)+'</div><div class="kpi-sub">Réf. hors pack (app_config)</div></div>';
-  h+='<div class="kpi"><div class="kpi-label">'+bonus+' SMS offerts</div><div class="kpi-value" style="color:var(--green)">1er paiement Pro</div><div class="kpi-sub">Bonus one-shot, mode LIVE</div></div></div>';
+  h+='<div class="kpi"><div class="kpi-label">Prix unitaire facturé</div><div class="kpi-value">'+fmt3(smsPriceSell)+'</div><div class="kpi-sub">Référence hors pack</div></div>';
+  h+='<div class="kpi"><div class="kpi-label">'+bonus+' SMS offerts</div><div class="kpi-value" style="color:var(--green)">Premier paiement Pro</div><div class="kpi-sub">Une seule fois, sur un paiement réel</div></div></div>';
   // Taux de charges réels (depuis app_config) pour calculer la marge NETTE.
   var urssaf = Number(cfg.urssaf_services_pct != null ? cfg.urssaf_services_pct : 21.2)/100; // revente SMS = prestation de services
   var cfp = 0.002; // contribution formation pro (prestations BIC)
@@ -5349,7 +5339,7 @@ function rSMSReglages(){
   });
   h+='<div style="margin-top:10px;font-size:12px;color:var(--text3)">Net = prix encaissé − coût Brevo − frais Stripe ('+(sfp*100)+'% + '+fmtM(sff)+') − charges sociales ('+(urssaf*100).toFixed(1)+'% URSSAF + 0,2% CFP). Tarifs et coût Brevo modifiables dans Croissance & réglages › Réglages & notifications › Avancé : constantes business.</div>';
   h+='<div style="margin-top:14px;padding:12px;border-radius:10px;border:1px solid var(--border);background:var(--bg3)">';
-  h+='<div style="font-size:14px;font-weight:600;margin-bottom:4px">Pack 1000 SMS — '+(pack1000On?'<span style="color:var(--green)">activé pour les établissements</span>':'<span style="color:var(--orange)">désactivé</span>')+'</div>';
+  h+='<div style="font-size:14px;font-weight:600;margin-bottom:4px">Pack 1 000 SMS — '+(pack1000On?'<span style="color:var(--green)">activé pour les établissements</span>':'<span style="color:var(--orange)">désactivé</span>')+'</div>';
   h+='<div style="font-size:12px;color:var(--text3);margin-bottom:8px">Propose (ou retire) le pack de 1 000 SMS dans l’application des établissements.</div>';
   h+='<button class="tb-btn" data-lx-click="lxToggle1000('+(pack1000On?'false':'true')+')">'+(pack1000On?'Désactiver le Pack 1000':'Activer le Pack 1000')+'</button>';
   h+='</div></div>';
@@ -5371,7 +5361,7 @@ function rSMSReglages(){
   }
   h+='</div>';
 
-  h+='<div class="card"><h3>Configuration envoi</h3><div style="font-size:14px;color:var(--text2);line-height:1.8"><div>Fournisseur SMS : Brevo (selon variable d\'environnement Supabase)</div><div>Rappels automatiques : 24h et 2h avant le RDV (si activés par l’établissement)</div><div>Campagnes : anniversaires, inactifs, promotions</div></div></div>';
+  h+='<div class="card"><h3>Envoi des SMS</h3><div style="font-size:14px;color:var(--text2);line-height:1.8"><div>Fournisseur : Brevo</div><div>Rappels automatiques : 24 h et 2 h avant le rendez-vous (s’ils sont activés par l’établissement)</div><div>Campagnes : anniversaires, inactifs, promotions</div></div></div>';
   if(brevoCost!=null) setTimeout(function(){ if(typeof lxSmsSimul==='function') lxSmsSimul(); },60);
   return h;
 }
@@ -5383,7 +5373,7 @@ function lxSmsSimul(){
   var out=document.getElementById('simOut'), det=document.getElementById('simDetail');
   if(!out)return;
   var denom = 1 - s.sfp - s.charge - m/100;
-  if(q<=0 || denom<=0){ out.textContent='—'; if(det)det.innerHTML = denom<=0 ? '<span style="color:var(--red)">Marge cible trop élevée : impossible avec ces charges (max ≈ '+Math.floor((1-s.sfp-s.charge)*100)+'%).</span>' : ''; return; }
+  if(q<=0 || denom<=0){ out.textContent='—'; if(det)det.innerHTML = denom<=0 ? '<span style="color:var(--red)">Marge cible trop élevée : impossible avec ces charges (maximum environ '+Math.floor((1-s.sfp-s.charge)*100)+'%).</span>' : ''; return; }
   var price = (q*s.cost + s.sff) / denom;
   var brevo=q*s.cost, stripe=price*s.sfp+s.sff, charges=price*s.charge, net=price-brevo-stripe-charges;
   out.textContent = price.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+'€';
@@ -5391,7 +5381,7 @@ function lxSmsSimul(){
 }
 // Active/désactive le Pack 1000 côté salon (flag sms_pack_1000_enabled). Fusion pour ne rien écraser.
 async function lxToggle1000(on){
-  if(on && !(await lxConfirm("Activer le Pack 1000 SMS pour les établissements ?",{ok:"Activer"}))) return;
+  if(on && !(await lxConfirm("Activer le Pack 1 000 SMS pour les établissements ?",{ok:"Activer"}))) return;
   try{
     var r = await _sb.rpc('admin_config_maj',{p_cles:{sms_pack_1000_enabled: !!on}});
     if(r.error){ await lxAlert('Erreur, rien n\'a été modifié : '+r.error.message); return; }
@@ -5417,12 +5407,12 @@ function rSettings(){
   var _siret = _cfg.luxyra_siret_editeur || '910 928 464 00023';
   var _forme = _cfg.luxyra_forme_juridique || 'Micro-entrepreneur';
   h+='<div class="settings-card"><h3>Essai gratuit</h3><div class="sf-row"><div class="sf-label">Durée</div><div style="font-weight:700">'+saEsc(_trialDays)+' jours</div></div><div class="sf-row"><div class="sf-label">CB requise</div><div>'+_trialCb+'</div></div></div>';
-  h+='<div class="settings-card"><h3>Éditeur</h3><div class="sf-row"><div class="sf-label">Éditeur</div><div>Luxyra ('+saEsc(_forme)+')</div></div><div class="sf-row"><div class="sf-label">SIRET</div><div style="font-family:var(--mono);font-size:12px">'+saEsc(_siret)+'</div></div><div class="sf-row"><div class="sf-label">Email support</div><div>support@luxyra.fr</div></div><div class="sf-row"><div class="sf-label">Version app (commit déployé)</div><div id="appVersionLive" style="font-family:var(--mono);font-size:12px;color:var(--text3)">chargement…</div></div></div>';
+  h+='<div class="settings-card"><h3>Éditeur</h3><div class="sf-row"><div class="sf-label">Éditeur</div><div>Luxyra ('+saEsc(_forme)+')</div></div><div class="sf-row"><div class="sf-label">SIRET</div><div style="font-family:var(--mono);font-size:12px">'+saEsc(_siret)+'</div></div><div class="sf-row"><div class="sf-label">E-mail du support</div><div>support@luxyra.fr</div></div><div class="sf-row"><div class="sf-label">Version en ligne</div><div id="appVersionLive" style="font-family:var(--mono);font-size:12px;color:var(--text3)">lecture…</div></div></div>';
   // Lit le VRAI dernier commit déployé via l'API GitHub publique (pas une valeur en dur)
   setTimeout(loadAppVersionLive, 100);
   // 2026-10-15 : état RÉEL des notifications (la carte précédente affirmait « Web Push abandonné, ntfy.sh » alors que
   // le push admin fonctionne : send-push / notify_admins vers les appareils de push_subscriptions, 2 enregistrés).
-  h+='<div class="settings-card" style="grid-column:1/-1"><h3>Notifications de l’admin</h3>'
+  h+='<div class="settings-card" style="grid-column:1/-1"><h3>Vos notifications</h3>'
     +'<div style="font-size:12px;color:var(--text2);line-height:1.6;margin-bottom:10px">'
     +'Chaque appareil enregistré ci-dessous est prévenu même quand le panneau est fermé : messages au support, inscriptions, paiements, migrations et alertes. Choisissez pour chacun les types reçus. '
     +'Un appareil non enregistré ne reçoit rien.</div>'
@@ -5454,15 +5444,15 @@ async function loadAppVersionLive(){
     var j = await r.json();
     var sha = (j.sha || '').slice(0,9);
     var date = j.commit && j.commit.committer && j.commit.committer.date
-      ? new Date(j.commit.committer.date).toLocaleString('fr-FR', {day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})
+      ? lxFmtParis(j.commit.committer.date,true)
       : '?';
     var msg = (j.commit && j.commit.message ? j.commit.message : '').split('\n')[0].slice(0,50);
     el.innerHTML = '<span style="color:var(--text)">'+saEsc(sha)+'</span> · '+saEsc(date)
       + '<div style="font-size:12px;color:var(--text3);margin-top:2px">'+saEsc(msg)+'</div>';
-    el.title = 'Dernier commit déployé sur la branche main (source : API GitHub)';
+    el.title = 'Dernière version mise en ligne';
   } catch(e){
     // Honnête : si on ne peut pas joindre GitHub, on le dit (pas de fausse version)
-    el.innerHTML = '<span style="color:var(--orange)">version non récupérée</span> <span style="font-size:12px;color:var(--text3)">(API GitHub injoignable)</span>';
+    el.innerHTML = '<span style="color:var(--orange)">version non lue</span> <span style="font-size:12px;color:var(--text3)"></span>';
   }
 }
 
@@ -5474,7 +5464,7 @@ async function loadAppConfigEditor(){ window._lxReglagesModifie=false;
     var r = await _sb.from("app_config").select("config, updated_at, updated_by").eq("id", 1).maybeSingle();
     if(r.error){ box.innerHTML = '<div style="color:var(--red)">Erreur : '+saEsc(r.error.message)+'</div>'; return; }
     var cfg = Object.assign({},(r.data && r.data.config) || {}, (await lxConfigPriveeLire())||{}); window._appCfgEditeur = cfg; window._appConfig = Object.assign({}, window._appConfig||{}, cfg);
-    var updatedAt = r.data && r.data.updated_at ? new Date(r.data.updated_at).toLocaleString("fr-FR") : "?";
+    var updatedAt = r.data && r.data.updated_at ? lxFmtParis(r.data.updated_at,true) : "?";
     var updatedBy = r.data && r.data.updated_by || "?";
     var fields = [
       {section:"Frais Stripe (CB EU)"},
@@ -5485,13 +5475,13 @@ async function loadAppConfigEditor(){ window._lxReglagesModifie=false;
       {key:"stripe_fee_sepa_pct", label:"Pourcentage SEPA (%)", val:cfg.stripe_fee_sepa_pct, step:0.1},
       {key:"stripe_fee_sepa_max", label:"Plafond frais SEPA (€)", val:cfg.stripe_fee_sepa_max, step:0.5},
       {section:"SMS"},
-      {key:"sms_bonus_first_pay", label:"SMS offerts au 1er paiement Pro", val:cfg.sms_bonus_first_pay, step:1, hint:"Actuel = 150"},
+      {key:"sms_bonus_first_pay", label:"SMS offerts au premier paiement Pro", val:cfg.sms_bonus_first_pay, step:1, hint:"Actuel = 150"},
       {key:"sms_price_ttc", label:"Prix unitaire SMS facturé (€ TTC)", val:cfg.sms_price_ttc, step:0.001, hint:"Prix de VENTE de référence hors pack. Standard = 0,065"},
-      {key:"sms_cost_brevo_eur", label:"Coût d'achat réel / SMS chez Brevo (€ TTC)", val:cfg.sms_cost_brevo_eur, step:0.001, hint:"COÛT, pas prix. Relevé sur factures Brevo. Ex. 6€ les 500 = 0,012. Sert au calcul de la vraie marge des packs."},
-      {key:"sms_pack_100_eur", label:"Pack 100 SMS (€ TTC)", val:cfg.sms_pack_100_eur, step:0.01, hint:"Affiché dans app + facturé par Stripe"},
-      {key:"sms_pack_250_eur", label:"Pack 250 SMS (€ TTC)", val:cfg.sms_pack_250_eur, step:0.01, hint:"Pack médian, accessible côté worker uniquement"},
-      {key:"sms_pack_500_eur", label:"Pack 500 SMS (€ TTC)", val:cfg.sms_pack_500_eur, step:0.01, hint:"Affiché dans app + facturé par Stripe"},
-      {key:"sms_pack_1000_eur", label:"Pack 1000 SMS (€ TTC)", val:cfg.sms_pack_1000_eur, step:0.01, hint:"Visible côté établissement seulement si activé (page Packs SMS). Worker Cloudflare doit gérer sms_1000."},
+      {key:"sms_cost_brevo_eur", label:"Coût d’achat réel d’un SMS chez Brevo (€ TTC)", val:cfg.sms_cost_brevo_eur, step:0.001, hint:"COÛT, pas prix. Relevé sur factures Brevo. Ex. 6€ les 500 = 0,012. Sert au calcul de la vraie marge des packs."},
+      {key:"sms_pack_100_eur", label:"Pack 100 SMS (€ TTC)", val:cfg.sms_pack_100_eur, step:0.01, hint:"Affiché dans l’application et facturé par Stripe"},
+      {key:"sms_pack_250_eur", label:"Pack 250 SMS (€ TTC)", val:cfg.sms_pack_250_eur, step:0.01, hint:"Pack intermédiaire, non affiché aux établissements"},
+      {key:"sms_pack_500_eur", label:"Pack 500 SMS (€ TTC)", val:cfg.sms_pack_500_eur, step:0.01, hint:"Affiché dans l’application et facturé par Stripe"},
+      {key:"sms_pack_1000_eur", label:"Pack 1 000 SMS (€ TTC)", val:cfg.sms_pack_1000_eur, step:0.01, hint:"Visible par les établissements seulement s’il est activé (page SMS, Réglages et packs)."},
       {section:"URSSAF (auto-entrepreneur)"},
       {key:"urssaf_services_pct", label:"Cotisations URSSAF prestations services (%)", val:cfg.urssaf_services_pct, step:0.1},
       {key:"urssaf_ventes_pct", label:"Cotisations URSSAF ventes marchandises (%)", val:cfg.urssaf_ventes_pct, step:0.1},
@@ -5533,7 +5523,7 @@ async function loadAppConfigEditor(){ window._lxReglagesModifie=false;
     html += '<div style="margin-top:16px;display:flex;gap:8px;align-items:center">';
     html += '<button class="btn gold" data-lx-click="saveAppConfig()">Enregistrer (propagé partout)</button>';
     html += '<button class="btn ghost" data-lx-click="loadAppConfigEditor()">↺ Annuler</button>';
-    html += '<div style="margin-left:auto;font-size:12px;color:var(--text3)">Modifs visibles dans : app salon, site public, exports comptables, edge functions</div>';
+    html += '<div style="margin-left:auto;font-size:12px;color:var(--text3)">Ces changements se voient dans l’application des établissements, sur le site public et dans les exports comptables</div>';
     html += '</div>';
 
     // === BANDEAU IMPORTANT : changement de prix abonnement ===
@@ -5542,7 +5532,7 @@ async function loadAppConfigEditor(){ window._lxReglagesModifie=false;
     html += '<div style="font-size:12px;color:var(--text2);line-height:1.7">';
     html += 'Modifier ici les valeurs <strong>plan_essential_eur</strong> ou <strong>plan_pro_eur</strong> change <strong>uniquement l\'affichage</strong> (page tarifs, emails, factures Luxyra). ';
     html += 'La <strong>facturation Stripe</strong> garde son ancien prix tant que vous n\'avez pas mis à jour le Price ID dans Stripe Dashboard.';
-    html += '<br><br><strong>Procédure complète pour changer un prix d\'abonnement :</strong>';
+    html += '<br><br><strong>Pour changer vraiment un prix d’abonnement :</strong>';
     html += '<ol style="margin:8px 0 0 18px;padding:0;line-height:1.6">';
     html += '<li>Aller sur <a href="https://dashboard.stripe.com/products" target="_blank" rel="noopener noreferrer" style="color:var(--gold)">dashboard.stripe.com/products</a></li>';
     html += '<li>Cliquer sur le produit (Luxyra Essentiel ou Luxyra Pro)</li>';
@@ -5591,13 +5581,13 @@ async function saveAppConfig(){
   }
   var nb=Object.keys(newConfig).length;
   if(!nb){ window._lxReglagesModifie=false; toast("Aucune modification à enregistrer."); return; }
-  if(!(await lxConfirm("Enregistrer "+nb+" modification(s) ?\n\n"+Object.keys(newConfig).map(function(k){return "• "+k+" : "+(cur[k]==null?"(vide)":cur[k])+" → "+newConfig[k];}).join("\n")+"\n\nElles s'appliquent tout de suite : app des établissements, site public, e-mails, exports comptables.",{ok:"Enregistrer"}))) return;
+  if(!(await lxConfirm("Enregistrer "+lxPl(nb,"modification")+" ?\n\n"+Object.keys(newConfig).map(function(k){return "• "+k+" : "+(cur[k]==null?"(vide)":cur[k])+" → "+newConfig[k];}).join("\n")+"\n\nElles s'appliquent tout de suite : application des établissements, site public, e-mails, exports comptables.",{ok:"Enregistrer"}))) return;
   try{
     var r = await lxConfigMaj(newConfig);
     if(r.error){ await lxAlert("Enregistrement refusé, rien n'a été modifié : "+r.error.message); return; }
     window._appConfig = Object.assign({}, cur, newConfig); window._lxReglagesModifie=false;
     await lxJournal("EDIT_APP_CONFIG",{cible:"app_config",avant:(r.data&&r.data.avant)||{},apres:newConfig});
-    toast("Configuration enregistrée ("+nb+" modification(s)).");
+    toast("Configuration enregistrée ("+lxPl(nb,"modification")+").");
     loadAppConfigEditor();
   }catch(e){ await lxAlert("Enregistrement impossible, rien n'a été modifié : "+(e&&e.message||e)); }
 }
@@ -5606,10 +5596,10 @@ async function saveAppConfig(){
 // Remplace les 3 affichages d'avant (cockpit, monitoring, Finance › NF525 basé sur verify_nf525_status — ce dernier
 // est appelé À L'INTÉRIEUR de admin_nf525_etat, ses contrôles RGPD sont repris dans la page RGPD & purges).
 function rNF525(){
-  var h='<div class="topbar"><h1>NF525 <span>Conformité de la caisse, global et par établissement</span></h1><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="tb-btn" data-lx-click="lxARCharger(true)">⟳ Vérifier</button><button class="tb-btn" data-lx-click="nav(\'qualite\',\'clotures\')">Clôtures Z</button></div></div>';
+  var h='<div class="topbar"><h1>NF525 et attestations <span>Conformité de la caisse, global et par établissement</span></h1><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="tb-btn" data-lx-click="lxARCharger(true)">'+lxIc('relire')+'Vérifier</button><button class="tb-btn" data-lx-click="nav(\'qualite\',\'clotures\')">Clôtures Z</button></div></div>';
   h+='<div id="lxNfPage"></div>';
   h+='<div class="card"><h3>Attestations</h3><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="tb-btn" data-lx-click="lxAttEdVoir()">Attestation éditeur signée (volet 1)</button><a class="tb-btn" style="text-decoration:none" href="/nf525-attestation-generale.html" target="_blank" rel="noopener">Attestation publique ↗</a></div><div id="lxAttListe"></div></div>';
-  h+='<div class="card"><h3>Export NF525 par établissement</h3><div style="font-size:12px;color:var(--text2);margin-bottom:8px">Fichier JSON (tickets, clôtures, contrôle du chaînage) produit par le worker <code>/api/admin/export-nf525</code>, pour un contrôle fiscal ou l\'archivage.</div>'+
+  h+='<div class="card"><h3>Export NF525 par établissement</h3><div style="font-size:12px;color:var(--text2);margin-bottom:8px">Fichier JSON (tickets, clôtures, contrôle du chaînage), pour un contrôle fiscal ou l’archivage.</div>'+
     (SALONS||[]).map(function(x){ return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--border);font-size:14px"><span>'+saEsc(x.nom)+(x.fermeLe?' <span class="badge badge-red" style="font-size:12px">fermé</span>':'')+'</span><button class="dp-btn" data-lx-click="lxExportNf525(\''+saJs(x.id)+'\')">Exporter</button></div>'; }).join('')+'</div>';
   setTimeout(function(){ lxARCharger(false); lxAttListeCharger(); }, 30);
   return h;
@@ -5654,7 +5644,7 @@ function lxStripeLiens(s){
 // --- Établissements › Fermetures & archives ---
 function rFermetures(){
   var L=(SALONS||[]).filter(function(s){return !!s.fermeLe;}).sort(function(a,b){return new Date(b.fermeLe)-new Date(a.fermeLe);});
-  var h='<div class="topbar"><h1>Fermetures <span>'+L.length+' établissement(s) fermé(s)</span></h1></div>';
+  var h='<div class="topbar"><h1>Fermetures <span>'+lxPl(L.length,'établissement fermé')+'</span></h1></div>';
   h+='<div class="card" style="font-size:12px;color:var(--text2);line-height:1.6">Un établissement fermé garde sa caisse, ses clôtures, ses signatures et son journal <b>6 ans</b> ; le gérant conserve l\'accès en lecture seule (Mode archives). Suppression automatique ensuite (voir <a href="#" data-lx-click="nav(\'qualite\',\'rgpd\');return false">RGPD & purges</a>).</div>';
   var rows=L.map(function(s){ var fin=new Date(s.fermeLe); fin.setFullYear(fin.getFullYear()+6);
     return ['<b style="cursor:pointer" data-lx-click="openD(\''+saJs(s.id)+'\')">'+saEsc(s.nom)+'</b><div style="font-size:12px;color:var(--text3)">'+saEsc(s.ville)+'</div>', _lxDt(s.fermeLe), saEsc(s.fermeMotif||'—'), saEsc(s.fermePar||'—'), fin.toLocaleDateString('fr-FR'),
@@ -5668,7 +5658,7 @@ function rEssaisImpayes(){
   var now=Date.now();
   var essais=(SALONS||[]).filter(function(s){return s.status==='trial'&&!s.fermeLe;}).sort(function(a,b){return new Date(a.trialEnd||0)-new Date(b.trialEnd||0);});
   var imp=(SALONS||[]).filter(function(s){return s.status==='past_due'&&!s.fermeLe;});
-  var h='<div class="topbar"><h1>Essais & impayés</h1><button class="tb-btn" data-lx-click="nav(\'revenus\',\'stripe\')">Factures impayées dans Stripe →</button></div>';
+  var h='<div class="topbar"><h1>Essais & impayés</h1><button class="tb-btn" data-lx-click="nav(\'revenus\',\'stripe\')">Factures impayées dans Stripe</button></div>';
   h+='<div class="card"><h3>Paiements échoués / impayés ('+imp.length+')</h3>'+_lxTable(['Établissement','Forfait','Depuis','Stripe','Actions'],imp.map(function(s){
     return ['<b style="cursor:pointer" data-lx-click="openD(\''+saJs(s.id)+'\')">'+saEsc(s.nom)+'</b><div style="font-size:12px;color:var(--text3)">'+saEsc(s.email)+'</div>', planB(s.plan), s.pastDueSince?_lxDt(s.pastDueSince):'—', lxStripeLiens(s)||'<span style="color:var(--text3)">pas de client Stripe</span>',
       '<button class="dp-btn" data-lx-click="openD(\''+saJs(s.id)+'\')">Fiche</button>'+(s.email?' <a class="dp-btn" style="font-size:12px;text-decoration:none" href="mailto:'+saEsc(s.email)+'">✉️</a>':'')]; }),'Aucun impayé.')+
@@ -5687,7 +5677,7 @@ var PARR_STATUTS={inscrit:'Inscrit',en_cours:'En cours',en_attente:'En attente (
 // --- Revenus › Bons cadeaux (lecture seule : encours par établissement) — 2026-10-31 ---
 function rBonsCadeaux(){
   setTimeout(lxBonsCharger,20);
-  return '<div class="topbar"><h1>Bons cadeaux <span>Lecture seule — l’encours est une dette de l’établissement envers ses clients</span></h1><button class="tb-btn" data-lx-click="lxBonsCharger()">⟳ Actualiser</button></div><div id="bonsZone"><div class="card" style="color:var(--text3)">Chargement…</div></div>';
+  return '<div class="topbar"><h1>Bons cadeaux <span>Consultation seulement : l’encours est une dette de l’établissement envers ses clients</span></h1><button class="tb-btn" data-lx-click="lxBonsCharger()">'+lxIc('relire')+'Actualiser</button></div><div id="bonsZone"><div class="card" style="color:var(--text3)">Chargement…</div></div>';
 }
 async function lxBonsCharger(){
   var el=document.getElementById('bonsZone'); if(!el) return;
@@ -5729,7 +5719,7 @@ async function lxParrCharger(){
 // --- Revenus › Revenus SMS (12 mois : packs vendus face au coût Brevo) ---
 function rRevenusSms(){
   setTimeout(async function(){ var el=document.getElementById('smsRevenus'); if(!el) return; var r=await _sb.rpc("admin_sms_stats"); if(r.error){ el.innerHTML='<span style="color:var(--red)">'+saEsc(r.error.message)+'</span>'; return; } smsChargerRevenus(r.data||{}); },20);
-  return '<div class="topbar"><h1>Revenus SMS <span>Packs vendus face au coût Brevo</span></h1><button class="tb-btn" data-lx-click="nav(\'diffusion\',\'sms\')">Gestion des SMS →</button></div><div class="card"><div id="smsRevenus" style="font-size:14px;color:var(--text2)">Chargement des ventes Stripe…</div></div>';
+  return '<div class="topbar"><h1>Revenus SMS <span>Packs vendus face au coût Brevo</span></h1><button class="tb-btn" data-lx-click="nav(\'diffusion\',\'sms\')">Gestion des SMS</button></div><div class="card"><div id="smsRevenus" style="font-size:14px;color:var(--text2)">Chargement des ventes Stripe…</div></div>';
 }
 
 // ============================================================
@@ -5842,7 +5832,7 @@ async function lxUrsLireDecl(){
 }
 function rUrssaf(){
   setTimeout(function(){ lxUrsCharger(false); },20);
-  return '<div class="topbar"><h1>Déclaration URSSAF <span>Micro-entreprise, déclaration mensuelle · Luxyra seulement</span></h1><button type="button" class="tb-btn" data-lx-click="lxUrsCharger(true)">⟳ Actualiser</button></div><div id="ursZone"><div class="card" style="color:var(--text3)">Lecture des encaissements…</div></div>';
+  return '<div class="topbar"><h1>Déclaration URSSAF <span>Micro-entreprise, déclaration mensuelle · Luxyra seulement</span></h1><button type="button" class="tb-btn" data-lx-click="lxUrsCharger(true)">'+lxIc('relire')+'Actualiser</button></div><div id="ursZone"><div class="card" style="color:var(--text3)">Lecture des encaissements…</div></div>';
 }
 async function lxUrsCharger(forcer){
   var U=window._URS, prec=Number(lxUrsPrec().slice(0,4)), cour=Number(lxMoisParis().slice(0,4)); if(!U.annee) U.annee=cour;
@@ -5916,9 +5906,9 @@ function lxUrsAvis(d){
   if(lo) h+=lxUrsErreur('Litige en cours : '+lxUrsE(lo)+' retenus par Stripe, pas encore déduits. Ils le seront si le litige est perdu.');
   var lp=Object.keys(d.mois).filter(function(m){ return d.mois[m].litiges; });
   if(lp.length) h+=lxUrsErreur('Litige perdu : la somme est déduite du mois où Stripe l’a reprise ('+lp.map(function(m){ return lxUrsNom(m); }).join(', ')+'), même si le litige a été perdu plus tard. Si ce mois était déjà déclaré, c’est cette déclaration-là qui est à corriger sur votre espace URSSAF.');
-  if(d.attente&&d.attente.nb) h+=lxUrsErreur(saNum(d.attente.nb)+' paiement(s) en attente de confirmation ('+lxUrsE(d.attente.montant)+') : pas encore compté(s).');
-  if(d.non_reconnus_nb) h+=lxUrsErreur(saNum(d.non_reconnus_nb)+' mouvement(s) Stripe non reconnu(s), non compté(s) : '+(d.non_reconnus||[]).slice(0,5).map(function(x){ return saEsc((x.mois?lxUrsNom(x.mois):'date inconnue')+', '+x.type+', '+(x.montant==null?'montant illisible':String(x.montant/100).replace('.',',')+' '+x.devise.toUpperCase())+(x.origine_introuvable?' (paiement d’origine introuvable, non déduit)':'')); }).join(' ; ')+'. À vérifier dans Stripe.');
-  if(d.ecartes&&d.ecartes.nb) h+='<div style="font-size:12px;color:var(--text2);margin-top:8px">Non comptés : '+saNum(d.ecartes.nb)+' paiement(s) de clients d’établissements ('+lxUrsE(d.ecartes.montant)+'), passés par le compte de Luxyra et reversés aux établissements.</div>';
+  if(d.attente&&d.attente.nb) h+=lxUrsErreur(lxPl(d.attente.nb,'paiement')+' en attente de confirmation ('+lxUrsE(d.attente.montant)+')');
+  if(d.non_reconnus_nb) h+=lxUrsErreur(lxPl(d.non_reconnus_nb,'mouvement Stripe non reconnu','mouvements Stripe non reconnus')+(Number(d.non_reconnus_nb)>=2?', non comptés : ':', non compté : ')+(d.non_reconnus||[]).slice(0,5).map(function(x){ return saEsc((x.mois?lxUrsNom(x.mois):'date inconnue')+', '+x.type+', '+(x.montant==null?'montant illisible':String(x.montant/100).replace('.',',')+' '+x.devise.toUpperCase())+(x.origine_introuvable?' (paiement d’origine introuvable, non déduit)':'')); }).join(' ; ')+'. À vérifier dans Stripe.');
+  if(d.ecartes&&d.ecartes.nb) h+='<div style="font-size:12px;color:var(--text2);margin-top:8px">Non comptés : '+lxPl(d.ecartes.nb,'paiement')+' de clients d’établissements ('+lxUrsE(d.ecartes.montant)+'), passés par le compte de Luxyra et reversés aux établissements.</div>';
   return h;
 }
 var LX_URS_GENRES={abonnement:'Abonnement',sms:'SMS',autre:'Autre encaissement',remboursement:'Remboursement',litige:'Litige perdu'};
@@ -6008,7 +5998,7 @@ function lxUrsRappels(){ // [{titre, sous}] (texte simple, échappé à l'affich
 // --- Communication › Statistiques d'envoi (Brevo, worker /api/admin/brevo-emails) ---
 function rEmailStats(){
   setTimeout(function(){ lxEmailStatsCharger(false); },20);
-  return '<div class="topbar"><h1>Statistiques d’envoi <span>E-mails transactionnels Brevo</span></h1><button class="tb-btn" data-lx-click="lxEmailStatsCharger(true)">⟳ Actualiser</button></div><div id="emStatsZone"><div class="card" style="color:var(--text3)">Chargement…</div></div>';
+  return '<div class="topbar"><h1>Statistiques d’envoi <span>E-mails automatiques envoyés par Brevo</span></h1><button class="tb-btn" data-lx-click="lxEmailStatsCharger(true)">'+lxIc('relire')+'Actualiser</button></div><div id="emStatsZone"><div class="card" style="color:var(--text3)">Chargement…</div></div>';
 }
 async function lxEmailStatsCharger(forcer){
   var el=document.getElementById('emStatsZone'); if(!el) return;
@@ -6020,13 +6010,13 @@ async function lxEmailStatsCharger(forcer){
     return '<div class="card"><h3>'+t+'</h3><div style="display:flex;gap:10px;flex-wrap:wrap">'+
       saCarte('Envoyés',saEsc(x.envoyes||0))+saCarte('Délivrés',saEsc(x.delivres||0),pct(x.delivres||0,x.envoyes||0)+' des envois','var(--green)')+
       saCarte('Ouvertures uniques',saEsc(x.ouvertures_uniques||0),pct(x.ouvertures_uniques||0,x.delivres||0)+' des délivrés (estimation)')+
-      saCarte('Rejets',saEsc(rej),saEsc(x.rejets_definitifs||0)+' définitif(s) · '+saEsc(x.rejets_temporaires||0)+' temporaire(s)',rej?'var(--orange)':null)+
+      saCarte('Rejets',saEsc(rej),lxPl(x.rejets_definitifs||0,'définitif')+' · '+lxPl(x.rejets_temporaires||0,'temporaire'),rej?'var(--orange)':null)+
       saCarte('Bloqués',saEsc(x.bloques||0),'adresses bloquées par Brevo',x.bloques?'var(--red)':null)+
       saCarte('Spam / invalides',saEsc((x.spam||0)+' / '+(x.invalides||0)),'signalements / adresses invalides',(x.spam||x.invalides)?'var(--red)':null)+
       '</div></div>'; };
   var h=bloc('7 derniers jours',d.j7)+bloc('30 derniers jours',d.j30);
   var inc=d.incidents||[];
-  h+='<div class="card"><h3>Derniers incidents (7 j)</h3>'+_lxTable(['Date','Type','Destinataire','Objet','Raison'],inc.map(function(x){ return [_lxDt(x.date,true),saEsc(x.type),saEsc(x.email),saEsc(x.sujet),saEsc(x.raison)]; }),'Aucun rejet ni blocage sur 7 jours.')+'</div>';
+  h+='<div class="card"><h3>Derniers incidents, sur 7 jours</h3>'+_lxTable(['Date','Type','Destinataire','Objet','Raison'],inc.map(function(x){ return [_lxDt(x.date,true),saEsc(x.type),saEsc(x.email),saEsc(x.sujet),saEsc(x.raison)]; }),'Aucun rejet ni blocage sur 7 jours.')+'</div>';
   h+='<div style="font-size:12px;color:var(--text3)">Source : Brevo (relevé '+_lxDt(d.fetchedAt,true)+(d.cached?', cache '+saEsc(d.ageSec)+' s':'')+(d.stale?' — <b style="color:var(--orange)">'+saEsc(d.warning||'valeurs anciennes')+'</b>':'')+'). Les ouvertures sont sous-estimées (images bloquées par certaines messageries).</div>';
   el.innerHTML=h;
 }
@@ -6073,7 +6063,7 @@ async function lxDesinsCharger(jours){
 // --- Qualité › Sauvegardes & tâches de nuit (GitHub via worker + repli cron.job_run_details) ---
 function rSauvegardes(){
   setTimeout(function(){ lxSauvCharger(false); },20);
-  return '<div class="topbar"><h1>Sauvegardes & tâches de nuit</h1><button class="tb-btn" data-lx-click="lxSauvCharger(true)">⟳ Actualiser</button></div><div id="sauvGh"><div class="card" style="color:var(--text3)">Lecture de GitHub…</div></div><div id="sauvCron"><div class="card" style="color:var(--text3)">Lecture des tâches de nuit…</div></div>';
+  return '<div class="topbar"><h1>Sauvegardes & tâches de nuit</h1><button class="tb-btn" data-lx-click="lxSauvCharger(true)">'+lxIc('relire')+'Actualiser</button></div><div id="sauvGh"><div class="card" style="color:var(--text3)">Lecture des sauvegardes…</div></div><div id="sauvCron"><div class="card" style="color:var(--text3)">Lecture des tâches de nuit…</div></div>';
 }
 // 26/12/2026 : dernier état connu des automatismes GitHub, gardé sur cet appareil. Quand GitHub refuse la lecture (quota, panne),
 // le panneau montre le dernier relevé réussi avec sa date au lieu d'un message d'erreur. Un relevé trop vieux pour l'automatisme
@@ -6099,26 +6089,26 @@ async function lxSauvCharger(forcer){
   var tok=await lxAdminJeton(), d;
   d=await lxDemander("/api/admin/github-actions"+(forcer?"?refresh=1":""),{headers:{"Authorization":"Bearer "+tok}},20000);
   d=lxGhDernierConnu(d);
-  var h='<div class="card"><h3>Automatismes GitHub (sauvegarde chiffrée vers Google Drive, test de restauration, déploiement)</h3>';
-  if(d.error) h+='<div style="color:var(--red)">'+saEsc(d.error)+'</div><div style="font-size:12px;color:var(--text3);margin-top:6px">État GitHub momentanément indisponible. Les échecs de sauvegarde arrivent aussi par e-mail GitHub.</div>';
-  else if(!d.connecte) h+='<div style="color:var(--orange)">État momentanément indisponible. Les échecs de sauvegarde arrivent aussi par e-mail GitHub.</div>';
+  var h='<div class="card"><h3>Automatismes : sauvegarde chiffrée vers Google Drive, essai de restauration, mise en ligne</h3>';
+  if(d.error) h+='<div style="color:var(--red)">'+saEsc(d.error)+'</div><div style="font-size:12px;color:var(--text3);margin-top:6px">État momentanément indisponible. Les échecs de sauvegarde vous sont aussi signalés par e-mail.</div>';
+  else if(!d.connecte) h+='<div style="color:var(--orange)">État momentanément indisponible. Les échecs de sauvegarde vous sont aussi signalés par e-mail.</div>';
   else {
     (d.workflows||[]).forEach(function(w){
       var col=w.erreur?'var(--orange)':(w.ok?'var(--green)':'var(--red)');
       var t=w.dernier_termine;
       h+='<div style="padding:10px 0;border-top:1px solid var(--border)"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="flex:1">'+saEsc(w.nom)+'</b><span style="color:'+col+';font-weight:800">'+(w.erreur?''+saEsc(w.erreur):(w.ok?'OK':(w.en_retard?'En retard':'Échec')))+'</span></div>';
       if(!w.erreur) h+='<div style="font-size:12px;color:var(--text2);margin-top:4px">Dernière exécution terminée : '+(t?_lxDt(t.debut,true)+' — '+saEsc(t.conclusion||t.statut)+(/^https:\/\/github\.com\//.test(String(t.lien||''))?' · <a href="'+saEsc(t.lien)+'" target="_blank" rel="noopener">voir ↗</a>':''):'aucune')+(w.dernier_succes&&t&&w.dernier_succes.id!==t.id?' · dernier succès : '+_lxDt(w.dernier_succes.debut,true):'')+'</div>';
-      if(w.releve_ancien) h+='<div style="font-size:12px;color:var(--orange);margin-top:3px">État relevé le '+_lxDt(w.releve_ancien,true)+'. GitHub ne répond pas pour le moment'+(w.erreur_lecture?' ('+saEsc(w.erreur_lecture)+')':'')+'.</div>';
+      if(w.releve_ancien) h+='<div style="font-size:12px;color:var(--orange);margin-top:3px">État relevé le '+_lxDt(w.releve_ancien,true)+'. Le service ne répond pas pour le moment'+(w.erreur_lecture?' ('+saEsc(w.erreur_lecture)+')':'')+'.</div>';
       h+='</div>';
     });
-    h+='<div style="font-size:12px;color:var(--text3);margin-top:6px">État lu sur GitHub le '+_lxDt(d.fetchedAt,true)+'.</div>';
+    h+='<div style="font-size:12px;color:var(--text3);margin-top:6px">État relevé le '+_lxDt(d.fetchedAt,true)+'.</div>';
   }
   g.innerHTML=h+'</div>';
   var RC=await Promise.all([_sb.rpc('admin_taches_nuit'),_sb.rpc('admin_taches_autres')]), rc=RC[0]; // lot 2, n° 57 : les autres tâches aussi
   if(rc.error){ c.innerHTML='<div class="card" style="color:var(--red)">Tâches de nuit : '+saEsc(rc.error.message)+'</div>'; return; }
   var n=rc.data||{}, T=n.taches||[];
   c.innerHTML='<div class="card"><h3>Tâches quotidiennes de la base '+(n.ok?'<span style="color:var(--green);font-size:14px">toutes passées</span>':'<span style="color:var(--orange);font-size:14px">à vérifier</span>')+'</h3>'+
-    _lxTable(['Tâche','Horaire (UTC)','Dernière exécution','Statut','Échecs 24 h / 7 j'],T.map(function(t){
+    _lxTable(['Tâche','Heure de Paris','Dernière exécution','Statut','Échecs sur 24 heures et 7 jours'],T.map(function(t){
       var ko=(Number(t.echecs_24h)||0)>0||t.manquee;
       return ['<span style="font-family:var(--mono);font-size:12px">'+saEsc(t.nom)+'</span>', '<span style="font-family:var(--mono);font-size:12px">'+saEsc(t.horaire)+'</span>', _lxDt(t.derniere,true),
         '<span style="color:'+(ko?'var(--red)':(t.jamais_lancee?'var(--text3)':'var(--green)'))+';font-weight:700">'+(t.manquee?'n\'a pas tourné (26 h)':(t.jamais_lancee?'nouvelle, pas encore lancée':saEsc(t.dernier_statut||'—')))+'</span>'+(t.message?'<div style="font-size:12px;color:var(--text3);max-width:320px;word-break:break-word">'+saEsc(t.message)+'</div>':''),
@@ -6133,7 +6123,7 @@ function lxTachesAutres(r){
     if(!t.active) return ['Arrêtée','var(--text2)']; if(t.manquee) return ['N’a pas tourné à temps','var(--red)']; if(!t.derniere) return [/^(semaine|mois|annee)$/.test(t.rythme)?'Pas de passage dans les 7 derniers jours':'Pas encore lancée','var(--text2)'];
     return [{succeeded:'Réussie',failed:'Échec',canceled:'Annulée',running:'En cours',starting:'En cours'}[st]||st,ko||st==='failed'?'var(--red)':'var(--green)']; };
   return '<div class="card"><h3>Autres tâches automatiques '+(ok?'<span style="color:var(--green);font-size:14px">aucun échec</span>':'<span style="color:var(--orange);font-size:14px">à vérifier</span>')+'</h3>'+
-    _lxTable(['Tâche','Rythme','Dernière exécution','État','Échecs 24 h / 7 j'],T.slice().sort(function(a,b){ return O.indexOf(a.rythme)-O.indexOf(b.rythme)||(a.nom<b.nom?-1:1); }).map(function(t){ var e=et(t);
+    _lxTable(['Tâche','Rythme','Dernière exécution','État','Échecs sur 24 heures et 7 jours'],T.slice().sort(function(a,b){ return O.indexOf(a.rythme)-O.indexOf(b.rythme)||(a.nom<b.nom?-1:1); }).map(function(t){ var e=et(t);
       return ['<span style="font-family:var(--mono);font-size:12px">'+saEsc(t.nom)+'</span>',saEsc(ryt(t)),_lxDt(t.derniere,true),'<span style="color:'+e[1]+';font-weight:700">'+saEsc(e[0])+'</span>',saEsc(t.echecs_24h)+' / '+saEsc(t.echecs_7j)]; }),'Aucune autre tâche.')+
     '<div style="font-size:12px;color:var(--text2);margin-top:6px">Une tâche hebdomadaire, mensuelle ou annuelle ne peut pas être contrôlée ici : l’historique est gardé 7 jours.</div></div>';
 }
@@ -6141,22 +6131,22 @@ function lxTachesAutres(r){
 // --- Qualité › RGPD & purges ---
 function rRgpd(){
   setTimeout(lxRgpdCharger,20);
-  return '<div class="topbar"><h1>RGPD & purges <span>Ce qui sera supprimé, et quand</span></h1><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="tb-btn" data-lx-click="lxRgpdCharger()">⟳ Actualiser</button><button class="tb-btn primary" data-lx-click="lxRetentionLancer()">▶ Lancer maintenant le traitement de conservation</button></div></div><div id="rgpdZone"><div class="card" style="color:var(--text3)">Chargement…</div></div><div id="rgpdChecks"></div>';
+  return '<div class="topbar"><h1>RGPD & purges <span>Ce qui sera supprimé, et quand</span></h1><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="tb-btn" data-lx-click="lxRgpdCharger()">'+lxIc('relire')+'Actualiser</button><button class="tb-btn primary" data-lx-click="lxRetentionLancer()">Lancer maintenant le traitement de conservation</button></div></div><div id="rgpdZone"><div class="card" style="color:var(--text3)">Chargement…</div></div><div id="rgpdChecks"></div>';
 }
 async function lxRgpdCharger(){
   var el=document.getElementById('rgpdZone'); if(!el) return;
   var r=await _sb.rpc('admin_rgpd_etat');
-  if(r.error){ el.innerHTML='<div class="card" style="color:var(--red)">'+saEsc(r.error.message)+'<div style="font-size:12px;color:var(--text3);margin-top:6px">RPC admin_rgpd_etat : appliquer docs/migrations_1015/admin_structure.sql.</div></div>'; }
+  if(r.error){ el.innerHTML='<div class="card" style="color:var(--red)">'+saEsc(r.error.message)+'<div style="font-size:12px;color:var(--text3);margin-top:6px">Page momentanément indisponible.</div></div>'; }
   else {
     var d=r.data||{}, h='';
     var lienSal=function(x){ var s=gSalon(x.id); return s?'<a href="#" data-lx-click="openD(\''+saJs(s.id)+'\');return false" style="color:var(--gold)">'+saEsc(x.nom)+'</a>':saEsc(x.nom||'?'); };
-    h+='<div class="card"><h3>Purges RGPD J+60 à venir <span style="font-size:12px;color:var(--text3);font-weight:400">fiches clients, photos, RDV et réservations en ligne ; la caisse reste 6 ans</span></h3>'+
-      _lxTable(['Établissement','Statut','Fin du service','Préavis (J+53)','Purge prévue'],(d.j60||[]).map(function(x){ return [lienSal(x),statusB(x.statut),_lxDt(x.fin_service),x.preavis_le?'envoyé le '+_lxDt(x.preavis_le):'prévu le '+_lxDt(x.preavis_prevu),'<b>'+_lxDt(x.purge_prevue)+'</b>']; }),'Aucune purge J+60 prévue.')+
+    h+='<div class="card"><h3>Suppressions prévues 60 jours après la fin du service <span style="font-size:12px;color:var(--text3);font-weight:400">fiches clients, photos, rendez-vous et réservations en ligne ; la caisse reste 6 ans</span></h3>'+
+      _lxTable(['Établissement','Statut','Fin du service','Préavis (53e jour)','Purge prévue'],(d.j60||[]).map(function(x){ return [lienSal(x),statusB(x.statut),_lxDt(x.fin_service),x.preavis_le?'envoyé le '+_lxDt(x.preavis_le):'prévu le '+_lxDt(x.preavis_prevu),'<b>'+_lxDt(x.purge_prevue)+'</b>']; }),'Aucune suppression prévue.')+
       ((d.j60_faites||[]).length?'<div style="font-size:12px;color:var(--text2);margin-top:8px">Déjà purgés : '+(d.j60_faites||[]).map(function(x){return saEsc(x.nom)+' ('+_lxDt(x.purge_le)+')';}).join(' · ')+'</div>':'')+'</div>';
-    h+='<div class="card"><h3>Suppressions définitives à 6 ans <span style="font-size:12px;color:var(--text3);font-weight:400">6 ans après la dernière opération de caisse ou la fin du service ; préavis 30 j avant</span></h3>'+
+    h+='<div class="card"><h3>Suppressions définitives à 6 ans <span style="font-size:12px;color:var(--text3);font-weight:400">6 ans après la dernière opération de caisse ou la fin du service ; préavis 30 jours avant</span></h3>'+
       _lxTable(['Établissement','Fermé / résilié','Préavis','Suppression prévue','Avant la suppression'],(d.six_ans||[]).map(function(x){ return [lienSal(x),_lxDt(x.ferme_le||x.resilie_le),x.preavis_le?'envoyé le '+_lxDt(x.preavis_le):'prévu le '+_lxDt(x.preavis_prevu),'<b>'+_lxDt(x.suppression_prevue)+'</b>','<button class="dp-btn" data-lx-click="lxExportNf525(\''+saJs(x.id)+'\')">Export NF525</button> <button class="dp-btn" data-lx-click="asVoirApp(\''+saJs(x.id)+'\')">Archives</button>']; }),'Aucun établissement résilié.')+
       ((d.six_ans_faites||[]).length?'<div style="font-size:12px;font-weight:700;margin-top:10px">Historique des suppressions</div>'+_lxTable(['Établissement','Fin du service','Fin de conservation','Supprimé le','Lignes'],(d.six_ans_faites||[]).map(function(x){return [saEsc(x.nom),_lxDt(x.fin_service),_lxDt(x.fin_conservation),_lxDt(x.supprime_le),saEsc(x.lignes)];})):'')+'</div>';
-    h+='<div class="card"><h3>Comptes clients inactifs <span style="font-size:12px;color:var(--text3);font-weight:400">3 ans sans activité ; préavis 30 j ; une connexion annule tout · '+saEsc(d.nb_comptes_clients||0)+' compte(s) au total</span></h3>'+
+    h+='<div class="card"><h3>Comptes clients inactifs <span style="font-size:12px;color:var(--text3);font-weight:400">3 ans sans activité ; préavis 30 jours ; une connexion annule tout · '+lxPl(d.nb_comptes_clients||0,'compte')+' au total</span></h3>'+
       _lxTable(['Client','E-mail (masqué)','Dernière activité','Préavis','Suppression prévue'],(d.clients||[]).map(function(x){ return [saEsc(x.prenom||'—'),saEsc(x.email||''),_lxDt(x.derniere_activite),x.preavis_le?'envoyé le '+_lxDt(x.preavis_le):'—','<b>'+_lxDt(x.suppression_prevue)+'</b>']; }),'Aucun compte client en fin de conservation dans les 90 jours.')+'</div>';
     h+='<div class="card" style="font-size:12px;color:var(--text2);line-height:1.6"><b>Traitement automatique</b> : chaque nuit à 03:00 UTC (worker <code>runRetentionPurgeJob</code>) — préavis puis purges dues. Le bouton « Lancer maintenant » exécute exactement le même traitement (rien n\'est forcé : seuls les cas dont le délai et le préavis sont écoulés sont traités). <b>Export des données d\'un client</b> : fiche client dans l\'application de l\'établissement (« Exporter les données », RPC rgpd_export_client_data). <b>Export de la caisse d\'un établissement</b> : bouton « Export NF525 » ci-dessus ou page NF525.</div>';
     el.innerHTML=h;
@@ -6170,14 +6160,14 @@ async function lxRgpdCharger(){
   ck.innerHTML='<div class="card"><h3>🇪🇺 Contrôles RGPD</h3>'+[['rgpd_delete','Droit à l\'effacement (art. 17)'],['portabilite','Droit à la portabilité (art. 20)'],['consentement_marketing','Consentement marketing opt-in (art. 7)'],['hebergement_ue','Hébergement Union européenne'],['notification_violation','Notification de violation 72 h CNIL (art. 33)']].map(function(it){ var x=rg[it[0]]||{}; return '<div style="padding:6px 0;border-top:1px solid var(--border);font-size:14px">'+bdg(x.ok)+' <b>'+it[1]+'</b><div style="font-size:12px;color:var(--text3)">'+saEsc(x.detail||'')+'</div></div>'; }).join('')+'</div>';
 }
 async function lxRetentionLancer(){
-  if(!(await lxConfirm("Lancer MAINTENANT le traitement de conservation ?\n\nMême traitement que la nuit :\n• préavis e-mail aux établissements et clients concernés\n• purge RGPD J+60 des établissements dont le préavis est écoulé\n• suppression définitive des établissements arrivés à 6 ans (préavis de 30 j écoulé)\n• suppression des comptes clients inactifs depuis 3 ans (préavis écoulé)\n\nSeuls les cas DÉJÀ DUS sont traités. Les suppressions sont irréversibles."))) return;
+  if(!(await lxConfirm("Lancer maintenant le traitement de conservation ?\n\nMême traitement que la nuit :\n• préavis e-mail aux établissements et clients concernés\n• suppression des données des établissements partis depuis 60 jours, préavis écoulé\n• suppression définitive des établissements arrivés à 6 ans (préavis de 30 jours écoulé)\n• suppression des comptes clients inactifs depuis 3 ans (préavis écoulé)\n\nSeuls les cas déjà dus sont traités. Les suppressions sont irréversibles."))) return;
   var w=(await lxSaisie("Pour confirmer, tapez PURGER :")); if(w!=="PURGER"){ (await lxAlert("Annulé.")); return; }
   try{
     var tok=await lxAdminJeton();
     var r=await fetch("/api/admin/retention-purge",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+tok},body:"{}"});
     var j=await r.json().catch(function(){return {};});
     if(!r.ok){ (await lxAlert(""+(j.error||("erreur "+r.status)))); return; }
-    (await lxAlert("Traitement terminé.\n\nPréavis 6 ans envoyés : "+(j.warned||0)+"\nÉtablissements supprimés (6 ans) : "+(j.purged||0)+"\nDevis > 10 ans purgés : "+(j.devisPurged||0)+"\nErreurs : "+(j.errors||0)+"\n\n(Les purges J+60 et comptes clients sont tracées dans le journal et notifiées par push.)"));
+    (await lxAlert("Traitement terminé.\n\nPréavis 6 ans envoyés : "+(j.warned||0)+"\nÉtablissements supprimés (6 ans) : "+(j.purged||0)+"\nDevis > 10 ans purgés : "+(j.devisPurged||0)+"\nErreurs : "+(j.errors||0)+"\n\n(Les suppressions à 60 jours et celles des comptes clients sont notées au journal et vous sont notifiées.)"));
     lxRgpdCharger();
   }catch(e){ (await lxAlert(""+(e&&e.message||e))); }
 }
@@ -6187,12 +6177,12 @@ window._JF=window._JF||{jours:'30',action:'',salon:'',q:'',auto:'1'};
 function rJournal(){
   setTimeout(lxJournalCharger,20);
   var F=window._JF, st='padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);color:var(--text);font-size:12px';
-  var h='<div class="topbar"><h1>Journal admin <span>Toutes les actions de l’administration</span></h1><button class="tb-btn" data-lx-click="lxJournalCharger()">⟳ Actualiser</button></div>';
+  var h='<div class="topbar"><h1>Journal des actions <span>Toutes les actions faites depuis le panneau</span></h1><button class="tb-btn" data-lx-click="lxJournalCharger()">'+lxIc('relire')+'Actualiser</button></div>';
   h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">'+
     '<select style="'+st+'" data-lx-change="lxJF(\'jours\',this.value)">'+[['1','24 h'],['7','7 jours'],['30','30 jours'],['90','90 jours'],['365','1 an']].map(function(o){return '<option value="'+o[0]+'"'+(F.jours===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select>'+
     '<select style="'+st+'" data-lx-change="lxJF(\'salon\',this.value)"><option value="">Tous les établissements</option>'+(SALONS||[]).map(function(x){return '<option value="'+saEsc(x.id)+'"'+(F.salon===x.id?' selected':'')+'>'+saEsc(x.nom)+'</option>';}).join('')+'</select>'+
-    '<input style="'+st+';min-width:160px" placeholder="Action (ex. STRIPE, TRIAL)" value="'+saEsc(F.action)+'" data-lx-change="lxJF(\'action\',this.value)">'+
-    '<input style="'+st+';flex:1;min-width:160px" placeholder="Texte (détails, cible, auteur, avant / après)" value="'+saEsc(F.q)+'" data-lx-change="lxJF(\'q\',this.value)">'+
+    '<input style="'+st+';min-width:160px" placeholder="Code de l’action" value="'+saEsc(F.action)+'" data-lx-change="lxJF(\'action\',this.value)">'+
+    '<input style="'+st+';flex:1;min-width:160px" placeholder="Texte (détails, cible, auteur, avant et après)" value="'+saEsc(F.q)+'" data-lx-change="lxJF(\'q\',this.value)">'+
     '<label style="font-size:12px;display:flex;gap:4px;align-items:center"><input type="checkbox"'+(F.auto==='1'?' checked':'')+' data-lx-change="lxJF(\'auto\',this.checked)"> traces automatiques (avant / après)</label></div>';
   return h+'<div id="journalZone"><div class="card" style="color:var(--text3)">Chargement…</div></div>';
 }
@@ -6231,7 +6221,7 @@ async function lxJournalCharger(){
       '</div>';
   });
   var _lim=window._JLim||500, _plein=L.length>=_lim;
-  el.innerHTML=h+'</div><div style="font-size:12px;color:var(--text3);margin-top:6px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">'+L.length+' action(s) affichée(s)'+(_plein?' — il y en a peut-être d’autres plus anciennes':'')+'. Le journal ne peut être ni modifié ni effacé depuis le panneau.'+(_plein?' <button class="tb-btn" type="button" data-lx-click="lxJournalPlus()">Plus anciens</button>':'')+'</div>';
+  el.innerHTML=h+'</div><div style="font-size:12px;color:var(--text3);margin-top:6px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">'+lxPl(L.length,'action affichée')+(_plein?' — il y en a peut-être d’autres plus anciennes':'')+'. Le journal ne peut être ni modifié ni effacé depuis le panneau.'+(_plein?' <button class="tb-btn" type="button" data-lx-click="lxJournalPlus()">Plus anciens</button>':'')+'</div>';
 }
 function lxJournalDiff(av,ap){
   var A=(av&&typeof av==='object')?av:{}, P=(ap&&typeof ap==='object')?ap:{}, keys={};
@@ -6245,13 +6235,13 @@ function lxJournalDiff(av,ap){
 var LX_LIENS=[
   ['Google Play Console','https://play.google.com/console','Applications Android (clients, SMS Companion)'],
   ['Google Search Console','https://search.google.com/search-console?resource_id=sc-domain%3Aluxyra.fr','Référencement de luxyra.fr'],
-  ['Cloudflare','https://dash.cloudflare.com/','Worker luxyra-router, DNS, secrets'],
-  ['Supabase','https://supabase.com/dashboard/project/kxdgjtvrkwugbifgppai','Base de données, fonctions, journaux'],
+  ['Cloudflare','https://dash.cloudflare.com/','Adresses et routage du site'],
+  ['Supabase','https://supabase.com/dashboard/project/kxdgjtvrkwugbifgppai','Base de données et journaux'],
   ['Brevo','https://app.brevo.com/','E-mails et SMS transactionnels'],
-  ['Stripe','https://dashboard.stripe.com/','Abonnements, paiements, Connect'],
-  ['GitHub — luxyra.fr','https://github.com/Luxyra-fr/luxyra.fr','Code du site, de l\'app et du worker'],
-  ['GitHub — automatismes','https://github.com/Luxyra-fr/luxyra.fr/actions','Sauvegarde de nuit, test de restauration, déploiement'],
-  ['GitHub — SMS Companion','https://github.com/Luxyra-fr/luxyra-sms-app','Application Android SMS']
+  ['Stripe','https://dashboard.stripe.com/','Abonnements et paiements'],
+  ['GitHub, luxyra.fr','https://github.com/Luxyra-fr/luxyra.fr','Code du site et de l’application'],
+  ['GitHub, automatismes','https://github.com/Luxyra-fr/luxyra.fr/actions','Sauvegarde de nuit, essai de restauration, mise en ligne'],
+  ['GitHub, SMS Companion','https://github.com/Luxyra-fr/luxyra-sms-app','Application Android SMS']
 ];
 function rLiens(){
   return '<div class="topbar"><h1>Liens externes</h1></div><div class="settings-grid">'+LX_LIENS.map(function(l){
@@ -6356,7 +6346,7 @@ async function doSaveLegal(id){
   data=modif;
   var r=await _sb.rpc("admin_salon_maj",{p_id:id,p_patch:data,p_action:"EDIT_LEGAL"});
   if(r&&r.error){(await lxAlert("Modifications non enregistrées : "+(/_metier_liste/.test(r.error.message)?"métier inconnu. Métiers possibles : "+mAllowed.join(", ")+".":r.error.message)));return;}
-  toast("Modifications enregistrées ("+Object.keys(data).length+" champ(s)).","success");
+  toast("Modifications enregistrées ("+lxPl(Object.keys(data).length,"champ")+").","success");
   await loadData();closeMod();render();openD(id);
 }
 
@@ -6385,7 +6375,7 @@ async function resetDocs(id){
     }
     if(chemins.length){ var rm=await st.remove(chemins); if(rm.error) throw new Error("suppression des fichiers : "+rm.error.message); }
     await saMaj("salons",{documents_kbis:null,documents_id:null,documents_id_verso:null,documents_id_supprime_le:null,verification_status:"pending",verified_at:null,verified_by:null,documents_uploaded_at:null},id,["verification_status"],"DOCS_RESET","Tous les documents supprimés ("+chemins.length+" fichier(s) effacé(s) du stockage)");
-    (await lxAlert("Documents réinitialisés ("+chemins.length+" fichier(s) supprimé(s))"));
+    (await lxAlert("Documents réinitialisés ("+lxPl(chemins.length,"fichier supprimé")+")"));
   }catch(eD){ (await lxAlert("Réinitialisation interrompue : "+(eD&&eD.message||eD))); return; }
   await loadData();render();openD(id);
 }
@@ -6406,22 +6396,22 @@ async function verifSalon(id,status){
 // ===== EDIT USER ID =====
 async function editUserId(id){
   var s=gSalon(id);if(!s)return;
-  var newId=(await lxSaisie("User ID actuel :\n"+(s.userId||"aucun")+"\n\nNouveau user_id (UUID auth) :",s.userId||""));
+  var newId=(await lxSaisie("Identifiant actuel :\n"+(s.userId||"aucun")+"\n\nNouvel identifiant de connexion :",s.userId||""));
   if(newId===null)return;
   if(newId&&/^[0-9a-f-]{36}$/i.test(newId.trim())){doEditUserId(id,newId);}
-  else{(await lxAlert("User ID invalide (doit être un UUID)"));}
+  else{(await lxAlert("Cet identifiant n’est pas valable."));}
 }
 
 async function doEditUserId(id,newUid){
   // 2026-10-14 : UUID vérifié, compte vérifié côté serveur, confirmation, ancien et nouveau identifiant journalisés
   var s=gSalon(id); newUid=String(newUid||"").trim().toLowerCase();
-  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(newUid)){ (await lxAlert("User ID invalide (UUID attendu)")); return; }
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(newUid)){ (await lxAlert("Cet identifiant n’est pas valable.")); return; }
   var ancien=(s&&s.userId)||"";
   if(newUid===ancien){ (await lxAlert("Identique à l'actuel : rien à changer")); return; }
   var ci=await _sb.rpc("admin_compte_info",{p_uid:newUid});
   if(ci.error){ (await lxAlert("Vérification impossible : "+ci.error.message)); return; }
   if(!ci.data||!ci.data.existe){ (await lxAlert("Aucun compte de connexion avec cet identifiant.")); return; }
-  if(!(await lxConfirm("Rattacher « "+((s&&s.nom)||id)+" » au compte "+ci.data.email+" ?\n\nAncien : "+(ancien||"aucun")+"\nNouveau : "+newUid+(ci.data.autres_salons?"\n\nCe compte gère déjà "+ci.data.autres_salons+" établissement(s).":"")+"\n\nLe gérant actuel perdra l'accès."))) return;
+  if(!(await lxConfirm("Rattacher « "+((s&&s.nom)||id)+" » au compte "+ci.data.email+" ?\n\nAncien : "+(ancien||"aucun")+"\nNouveau : "+newUid+(ci.data.autres_salons?"\n\nCe compte gère déjà "+lxPl(ci.data.autres_salons,"établissement")+".":"")+"\n\nLe gérant actuel perdra l'accès."))) return;
   // 31/10/2026 (audit I2) : le propriétaire ne se change plus par écriture directe (garde en base) ; fonction dédiée, journalisée en base
   var rc=await _sb.rpc("lx_admin_salon_changer_proprietaire",{p_salon:id,p_user:newUid});
   if(rc.error){ (await lxAlert("Non modifié : "+rc.error.message)); return; }
@@ -6512,7 +6502,7 @@ async function asChargerSupport(id, convChoisie){
   if(!convs.length){ el.innerHTML='<i>Aucune conversation avec cet établissement pour l\'instant.</i>'; return; }
   if(tour!==window._asSupTour) return;
   var cur=convChoisie||(convs[0]&&convs[0].id); window._asSupCur=cur;
-  var h='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">'+convs.map(function(c){ return '<button class="tf-btn'+(c.id===cur?' active':'')+'" data-lx-click="asChargerSupport(\''+saJs(id)+'\',\''+saJs(c.id)+'\')">'+new Date(c.last_message_at||c.created_at).toLocaleDateString("fr-FR")+(c.status==="open"?' • ouverte':c.status==="waiting"?' • en attente du pro':' • résolue')+(c.escalade_bot&&c.status!=="resolved"?' 🙋':'')+(c.unread_count_admin?' ('+saEsc(c.unread_count_admin)+' non lu)':'')+'</button>'; }).join("")+'</div>';
+  var h='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">'+convs.map(function(c){ return '<button class="tf-btn'+(c.id===cur?' active':'')+'" data-lx-click="asChargerSupport(\''+saJs(id)+'\',\''+saJs(c.id)+'\')">'+new Date(c.last_message_at||c.created_at).toLocaleDateString("fr-FR")+(c.status==="open"?' • ouverte':c.status==="waiting"?' • en attente de l’établissement':' • résolue')+(c.escalade_bot&&c.status!=="resolved"?' 🙋':'')+(c.unread_count_admin?' ('+saEsc(c.unread_count_admin)+' non lu)':'')+'</button>'; }).join("")+'</div>';
   var ms=await _sb.from("support_messages").select("*",{count:"exact"}).eq("conversation_id",cur).order("created_at",{ascending:false}).limit(300); // lot A F2 : les plus récents
   if(tour!==window._asSupTour) return;
   if(ms.error){ el.innerHTML=h+lxErreurLecture("messages de cette conversation","asChargerSupport('"+saJs(id)+"','"+saJs(cur)+"')",ms.error); return; }
@@ -6521,7 +6511,7 @@ async function asChargerSupport(id, convChoisie){
   h+='<div style="max-height:420px;overflow-y:auto;border:1px solid var(--border);border-radius:10px;padding:10px;background:var(--bg3)">';
   (ms.data||[]).forEach(function(m){
     var moi=m.sender==="admin", bot=m.sender==="bot";
-    h+='<div style="display:flex;justify-content:'+(moi?'flex-end':'flex-start')+';margin:4px 0"><div style="max-width:80%;padding:7px 10px;border-radius:10px;background:'+(moi?'rgba(200,168,78,.18)':bot?'rgba(100,181,246,.12)':'var(--bg2)')+';font-size:14px;white-space:pre-wrap"><div style="font-size:12px;color:var(--text3)">'+(moi?'Luxyra (vous)':bot?'Bot':'Établissement')+' · '+new Date(m.created_at).toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})+'</div>'+saEsc(m.message)+(Array.isArray(m.pieces)&&m.pieces.length?'<div style="font-size:12px;color:var(--gold);margin-top:3px">'+m.pieces.length+' pièce(s) jointe(s) — voir Communication › Chat support</div>':'')+'</div></div>';
+    h+='<div style="display:flex;justify-content:'+(moi?'flex-end':'flex-start')+';margin:4px 0"><div style="max-width:80%;padding:7px 10px;border-radius:10px;background:'+(moi?'rgba(200,168,78,.18)':bot?'rgba(100,181,246,.12)':'var(--bg2)')+';font-size:14px;white-space:pre-wrap"><div style="font-size:12px;color:var(--text3)">'+(moi?'Luxyra (vous)':bot?'Bot':'Établissement')+' · '+lxFmtParis(m.created_at,true)+'</div>'+saEsc(m.message)+(Array.isArray(m.pieces)&&m.pieces.length?'<div style="font-size:12px;color:var(--gold);margin-top:3px">'+lxPl(m.pieces.length,'pièce jointe')+' — à voir dans la boîte de réception</div>':'')+'</div></div>';
   });
   h+='</div><div style="display:flex;gap:6px;margin-top:8px"><textarea id="asSupRep-'+id+'" rows="2" placeholder="Répondre à l’établissement…" style="flex:1"></textarea><button class="tb-btn primary" data-lx-click="asRepondreSupport(\''+saJs(id)+'\',\''+saJs(cur)+'\')">Envoyer</button></div>';
   el.innerHTML=h;
@@ -6558,7 +6548,7 @@ async function asVoirApp(id){
   // 31/10 (lot C) : la vue s'ouvre sur son ORIGINE SÉPARÉE vue.luxyra.fr, avec un jeton de lecture de 15 min pour CET
   // établissement (créé et tracé par la base) ; la session admin ne quitte jamais admin.luxyra.fr.
   var r=await _sb.rpc("admin_vue_jeton_creer",{p_salon:id,p_motif:motif});
-  if(r.error||!r.data||!/^[0-9a-f]{64}$/.test(String(r.data.jeton||""))){ (await lxAlert("Vue impossible : "+((r.error&&r.error.message)||"jeton non reçu"))); return; }
+  if(r.error||!r.data||!/^[0-9a-f]{64}$/.test(String(r.data.jeton||""))){ (await lxAlert("Vue impossible : "+((r.error&&r.error.message)||"autorisation non reçue"))); return; }
   var exp=Date.parse(r.data.expire_le)||(Date.now()+15*60000);
   window.open("https://vue.luxyra.fr/app.html?vue_admin="+encodeURIComponent(id)+"#t="+r.data.jeton+"&e="+exp,"_blank","noopener");
 }
@@ -6569,7 +6559,7 @@ async function asVuesRevoquer(id){
   if(!(await lxConfirm(id?("Fermer toutes les vues ouvertes de « "+(s?s.nom:"cet établissement")+" » ?"):"Fermer TOUTES les vues d’établissement encore ouvertes ?",{titre:"Fermer les vues",ok:"Fermer"}))) return;
   var r=await _sb.rpc("admin_vue_jeton_revoquer",{p_salon:id||null});
   if(r.error){ (await lxAlert(""+r.error.message)); return; }
-  (await lxAlert(""+(Number(r.data)||0)+" vue(s) fermée(s). Elles s’arrêtent dans les 30 secondes."));
+  (await lxAlert(""+lxPl(Number(r.data)||0,"vue fermée")+". Elles s’arrêtent dans les 30 secondes."));
 }
 
 // --- Export des factures Luxyra (Stripe) ---
@@ -6579,14 +6569,14 @@ async function saExportFactures(){
   if(d.error){ (await lxAlert(""+d.error)); return; }
   var L=d.factures||[]; if(!L.length){ (await lxAlert("Aucune facture sur cette période.")); return; }
   var q=lxCsv;
-  var cols=["Date","Numéro","Établissement","Email","Statut","HT","TVA","TTC","Payé","Remboursé","Lien PDF"];
+  var cols=["Date","Numéro","Établissement","E-mail","Statut","HT","TVA","TTC","Payé","Remboursé","Lien PDF"];
   var rows=[cols.map(q).join(";")].concat(L.map(function(f){ return [f.date,f.numero,f.salon,f.email,f.statut,String(f.ht).replace(".",","),String(f.tva).replace(".",","),String(f.ttc).replace(".",","),String(f.paye).replace(".",","),f.rembourse===null?"à vérifier":String(f.rembourse).replace(".",","),f.pdf].map(q).join(";"); }));
   var tot=L.reduce(function(a,f){return a+(Number(f.paye)||0)-(Number(f.rembourse)||0);},0);
   var inc=L.filter(function(f){ return f.rembourse===null; }).length; // 26/12/2026 (revue, n° 17) : paiement non retrouvé chez Stripe = signalé, jamais compté pour zéro en silence
-  rows.push(["","","","","TOTAL encaissé net"+(inc?" (hors "+inc+" remboursement(s) à vérifier)":"")+(d.factures_incompletes?" (liste incomplète)":""),"","","","",String(Math.round(tot*100)/100).replace(".",","),""].map(q).join(";"));
+  rows.push(["","","","","TOTAL encaissé net"+(inc?" (hors "+lxPl(inc,"remboursement")+" à vérifier)":"")+(d.factures_incompletes?" (liste incomplète)":""),"","","","",String(Math.round(tot*100)/100).replace(".",","),""].map(q).join(";"));
   var blob=new Blob(["﻿"+rows.join("\r\n")],{type:"text/csv;charset=utf-8"});
   var a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="luxyra-factures-"+(m.trim()||"12-mois")+".csv"; a.click();
-  if(inc||d.remboursements_incomplets||d.factures_incompletes) (await lxAlert("Fichier créé, à compléter à la main :\n\n"+(d.factures_incompletes?"• Plus de 1 000 factures sur la période : le fichier s’arrête à "+L.length+". Exportez mois par mois.\n":"")+(inc?"• "+inc+" facture(s) dont le paiement n’a pas été retrouvé chez Stripe : colonne « Remboursé » marquée « à vérifier ».\n":"")+(d.remboursements_incomplets?"• Plus de 1 000 remboursements sur la période : la liste peut être incomplète. Exportez mois par mois.":"")));
+  if(inc||d.remboursements_incomplets||d.factures_incompletes) (await lxAlert("Fichier créé, à compléter à la main :\n\n"+(d.factures_incompletes?"• Plus de 1 000 factures sur la période : le fichier s’arrête à "+L.length+". Exportez mois par mois.\n":"")+(inc?"• "+lxPl(inc,"facture")+" dont le paiement n’a pas été retrouvé chez Stripe : colonne « Remboursé » marquée « à vérifier ».\n":"")+(d.remboursements_incomplets?"• Plus de 1 000 remboursements sur la période : la liste peut être incomplète. Exportez mois par mois.":"")));
 }
 
 // --- Recherche globale (Ctrl+K) ---
@@ -6631,7 +6621,7 @@ async function lxAppliquerSiret(id,mode){
   if(!(await lxConfirm((mode==="vides"?"Compléter les champs vides :\n":"Remplacer par les données officielles :\n")+champs.join(", ")+" ?"))) return;
   var r=await _sb.rpc("admin_salon_maj",{p_id:id,p_patch:patch,p_action:"SIRET_APPLIQUE",p_details:"Champs mis à jour depuis le répertoire officiel"}); if(r.error){ (await lxAlert(""+r.error.message)); return; }
   map.forEach(function(m){ if(patch[m[0]]!=null) s[m[1]]=patch[m[0]]; });
-  (await lxAlert("Fiche mise à jour ("+champs.length+" champ(s))")); openD(id);
+  (await lxAlert("Fiche mise à jour ("+lxPl(champs.length,"champ")+")")); openD(id);
 }
 
 // 2026-10-09 : vérification du SIRET d'un salon dans le répertoire officiel des entreprises
@@ -6650,7 +6640,7 @@ async function lxVerifierSiret(id){
     lignes.forEach(function(l){ if(l[1]) h+='<div style="display:flex;justify-content:space-between;gap:8px;padding:2px 0"><span style="color:var(--text2)">'+l[0]+'</span><span style="text-align:right">'+(l[0]==="État"?l[1]:saEsc(l[1]))+'</span></div>'; });
     if(d.non_diffusible) h+='<div style="color:var(--text2);margin-top:4px">Fiche partiellement privée au répertoire (choix de l\'entrepreneur).</div>';
     if(ecarts.length) h+='<div style="color:var(--orange);margin-top:4px">'+ecarts.join(" · ")+'</div>';
-    if(!d.actif) h+='<div style="color:var(--red);margin-top:6px;font-weight:700">Ce SIRET correspond à un établissement FERMÉ : les tickets de cet établissement portent un SIRET qui n\'est plus valable. Demande-lui son SIRET actuel.</div>';
+    if(!d.actif) h+='<div style="color:var(--red);margin-top:6px;font-weight:700">Ce SIRET correspond à un établissement fermé : les tickets de cet établissement portent un SIRET qui n\'est plus valable. Demandez-lui son SIRET actuel.</div>';
     h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="dp-btn" data-lx-click="lxAppliquerSiret(&#39;'+id+'&#39;,&#39;vides&#39;)">Compléter les champs vides</button><button class="dp-btn" data-lx-click="lxAppliquerSiret(&#39;'+id+'&#39;,&#39;tout&#39;)">Remplacer par les données officielles</button></div>';
     h+='</div>'; el.innerHTML=h;
   }catch(e){ el.innerHTML='<div style="font-size:12px;color:var(--red)">Vérification impossible</div>'; }
@@ -6665,10 +6655,10 @@ function saD(s){ try{ return new Date(s).toLocaleDateString("fr-FR"); }catch(e){
 // 2026-10-14 : ANNUAIRE — modération des signalements « fermé » et des demandes de retrait
 // (plus aucun masquage immédiat par un visiteur ; RPC annuaire_moderation_* réservées à l'admin 2FA)
 // ============================================================
-var ANN_STATUTS={en_attente:"En attente",email_a_confirmer:"Email non confirmé",a_valider:"À valider",valide:"Validé",rejete:"Rejeté",restaure:"↩ Restauré",auto:"Masqué (3 signalements)"};
+var ANN_STATUTS={en_attente:"En attente",email_a_confirmer:"E-mail non confirmé",a_valider:"À valider",valide:"Validé",rejete:"Rejeté",restaure:"↩ Restauré",auto:"Masqué (3 signalements)"};
 function rAnnuaire(){
   setTimeout(annCharger,30);
-  return '<div class="card"><h3>Annuaire — signalements et retraits</h3><div style="font-size:12px;color:var(--text2);margin-bottom:12px;line-height:1.5">« Établissement fermé » : masqué automatiquement après 3 signalements d’adresses différentes (jamais un établissement Luxyra), sinon à valider ici. Demande de retrait : confirmée par email, puis validée ici (établissement Luxyra : confirmée par le gérant lui-même).</div><div id="annBox" style="font-size:14px;color:var(--text3)">Chargement…</div></div>';
+  return '<div class="card"><h3>Signalements et retraits de l’annuaire</h3><div style="font-size:12px;color:var(--text2);margin-bottom:12px;line-height:1.5">« Établissement fermé » : masqué automatiquement après 3 signalements d’adresses différentes (jamais un établissement Luxyra), sinon à valider ici. Demande de retrait : confirmée par e-mail, puis validée ici (établissement Luxyra : confirmée par le gérant lui-même).</div><div id="annBox" style="font-size:14px;color:var(--text3)">Chargement…</div></div>';
 }
 async function annCharger(){
   var box=document.getElementById("annBox"); if(!box) return;
@@ -6678,9 +6668,9 @@ async function annCharger(){
   var ouverts=sg.filter(function(x){return x.statut==="en_attente"||x.statut==="a_valider"||x.statut==="email_a_confirmer";});
   var traites=sg.filter(function(x){return ouverts.indexOf(x)<0;}).slice(0,50);
   function ligne(x,actions){
-    return '<tr style="border-top:1px solid var(--border)"><td style="padding:6px 8px;white-space:nowrap;font-size:12px">'+saEsc(new Date(x.created_at).toLocaleString("fr-FR"))+'</td>'
+    return '<tr style="border-top:1px solid var(--border)"><td style="padding:6px 8px;white-space:nowrap;font-size:12px">'+saEsc(lxFmtParis(x.created_at,true))+'</td>'
       +'<td style="padding:6px 8px"><b>'+saEsc(x.nom||"?")+'</b><div style="font-size:12px;color:var(--text3)">'+saEsc(x.ville||"")+' · SIRET '+saEsc(x.siret)+(x.salon_id?' · <span style="color:var(--gold)">Luxyra</span>':'')+(x.masque?' · masqué':'')+'</div></td>'
-      +'<td style="padding:6px 8px">'+(x.type==="ferme"?"Fermé ("+saEsc(x.nb_ferme||1)+" signalement(s))":"Retrait"+(x.email?' — '+saEsc(x.email):''))+(x.motif?'<div style="font-size:12px;color:var(--text3)">'+saEsc(x.motif)+'</div>':'')+'</td>'
+      +'<td style="padding:6px 8px">'+(x.type==="ferme"?"Fermé ("+lxPl(x.nb_ferme||1,"signalement")+")":"Retrait"+(x.email?' — '+saEsc(x.email):''))+(x.motif?'<div style="font-size:12px;color:var(--text3)">'+saEsc(x.motif)+'</div>':'')+'</td>'
       +'<td style="padding:6px 8px;white-space:nowrap">'+saEsc(ANN_STATUTS[x.statut]||x.statut)+'</td>'
       +'<td style="padding:6px 8px;white-space:nowrap">'+actions+'</td></tr>';
   }
@@ -6708,7 +6698,7 @@ async function annAction(action,id,siret){
 var KB_LIGNES=[];
 function rBotKb(){
   setTimeout(kbCharger,30);
-  return '<div class="card"><h3>Base de connaissances du bot</h3><div style="font-size:12px;color:var(--text2);margin-bottom:10px;line-height:1.5">Relue à chaque réponse du bot (aucun redéploiement). Uniquement des faits vérifiés dans l’application ; les cas à confier à un humain contiennent <code>&lt;ESCALATE/&gt;</code>.</div><div style="margin-bottom:10px"><button class="tb-btn" data-lx-click="kbEditer(null)">+ Nouvelle entrée</button></div><div id="kbBox" style="font-size:14px;color:var(--text3)">Chargement…</div></div>';
+  return '<div class="card"><h3>Base de connaissances de l’assistant</h3><div style="font-size:12px;color:var(--text2);margin-bottom:10px;line-height:1.5">Relue à chaque réponse de l’assistant : un changement est pris en compte tout de suite. Uniquement des faits vérifiés dans l’application ; les cas à transmettre à l’équipe contiennent <code>&lt;ESCALATE/&gt;</code>.</div><div style="margin-bottom:10px"><button class="tb-btn" data-lx-click="kbEditer(null)">+ Nouvelle entrée</button></div><div id="kbBox" style="font-size:14px;color:var(--text3)">Chargement…</div></div>';
 }
 async function kbCharger(){
   var box=document.getElementById("kbBox"); if(!box) return;
@@ -6819,20 +6809,20 @@ async function saChargerOverview(){
   var d=await saApi({op:"overview"});
   if(d.error){ el.innerHTML='<div style="color:var(--red)">'+saEsc(d.error)+'</div><button type="button" class="tb-btn" style="margin-top:8px" data-lx-click="saChargerOverview()">Réessayer</button>'; return; }
   var a=d.abonnements||{}, f=a.par_forfait||{}; if(d.revenu) lxRevenuPoser(d.revenu); // 26/12/2026 (n° 18) : même relevé pour les trois écrans
-  var h='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><div style="font-size:12px;color:var(--text2)">Stripe en mode <b style="color:'+(d.mode==="live"?"var(--green)":"var(--orange)")+'">'+(d.mode==="live"?"RÉEL":"TEST")+'</b></div><div style="display:flex;gap:6px"><button class="tb-btn" data-lx-click="saExportFactures()">Export factures (CSV)</button><button class="tb-btn" data-lx-click="saChargerOverview()">↻ Actualiser</button></div></div>';
+  var h='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><div style="font-size:12px;color:var(--text2)">Stripe en mode <b style="color:'+(d.mode==="live"?"var(--green)":"var(--orange)")+'">'+(d.mode==="live"?"RÉEL":"TEST")+'</b></div><div style="display:flex;gap:6px"><button class="tb-btn" data-lx-click="saExportFactures()">Exporter les factures</button><button class="tb-btn" data-lx-click="saChargerOverview()">'+lxIc('relire')+'Actualiser</button></div></div>';
   h+='<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px">';
   h+=a.mrr==null?saCarte("Revenu mensuel","—",saEsc("chiffre non affiché plutôt que faux"+(d.revenu&&d.revenu.erreur?" : "+d.revenu.erreur:""))):saCarte("Revenu mensuel",saE(a.mrr),"abonnements facturés, remises déduites"+(d.revenu?" · "+saE(d.revenu.avant_remise)+" avant remise":""),"var(--gold)");
   h+=saCarte("Abonnés actifs",a.actifs||0,"Essentiel "+(f.essentiel||0)+" · Pro "+(f.pro||0)+" · Fondateur "+(f.pro_fondateur||0)+(a.incomplet?" · liste lue en partie":""));
   h+=saCarte("Ce mois-ci","+"+(a.nouveaux_mois||0)+" / −"+(a.departs_mois||0),"nouveaux / départs");
-  h+=saCarte("Impayés",a.impayes||0,(a.fin_de_periode||0)+" résiliation(s) programmée(s)",(a.impayes?"var(--red)":null));
+  h+=saCarte("Impayés",a.impayes||0,lxPl(a.fin_de_periode||0,"résiliation programmée"),(a.impayes?"var(--red)":null));
   h+=saCarte("Solde Stripe",saE(d.solde&&d.solde.disponible),"+ "+saE(d.solde&&d.solde.en_attente)+" en attente");
   h+='</div>';
   // Paiements des clients : sur le compte du salon (charges directes)
   var pc=d.paiements_clientes||{};
   h+='<div class="card" style="margin-bottom:14px;border-left:4px solid '+(pc.charges_directes?'var(--green)':'var(--orange)')+'"><div style="font-weight:800;margin-bottom:6px">Paiements des clients</div>';
   h+='<div style="font-size:14px">'+(pc.charges_directes?'Encaissés <b>directement sur le compte Stripe de chaque établissement</b> (frais et litiges chez l’établissement, rien sur le compte Luxyra).':'Encore en <b>ancien mode</b> : ils transitent par le compte Luxyra (frais Stripe à la charge de Luxyra). Bascule prévue.')+'</div>';
-  h+='<div style="font-size:12px;color:var(--text2);margin-top:4px">Webhook « comptes connectés » vers luxyra.fr/api/stripe/webhook-connect : '+(pc.webhook_connect?'<b style="color:var(--green)">configuré ✓</b>':'<b style="color:var(--orange)">non trouvé dans la liste Stripe</b>')+(pc.dernier_evenement?' · dernier évènement reçu : <b>'+saEsc(saDernierEvenement(pc.dernier_evenement))+'</b>':' · aucun évènement reçu pour l\'instant')+'</div>';
-  if((pc.webhooks||[]).length){ h+='<div style="font-size:12px;color:var(--text2);margin-top:6px">Webhooks vus par Stripe :'; pc.webhooks.forEach(function(w){ h+='<div>• '+saEsc(w.url)+' — '+saEsc(w.statut)+' — '+saEsc(w.evenements)+' évènement(s) : '+saEsc((w.liste||[]).join(", "))+'</div>'; }); h+='</div>'; }
+  h+='<div style="font-size:12px;color:var(--text2);margin-top:4px">Liaison avec Stripe (comptes des établissements) : '+(pc.webhook_connect?'<b style="color:var(--green)">configuré ✓</b>':'<b style="color:var(--orange)">non trouvé dans la liste Stripe</b>')+(pc.dernier_evenement?' · dernier évènement reçu : <b>'+saEsc(saDernierEvenement(pc.dernier_evenement))+'</b>':' · aucun évènement reçu pour l\'instant')+'</div>';
+  if((pc.webhooks||[]).length){ h+='<div style="font-size:12px;color:var(--text2);margin-top:6px">Liaisons connues de Stripe :'; pc.webhooks.forEach(function(w){ h+='<div>• '+saEsc(w.url)+' — '+saEsc(w.statut)+' — '+lxPl(w.evenements,'évènement')+' : '+saEsc((w.liste||[]).join(", "))+'</div>'; }); h+='</div>'; }
   h+='</div>';
   // Litiges
   h+='<div class="card" style="margin-bottom:14px"><div style="font-weight:800;margin-bottom:8px">Litiges à traiter ('+(d.litiges||[]).length+')</div>';
@@ -6843,7 +6833,7 @@ async function saChargerOverview(){
   h+='<div class="card" style="margin-bottom:14px"><div style="font-weight:800;margin-bottom:8px">Factures d\'abonnement impayées ('+(d.factures_impayees||[]).length+')</div>';
   if(!(d.factures_impayees||[]).length) h+='<div style="font-size:12px;color:var(--text2)">Aucune</div>';
   (d.factures_impayees||[]).forEach(function(x){
-    h+='<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--border);font-size:14px"><span><b>'+saEsc(x.salon)+'</b> — '+saE(x.montant)+' — '+saEsc(x.tentatives||0)+' tentative(s)'+(x.prochaine?' · prochaine le '+saD(x.prochaine):'')+'</span><span style="display:flex;gap:6px">';
+    h+='<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--border);font-size:14px"><span><b>'+saEsc(x.salon)+'</b> — '+saE(x.montant)+' — '+lxPl(x.tentatives||0,'tentative')+(x.prochaine?' · prochaine le '+saD(x.prochaine):'')+'</span><span style="display:flex;gap:6px">';
     if(x.url) h+='<a class="dp-btn" style="font-size:12px" href="'+saEsc(x.url)+'" target="_blank" rel="noopener noreferrer">Voir</a>';
     if(x.salon_id) h+='<button class="dp-btn" data-lx-click="saRelancer(\''+saJs(x.salon_id)+'\',\''+saJs(x.id)+'\',true)">Relancer le prélèvement</button>';
     h+='</span></div>';
@@ -6856,7 +6846,7 @@ async function saChargerOverview(){
   h+='</div>';
   // Comptes Stripe des salons
   h+='<div class="card"><div style="font-weight:800;margin-bottom:8px">Comptes Stripe des établissements (paiements en ligne)</div>';
-  if(!(d.salons_connect||[]).length) h+='<div style="font-size:12px;color:var(--text2)">Aucun salon</div>';
+  if(!(d.salons_connect||[]).length) h+='<div style="font-size:12px;color:var(--text2)">Aucun établissement</div>';
   (d.salons_connect||[]).forEach(function(x){ h+='<div style="display:flex;justify-content:space-between;padding:4px 0;border-top:1px solid var(--border);font-size:14px;cursor:pointer" data-lx-click="openD(\''+saJs(x.id)+'\')"><span>'+saEsc(x.nom)+'</span><span>'+saEsc(x.statut||"?")+'</span></div>'; });
   h+='</div>';
   el.innerHTML=h;
@@ -6923,13 +6913,13 @@ async function saChargerSalon(id){
 async function saAction(id,body,question,danger){
   if(question && !(await lxConfirm((danger?"":"")+question))) return;
   body.salon_id=id;
-  var m=(await lxSaisie("Motif (gardé dans le journal admin) :","")); if(m===null) return; body.motif=m;
+  var m=(await lxSaisie("Motif (gardé dans le journal) :","")); if(m===null) return; body.motif=m;
   var d=await saApi(body);
   if(d.error) (await lxAlert(lxEchecTexte(d))); else (await lxAlert("Fait"));
   saChargerSalon(id);
 }
 async function saRemise(id){
-  var t=(await lxSaisie("Remise : tape un pourcentage (ex. 50%) ou un montant en euros (ex. 5€)","50%")); if(t===null) return;
+  var t=(await lxSaisie("Remise : saisissez un pourcentage (par exemple 50 %) ou un montant en euros (par exemple 5 €)","50%")); if(t===null) return;
   var pct=/%/.test(t)?parseFloat(String(t).replace(",",".")):0, mt=/€|eur/i.test(t)?parseFloat(String(t).replace(",",".")):0; if(pct) mt=0;
   if(!(pct>0&&pct<=100) && !(mt>0)){ await lxAlert("Indiquez un pourcentage (ex. 50%) ou un montant en euros (ex. 5€)."); return; } // 31/10 contre-audit
   var dur=await lxChoix("Durée de la remise :",[["1","Une seule facture"],["2","Plusieurs mois"],["3","Pour toujours"]],{titre:"Remise"}); if(dur===null) return;
@@ -6948,7 +6938,7 @@ async function saRelancer(id,fid,depuisOverview){
   if(depuisOverview) saChargerOverview(); else saChargerSalon(id);
 }
 async function saRembourser(id,pi,max,nature){
-  var m=(await lxSaisie("Rembourser un "+nature+".\nMontant à rembourser (max "+saE(max)+") :",String(max).replace(".",","))); if(m===null) return;
+  var m=(await lxSaisie("Rembourser un "+nature+".\nMontant à rembourser (maximum "+saE(max)+") :",String(max).replace(".",","))); if(m===null) return;
   var mt=parseFloat(String(m).replace(",",".")); if(!(mt>0)||mt>max+0.001){ (await lxAlert("Montant invalide")); return; }
   var motif=(await lxSaisie("Motif du remboursement (obligatoire) :","")); if(!motif) return;
   if(!(await lxConfirm("Confirmer le remboursement de "+saE(mt)+" ? Action irréversible."))) return;
@@ -7002,7 +6992,7 @@ async function saveFreePlan(id){
   var _s0=gSalon(id), _dt=isFree?(plan+(freeUntil?" jusqu'au "+freeUntil:" illimité")):"";
   if(_s0&&_s0.stripeSub){
     var dz=await saApi({op:"plan_offert",salon_id:id,offert:isFree,plan:plan,jusqu_au:freeUntil||"",details:_dt});
-    if(dz.error){ (await lxAlert(dz.reseau?"Résultat inconnu : la réponse n’est pas arrivée. Rouvrez la fiche et vérifiez le plan offert et le prélèvement avant de recommencer.":""+dz.error,{titre:"Plan offert non confirmé"})); lxPrelevementCharger(id); return; }
+    if(dz.error){ (await lxAlert(dz.reseau?"Résultat inconnu : la réponse n’est pas arrivée. Rouvrez la fiche et vérifiez le forfait offert et le prélèvement avant de recommencer.":""+dz.error,{titre:"Plan offert non confirmé"})); lxPrelevementCharger(id); return; }
   } else {
     var _rf=await _sb.rpc("admin_salon_maj",{p_id:id,p_patch:update,p_action:isFree?"PLAN_OFFERT":"PLAN_OFFERT_RETIRE",p_details:_dt});
     if(_rf.error||!_rf.data){ (await lxAlert("Plan offert non enregistré : "+((_rf.error&&_rf.error.message)||"aucune ligne (droits ? double authentification ?)"))); return; }
@@ -7134,7 +7124,7 @@ function lxAudOnglet(o){ window._lxAud.onglet=String(o||'ensemble'); render(); }
 async function lxAudCharger(){
   var el=document.getElementById('audZone'); if(!el) return; var A=window._lxAud;
   var r=await _sb.rpc('admin_audience',{p_jours:A.jours});
-  if(r.error){ el.innerHTML='<div class="card" style="color:var(--red)">'+saEsc(r.error.message)+'<div style="font-size:12px;color:var(--text3);margin-top:6px">RPC admin_audience : appliquer docs/migrations_1103_audience/audience.sql.</div></div>'; return; }
+  if(r.error){ el.innerHTML='<div class="card" style="color:var(--red)">'+saEsc(r.error.message)+'<div style="font-size:12px;color:var(--text3);margin-top:6px">Page momentanément indisponible.</div></div>'; return; }
   A.d=r.data||{}; A._dj=A.jours;
   // 14/12/2026 : fiabilité des chiffres (robots écartés) ; sans cette RPC, le reste s'affiche comme avant
   A.f=null; try{ var rf=await _sb.rpc('admin_audience_fiabilite',{p_jours:A.jours}); if(!rf.error) A.f=rf.data||null; }catch(_eF){}
@@ -7176,13 +7166,13 @@ function lxAudDessiner(){
   if(A.onglet==='ensemble'){
     h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:12px">'+
       _lxAudKpi('Comptes clients',_lxAudN(c.total),'+'+_lxAudN(c.nouveaux)+' sur la période','up')+
-      _lxAudKpi('Visiteurs (par jour, cumulés)',_lxAudN(d.visiteurs),evo===null?_lxAudN(d.vues)+' pages vues':(evo>=0?'+':'')+evo+' % vs période préc.',evo===null?'':(evo>=0?'up':'dn'))+
-      _lxAudKpi('Visites page Pro',_lxAudN(d.visites_pro),'→ '+_lxAudN(e.etablissements)+' établissement(s) créé(s)','up')+
-      _lxAudKpi('Recherches de salon',_lxAudN(rc.total),_lxAudN(rc.sans_resultat)+' sans résultat',rc.sans_resultat?'dn':'')+
+      _lxAudKpi('Visiteurs (par jour, cumulés)',_lxAudN(d.visiteurs),evo===null?_lxAudN(d.vues)+' pages vues':(evo>=0?'+':'')+evo+' \u00a0% par rapport à la période précédente',evo===null?'':(evo>=0?'up':'dn'))+
+      _lxAudKpi('Visites de la page Pro',_lxAudN(d.visites_pro),'→ '+lxPl(_lxAudN(e.etablissements),'établissement créé'),'up')+
+      _lxAudKpi('Recherches d’établissement',_lxAudN(rc.total),_lxAudN(rc.sans_resultat)+' sans résultat',rc.sans_resultat?'dn':'')+
       _lxAudKpi('Réservations en ligne',_lxAudN(d.reservations),'sur la période','')+'</div>';
     var et=[[e.visites_pro,'visites Pro, tarifs, métiers'],[e.inscription_ouverte,'ouvrent l’inscription'],[e.email_verifie,'e-mail vérifié'],[e.etablissements,'établissements créés'],[e.payants,'abonnés payants']];
     var pire=null; for(var i=1;i<et.length;i++){ var a=Number(et[i-1][0])||0, b=Number(et[i][0])||0; if(a>0){ var p=100-Math.round(b*100/a); if(p>0&&(!pire||p>pire.p)) pire={p:p,de:et[i-1][1],a:et[i][1]}; } }
-    h+='<div class="card"><h3>Entonnoir établissements <span style="font-size:12px;color:var(--text3);font-weight:400">visite Pro → établissement inscrit</span></h3><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:stretch">'+
+    h+='<div class="card"><h3>Entonnoir établissements <span style="font-size:12px;color:var(--text3);font-weight:400">de la visite de la page Pro à l’inscription</span></h3><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:stretch">'+
       et.map(function(x,i){ return (i?'<div style="align-self:center;color:var(--text3)">›</div>':'')+'<div style="flex:1;min-width:110px;background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:10px;text-align:center"><b style="font-size:20px;display:block">'+_lxAudN(x[0])+'</b><small style="font-size:12px;color:var(--text3)">'+saEsc(x[1])+'</small></div>'; }).join('')+'</div>'+
       (pire?'<div style="font-size:12px;color:var(--text3);margin-top:8px">Étape qui perd le plus : <b style="color:var(--gold)">'+saEsc(pire.de)+' → '+saEsc(pire.a)+' ('+pire.p+' % d’abandon)</b></div>':'')+
       '<div style="font-size:12px;color:var(--text3);margin-top:6px">Toutes les étapes depuis le '+saEsc(d.entonnoir_depuis?_lxDt(d.entonnoir_depuis):'—')+' (début de la mesure ou de la période). Visites = visiteurs distincts par jour, additionnés (pages Pro, tarifs, métiers ; démo et à propos à part).</div></div>';
@@ -7193,28 +7183,28 @@ function lxAudDessiner(){
     h+='<div class="card"><h3>Ce que les gens cherchent</h3>'+_lxAudLignes(rc.metiers,function(x){return LX_AUD_METIERS[x.metier]||x.metier;},'nb')+'</div>';
     h+='<div class="card"><h3>Villes recherchées <span style="font-size:12px;color:var(--text3);font-weight:400">sans établissement Luxyra = prospects</span></h3>'+lxAudVilles(rc.villes)+'</div></div>';
   } else if(A.onglet==='visites'){
-    h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:12px">'+_lxAudKpi('Visiteurs (par jour, cumulés)',_lxAudN(d.visiteurs),evo===null?'':(evo>=0?'+':'')+evo+' % vs période préc.',evo===null?'':(evo>=0?'up':'dn'))+_lxAudKpi('Pages vues',_lxAudN(d.vues),'')+_lxAudKpi('Visites page Pro',_lxAudN(d.visites_pro),'')+'</div>';
+    h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:12px">'+_lxAudKpi('Visiteurs (par jour, cumulés)',_lxAudN(d.visiteurs),evo===null?'':(evo>=0?'+':'')+evo+' \u00a0% par rapport à la période précédente',evo===null?'':(evo>=0?'up':'dn'))+_lxAudKpi('Pages vues',_lxAudN(d.vues),'')+_lxAudKpi('Visites de la page Pro',_lxAudN(d.visites_pro),'')+'</div>';
     h+='<div class="card"><h3>Visiteurs par jour</h3>'+_lxAudBarres(d.serie,'visiteurs','Visiteurs')+'</div>';
     h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px"><div class="card"><h3>Pages vues par rubrique</h3>'+_lxAudLignes(d.pages,function(x){return LX_AUD_PAGES[x.page]||x.page;},'vues',d.vues)+'</div>'+
       '<div class="card"><h3>Provenance</h3>'+_lxAudLignes(d.sources,function(x){return LX_AUD_SOURCES[x.source]||x.source;},'vues',d.vues)+'<h3 style="margin-top:14px">Appareil</h3>'+_lxAudLignes(d.appareils,function(x){return x.appareil==='mobile'?'Mobile':'Ordinateur';},'vues',d.vues)+'</div></div>';
   } else if(A.onglet==='recherches'){
     h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:12px">'+_lxAudKpi('Recherches',_lxAudN(rc.total),'')+_lxAudKpi('Sans résultat',_lxAudN(rc.sans_resultat),_lxAudPct(rc.sans_resultat,rc.total)+' % des recherches',rc.sans_resultat?'dn':'')+'</div>';
     h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px"><div class="card"><h3>Métiers recherchés</h3>'+_lxAudLignes(rc.metiers,function(x){return LX_AUD_METIERS[x.metier]||x.metier;},'nb',rc.total)+'</div>'+
-      '<div class="card"><h3>Villes recherchées</h3>'+lxAudVilles(rc.villes)+'<div style="font-size:12px;color:var(--text3);margin-top:8px">La ville saisie est ramenée à la commune officielle (base INSEE, geo.api.gouv.fr), sinon le département pour un code postal (si le service ne répond pas), ou « autre » ; un code postal donne d’abord sa commune principale. Le texte libre (nom, prestation) n’est jamais enregistré.</div></div></div>';
+      '<div class="card"><h3>Villes recherchées</h3>'+lxAudVilles(rc.villes)+'<div style="font-size:12px;color:var(--text3);margin-top:8px">La ville saisie est ramenée à la commune officielle (répertoire officiel), sinon le département pour un code postal (si le service ne répond pas), ou « autre » ; un code postal donne d’abord sa commune principale. Le texte libre (nom, prestation) n’est jamais enregistré.</div></div></div>';
   } else {
-    h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:12px">'+_lxAudKpi('Comptes clients',_lxAudN(c.total),'')+_lxAudKpi('Nouveaux sur la période',_lxAudN(c.nouveaux),c.nouveaux_prec!=null?'période préc. : '+_lxAudN(c.nouveaux_prec):'')+_lxAudKpi('Actifs (30 j)',_lxAudN(c.actifs_30j),'connectés en 30 j')+'</div>';
+    h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:12px">'+_lxAudKpi('Comptes clients',_lxAudN(c.total),'')+_lxAudKpi('Nouveaux sur la période',_lxAudN(c.nouveaux),c.nouveaux_prec!=null?'période précédente : '+_lxAudN(c.nouveaux_prec):'')+_lxAudKpi('Actifs sur 30 jours',_lxAudN(c.actifs_30j),'connectés en 30 jours')+'</div>';
     h+='<div class="card"><h3>Nouveaux comptes par jour</h3>'+_lxAudBarres(d.serie,'comptes','Nouveaux comptes')+lxAudResumeClients(c)+'</div>';
     h+=lxAudListeHtml();
   }
   h+='<div class="card" style="background:rgba(76,175,80,.06);border-color:rgba(76,175,80,.35);font-size:12px;line-height:1.55"><b>Mesure d’audience conforme (règles CNIL)</b><br>'+
-    '• Comptage par notre serveur, sans cookie ni traceur dans le navigateur, sans Google Analytics : pas de bandeau de consentement.<br>'+
+    '• Comptage fait par nos soins, sans cookie ni traceur dans le navigateur, sans Google Analytics : pas de bandeau de consentement.<br>'+
     '• Aucune adresse IP ni identité conservée pour les visites et recherches : un code pseudonyme temporaire, qui change chaque jour, sert seulement à compter les visiteurs distincts, puis il est effacé.<br>'+
     '• Statistiques globales réservées à Luxyra, jamais revendues ni croisées. Robots et navigateurs « ne pas me suivre » non comptés. Effacement après 13 mois.<br>'+
     '• Comptes clients : consultation seulement, e-mails masqués, aucun export. '+saEsc(depuis)+'</div>';
   el.innerHTML=h;
 }
 function lxAudResumeClients(c){ var t=Number(c.total)||0;
-  return '<div style="font-size:14px">'+[['Créés sur le site / l’appli client',Math.max(0,(Number(c.nouveaux)||0)-(Number(c.invites)||0))],['Invités par un établissement',c.invites],['Actifs (connectés en 30 j)',c.actifs_30j],['Accord offres SMS / e-mail',_lxAudPct(c.sms_offres,t)+' % / '+_lxAudPct(c.email_offres,t)+' %'],['Préavis inactivité 3 ans en cours',c.preavis]]
+  return '<div style="font-size:14px">'+[['Créés sur le site / l’appli client',Math.max(0,(Number(c.nouveaux)||0)-(Number(c.invites)||0))],['Invités par un établissement',c.invites],['Actifs (connectés en 30 jours)',c.actifs_30j],['Accord offres SMS / e-mail',_lxAudPct(c.sms_offres,t)+' % / '+_lxAudPct(c.email_offres,t)+' %'],['Préavis inactivité 3 ans en cours',c.preavis]]
     .map(function(x){ return '<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border)"><span>'+saEsc(x[0])+'</span><b>'+(typeof x[1]==='string'?saEsc(x[1]):_lxAudN(x[1]))+'</b></div>'; }).join('')+'</div>'; }
 function lxAudProvenance(d){ var t=Number(d.vues)||0; if(!t) return '';
   var s=(d.sources||[]).map(function(x){return saEsc(LX_AUD_SOURCES[x.source]||x.source)+' '+_lxAudPct(x.vues,t)+' %';}).join(' · ');
@@ -7241,7 +7231,7 @@ async function lxAudEmail(id,el){
   var r=await _sb.rpc('admin_compte_client_email',{p_id:id});
   if(r.error){ toast(''+r.error.message,'error'); return; }
   if(el) el.textContent=String(r.data||'');
-  toast('E-mail affiché (consultation notée au journal admin).');
+  toast('E-mail affiché (consultation notée au journal).');
 }
 function lxAudListeHtml(){
   var A=window._lxAud;
@@ -7249,7 +7239,7 @@ function lxAudListeHtml(){
   return '<div class="card"><h3>Liste des comptes clients <span style="font-size:12px;color:var(--text3);font-weight:400">recherche par nom ou e-mail · consultation seulement, pas d’export</span></h3>'+
     '<input type="search" id="audClientQ" placeholder="Nom, prénom ou e-mail… (Entrée)" value="'+saEsc(A.q||'')+'" data-lx-input="lxAudClients(this.value)" data-lx-keydown="lxAudClientsEntree(event,this)" style="width:100%;max-width:360px;margin-bottom:10px">'+
     '<div id="audListeCorps">'+lxAudListeCorps()+'</div>'+
-    '<div style="font-size:12px;color:var(--text3);margin-top:6px">E-mail masqué par défaut ; affiché en entier au clic (consultation notée dans le journal admin). Une recherche par adresse e-mail est aussi notée au journal.</div></div>';
+    '<div style="font-size:12px;color:var(--text3);margin-top:6px">E-mail masqué par défaut ; affiché en entier au clic (consultation notée au journal). Une recherche par adresse e-mail est aussi notée au journal.</div></div>';
 }
 function lxAudListeCorps(){
   var A=window._lxAud, L=A.liste;
@@ -7260,8 +7250,8 @@ function lxAudListeCorps(){
     return [saEsc(x.nom||'—')+' · <a href="#" title="Afficher l’e-mail complet (noté au journal)" data-lx-click="lxAudEmail(\''+saJs(x.id)+'\',this);return false" style="color:var(--gold)">'+saEsc(x.email)+'</a>'+(x.preavis?' <span style="font-size:12px;color:var(--orange)">préavis</span>':''),
       _lxDt(x.cree_le), x.origine==='invite'?'Invité par un établissement':'Site / appli', x.derniere_connexion?_lxDt(x.derniere_connexion):'—', _lxAudN(x.rdv),
       'SMS '+(x.sms_offres?'✓':'✗')+' · e-mail '+(x.email_offres?'✓':'✗')]; }),'Aucun compte trouvé.');
-  h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:12px;color:var(--text3)"><span>'+_lxAudN(tot)+' compte(s)'+(tot>50?' · page '+(A.page+1)+' / '+Math.ceil(tot/50):'')+'</span><span style="display:flex;gap:6px">'+
-    (A.page>0?'<button type="button" class="tb-btn" data-lx-click="lxAudClientsPage(-1)">‹ Préc.</button>':'')+((A.page+1)*50<tot?'<button type="button" class="tb-btn" data-lx-click="lxAudClientsPage(1)">Suiv. ›</button>':'')+'</span></div>';
+  h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:12px;color:var(--text3)"><span>'+lxPl(_lxAudN(tot),'compte')+(tot>50?' · page '+(A.page+1)+' / '+Math.ceil(tot/50):'')+'</span><span style="display:flex;gap:6px">'+
+    (A.page>0?'<button type="button" class="tb-btn" data-lx-click="lxAudClientsPage(-1)">Précédents</button>':'')+((A.page+1)*50<tot?'<button type="button" class="tb-btn" data-lx-click="lxAudClientsPage(1)">Suivants</button>':'')+'</span></div>';
   return h;
 }
 ['rAudience','lxAudPeriode','lxAudOnglet','lxAudCharger','lxAudClients','lxAudClientsEntree','lxAudClientsPage','lxAudEmail'].forEach(function(k){ LX_ACTIONS[k]=1; });
