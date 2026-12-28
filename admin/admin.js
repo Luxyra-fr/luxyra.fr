@@ -78,11 +78,11 @@ function lxTabler(t){
 // Après chaque affichage : tableaux préparés, rubrique active ramenée à l'écran (n° 34 et 75)
 function lxApresAffichage(z){
   if(!z||z.nodeType!==1) return; var t=z.closest("table"); if(t) lxTabler(t); z.querySelectorAll("table").forEach(lxTabler);
-  var L=[].slice.call(z.querySelectorAll(".lx-onglets,.lx-subbar")); if(z.matches(".lx-onglets,.lx-subbar")) L.push(z);
+  var L=[].slice.call(z.querySelectorAll(".lx-onglets")); if(z.matches(".lx-onglets")) L.push(z);
   L.forEach(lxOngletVisible);
 }
 function lxOngletVisible(o){
-  o.querySelectorAll("button").forEach(function(b){ if(!o.classList.contains("lx-subbar")) b.setAttribute("aria-pressed",b.matches(".active,.primary")?"true":"false"); });
+  o.querySelectorAll("button").forEach(function(b){ b.setAttribute("aria-pressed",b.matches(".active,.primary")?"true":"false"); });
   var a=o.querySelector("button.active,button.primary,button[aria-selected=true]"); if(a) o.scrollLeft=a.offsetLeft-o.offsetLeft-(o.clientWidth-a.offsetWidth)/2;
 }
 new MutationObserver(function(L){ L.forEach(function(m){ m.addedNodes.forEach(lxApresAffichage); }); }).observe(document.documentElement,{childList:true,subtree:true});
@@ -235,13 +235,13 @@ async function lxRenderPushDevices(){
   var _ep=window._lxAdminPushEndpoint||null;
   try{ if(!_ep && await lxPushSupported()){ var _rg=await navigator.serviceWorker.getRegistration("/admin/"); var _sb2=_rg&&await _rg.pushManager.getSubscription(); _ep=_sb2?_sb2.endpoint:null; } }catch(_){}
   var _ceDev=_ep?devs.filter(function(d){return d.endpoint===_ep;})[0]:null;
-  var _etat='<div style="padding:8px 10px;margin-bottom:8px;border-radius:8px;font-size:12px;'+(_ceDev?'background:rgba(74,222,128,.1);color:var(--green)">Cet appareil est inscrit depuis le '+lxFmtParis(_ceDev.created_at,true)+(_ceDev.last_used_at?' · dernière notification envoyée le '+lxFmtParis(_ceDev.last_used_at,true):''):'background:rgba(248,113,113,.1);color:var(--red)">Cet appareil n’est pas inscrit (ou son abonnement a expiré) : touchez « Activer cet appareil ».')+'</div>';
+  var _etat='<div style="padding:8px 10px;margin-bottom:8px;font-size:12px;'+(_ceDev?'background:rgba(74,222,128,.1);color:var(--green)">Cet appareil est inscrit depuis le '+lxFmtParis(_ceDev.created_at,true)+(_ceDev.last_used_at?' · dernière notification envoyée le '+lxFmtParis(_ceDev.last_used_at,true):''):'background:rgba(248,113,113,.1);color:var(--red)">Cet appareil n’est pas inscrit (ou son abonnement a expiré) : touchez « Activer cet appareil ».')+'</div>';
   if(!devs.length){box.innerHTML=_etat+'<div style="padding:10px;color:var(--text3)">Aucun appareil enregistré. Cliquez sur <b>Activer cet appareil</b> ci-dessous.</div>';return;}
   var EV=[["events_admin_reply","Chat support"],["events_new_signup","Inscriptions"],["events_critical","Erreurs / alertes"],["events_payment_failed","Paiements"],["events_migration","Migrations"]];
   var h="";
   devs.forEach(function(d){
     var last=d.last_used_at?new Date(d.last_used_at).toLocaleDateString("fr-FR"):"jamais";
-    h+='<div style="padding:10px;border:1px solid var(--border);border-radius:8px;margin-bottom:8px">'
+    h+='<div style="padding:10px;border:1px solid var(--border);margin-bottom:8px">'
       +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">'
       +'<div style="font-weight:700">'+lxPushNomAppareil(d)+(_ep&&d.endpoint===_ep?' <span style="font-size:12px;color:var(--green)">· cet appareil</span>':'')+'</div>'
       +'<button class="tb-btn danger" data-lx-click="lxPushDisable(\''+saJs(d.id)+'\')">Retirer</button>'
@@ -250,7 +250,7 @@ async function lxRenderPushDevices(){
       +'<div style="display:flex;gap:6px;flex-wrap:wrap">';
     EV.forEach(function(ev){
       var on=!!d[ev[0]];
-      h+='<label style="display:flex;align-items:center;gap:4px;font-size:12px;padding:4px 8px;border-radius:6px;background:'+(on?'var(--gold-bg2)':'var(--bg3)')+';cursor:pointer">'
+      h+='<label style="display:flex;align-items:center;gap:4px;font-size:12px;padding:4px 8px;background:'+(on?'var(--gold-bg2)':'var(--bg3)')+';cursor:pointer">'
         +'<input type="checkbox" '+(on?"checked":"")+' data-lx-change="lxPushToggleEtRendre(\''+saJs(d.id)+'\',\''+saJs(ev[0])+'\',this.checked)"> '+ev[1]+'</label>';
     });
     h+='</div></div>';
@@ -405,7 +405,7 @@ async function lxMfaGate(){
 function lxEcranActivationMfa(){
   try{ document.querySelector(".sidebar").style.display="none"; document.querySelector(".burger").style.display="none"; }catch(_e){}
   var el=document.getElementById("mainContent"); if(!el) return; el.style.marginLeft="0";
-  el.innerHTML='<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px"><div style="background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:22px;max-width:420px;width:100%">'+
+  el.innerHTML='<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px"><div class="mbox" style="max-width:420px">'+
     '<div class="lx-fen-t"><h2>Activez la double authentification</h2></div>'+
     '<div style="font-size:14px;color:var(--text2);line-height:1.5;margin-bottom:16px">L’administration ne s’ouvre qu’avec un code à 6 chiffres en plus du mot de passe. Tant qu’elle n’est pas activée, aucun droit administrateur n’est donné.</div>'+
     '<button class="tb-btn primary" style="width:100%" data-lx-click="lxMfaActiver()">Activer maintenant</button>'+
@@ -415,7 +415,7 @@ async function lxMfaActiver(){
   var en=await _sb.auth.mfa.enroll({factorType:"totp", friendlyName:"Luxyra admin "+lxJourParis()});
   if(en.error){ (await lxAlert("Activation impossible : "+en.error.message)); return; }
   var t=en.data.totp||{};
-  lxMfaModale('<div class="lx-fen-t"><h2>Activer la double authentification</h2></div><div style="font-size:14px;color:var(--text2);margin-bottom:10px">1. Scannez ce QR code avec Google Authenticator, Microsoft Authenticator ou une application équivalente.</div><div style="background:#fff;border-radius:10px;padding:10px;display:inline-block"><img src="'+t.qr_code+'" style="width:190px;height:190px"></div><div style="font-size:12px;color:var(--text3);margin:8px 0;word-break:break-all">Clé manuelle : '+saEsc(t.secret||"")+'</div><div style="font-size:14px;color:var(--text2);margin:6px 0">2. Saisissez le code affiché :</div><input id="lxMfaCode" inputmode="numeric" maxlength="6" style="width:100%;text-align:center"><div id="lxMfaErr" style="color:var(--red);font-size:12px;min-height:18px;margin-top:6px"></div><button id="lxMfaOk" class="tb-btn primary" style="width:100%">Activer</button><button class="tb-btn" style="width:100%;margin-top:6px" data-lx-click="lxMfaFermer()">Plus tard</button>');
+  lxMfaModale('<div class="lx-fen-t"><h2>Activer la double authentification</h2></div><div style="font-size:14px;color:var(--text2);margin-bottom:10px">1. Scannez ce QR code avec Google Authenticator, Microsoft Authenticator ou une application équivalente.</div><div style="background:#fff;padding:10px;display:inline-block"><img src="'+t.qr_code+'" style="width:190px;height:190px"></div><div style="font-size:12px;color:var(--text3);margin:8px 0;word-break:break-all">Clé manuelle : '+saEsc(t.secret||"")+'</div><div style="font-size:14px;color:var(--text2);margin:6px 0">2. Saisissez le code affiché :</div><input id="lxMfaCode" inputmode="numeric" maxlength="6" style="width:100%;text-align:center"><div id="lxMfaErr" style="color:var(--red);font-size:12px;min-height:18px;margin-top:6px"></div><button id="lxMfaOk" class="tb-btn primary" style="width:100%">Activer</button><button class="tb-btn" style="width:100%;margin-top:6px" data-lx-click="lxMfaFermer()">Plus tard</button>');
   document.getElementById("lxMfaOk").onclick=async function(){
     var code=document.getElementById("lxMfaCode").value.replace(/\D/g,"");
     var r=await _sb.auth.mfa.challengeAndVerify({factorId:en.data.id, code:code});
@@ -425,7 +425,7 @@ async function lxMfaActiver(){
     if(!_online){ try{ await _sb.auth.signOut({scope:"local"}); }catch(_e){} showLogin(); showErr("Double authentification activée : reconnectez-vous (mot de passe + code)."); }
   };
 }
-setInterval(function(){ try{ if(_online && window._lxMfaActive===false && !document.getElementById("lxMfaBandeau")){ var b=document.createElement("div"); b.id="lxMfaBandeau"; b.style.cssText="position:fixed;bottom:14px;right:14px;z-index:150;background:var(--bg3);border:1px solid var(--red);color:var(--text);border-radius:14px;padding:10px 14px;max-width:320px"; b.innerHTML='<button class="tb-btn" aria-label="Replier" title="Replier" style="float:right" data-lx-click="lxMfaBandeauReplier(this)">'+lxIc("fermer")+'</button><div class="lxMfaCorps"><b>Sécurisez le panneau</b> : activez la double authentification. <button class="tb-btn primary" style="margin-top:6px;width:100%" data-lx-click="lxMfaActiver()">Activer maintenant</button></div>'; document.body.appendChild(b); } }catch(e){} }, 3000);
+setInterval(function(){ try{ if(_online && window._lxMfaActive===false && !document.getElementById("lxMfaBandeau")){ var b=document.createElement("div"); b.id="lxMfaBandeau"; b.style.cssText="position:fixed;bottom:14px;right:14px;z-index:150;background:var(--bg3);border:1px solid var(--red);color:var(--text);padding:10px 14px;max-width:320px"; b.innerHTML='<button class="tb-btn" aria-label="Replier" title="Replier" style="float:right" data-lx-click="lxMfaBandeauReplier(this)">'+lxIc("fermer")+'</button><div class="lxMfaCorps"><b>Sécurisez le panneau</b> : activez la double authentification. <button class="tb-btn primary" style="margin-top:6px;width:100%" data-lx-click="lxMfaActiver()">Activer maintenant</button></div>'; document.body.appendChild(b); } }catch(e){} }, 3000);
 // ===== ATTESTATION NF525 — VOLET 1 ÉDITEUR (2026-10-10) =====
 // Modèle officiel BOI-LETTRE-000242 : l'éditeur signe le volet 1 une fois par version majeure (texte dans lx-nf525-attestation.js).
 // Signature électronique : session admin protégée par double authentification (aal2) + horodatage + SHA-256, table inaltérable.
@@ -453,7 +453,7 @@ function lxBandeauReplier(replie, init){
 function lxAttEdOuvrir(){
   var txt=lxAtt.volet1(new Date());
   var _m=lxMfaModale('<h2 style="font:600 20px/1.25 var(--titre);margin:0 0 6px">Attestation de conformité de la caisse, volet 1 (éditeur)</h2><div style="font-size:12px;color:var(--text2);margin-bottom:8px">Modèle officiel BOI-LETTRE-000242. Version '+saEsc(LX_ATT.versionMajeure)+' (logiciel '+saEsc(LX_ATT.versionLogiciel)+'). Une fois signé, ce texte ne peut plus être modifié.</div>'+
-    '<div style="text-align:left;max-height:50vh;overflow:auto;font-size:14px;line-height:1.55;background:var(--bg3);border-radius:10px;padding:12px">'+saEsc(txt).split("\n\n").map(function(x){return '<p style="margin:0 0 10px">'+x+'</p>';}).join('')+'</div>'+
+    '<div style="text-align:left;max-height:50vh;overflow:auto;font-size:14px;line-height:1.55;background:var(--bg3);padding:12px">'+saEsc(txt).split("\n\n").map(function(x){return '<p style="margin:0 0 10px">'+x+'</p>';}).join('')+'</div>'+
     '<input id="lxAttEdNom" value="'+saEsc(LX_ATT.editeur.representant)+'" style="width:100%;margin-top:10px">'+
     '<label style="min-height:44px;display:flex;gap:8px;text-align:left;font-size:12px;margin-top:8px"><input type="checkbox" id="lxAttEdOk"> Je suis le représentant légal de l’éditeur et je signe électroniquement ce volet 1.</label>'+
     '<div id="lxAttEdErr" style="color:var(--red);font-size:12px;min-height:18px;margin-top:6px"></div>'+
@@ -612,7 +612,7 @@ async function lxChargerPanneau(){
 var LX_LECTURES={salons:"établissements",suivi:"suivi des établissements",conversations:"conversations",reglages:"réglages",raccourcis:"raccourcis",demandes:"demandes d’essai",inscriptions:"inscriptions",migrations:"demandes de migration"};
 function lxLecturesDire(){
   var L=_online?Object.keys(LX_LECTURES).filter(function(k){ return window._LECT[k]; }):[], d=document.getElementById("lxLectures"); if(d) d.remove(); if(!L.length) return;
-  d=document.createElement("div"); d.id="lxLectures"; d.setAttribute("role","alert"); d.style.cssText="position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:10030;width:min(520px,calc(100vw - 24px));box-sizing:border-box;background:var(--bg2);border:1px solid var(--orange);border-radius:12px;padding:12px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;box-shadow:0 8px 30px rgba(0,0,0,.5)";
+  d=document.createElement("div"); d.id="lxLectures"; d.setAttribute("role","alert"); d.style.cssText="position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:10030;width:min(520px,calc(100vw - 24px));box-sizing:border-box;background:var(--bg2);border:1px solid var(--orange);padding:12px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;box-shadow:0 8px 30px rgba(0,0,0,.5)";
   d.innerHTML='<div style="flex:1 1 240px;font-size:14px"><b>Lecture impossible</b> : '+saEsc(L.map(function(k){ return LX_LECTURES[k]; }).join(", "))+'. Les pages concernées peuvent être incomplètes.</div><button type="button" class="tb-btn primary" data-lx-click="lxListesReessayer()">Réessayer</button><button type="button" class="tb-btn" data-lx-click="lxRetirerId(\'lxLectures\')">Fermer</button>'; document.body.appendChild(d);
 }
 function lxEcranPanne(){
@@ -627,7 +627,7 @@ function showLogin(){
   document.querySelector(".burger").style.display="none";
   var el=document.getElementById("mainContent");
   el.style.marginLeft="0";
-  el.innerHTML='<div style="min-height:90vh;display:flex;align-items:center;justify-content:center"><div class="mbox" style="max-width:400px;box-shadow:none"><div class="lx-logo" style="margin-bottom:4px"><i>L</i>Luxyra</div><h1 style="font:600 20px var(--titre);margin:14px 0">Administration</h1><div id="loginErr" style="display:none;background:var(--red-bg);color:var(--red);padding:10px;border-radius:8px;font-size:14px;margin-bottom:12px"></div><form id="lxLoginForm" data-lx-submit="event.preventDefault();doLogin();return false" autocomplete="on"><div style="margin-bottom:12px"><label for="aEmail" style="font-size:12px;color:var(--text2);display:block;margin-bottom:4px">E-mail</label><input id="aEmail" name="username" type="email" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false" style="width:100%" placeholder="adresse e-mail"></div><div style="margin-bottom:20px"><label for="aPass" style="font-size:12px;color:var(--text2);display:block;margin-bottom:4px">Mot de passe</label><input id="aPass" name="password" type="password" autocomplete="current-password" style="width:100%" placeholder="••••••••"></div><button class="tb-btn primary" type="submit" style="width:100%">Se connecter</button></form></div></div>';
+  el.innerHTML='<div style="min-height:90vh;display:flex;align-items:center;justify-content:center"><div class="mbox" style="max-width:400px;box-shadow:none"><div class="lx-logo" style="margin-bottom:4px"><i>L</i>Luxyra</div><h1 style="font:600 20px var(--titre);margin:14px 0">Administration</h1><div id="loginErr" style="display:none;background:var(--red-bg);color:var(--red);padding:10px;font-size:14px;margin-bottom:12px"></div><form id="lxLoginForm" data-lx-submit="event.preventDefault();doLogin();return false" autocomplete="on"><div style="margin-bottom:12px"><label for="aEmail" style="font-size:12px;color:var(--text2);display:block;margin-bottom:4px">E-mail</label><input id="aEmail" name="username" type="email" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false" style="width:100%" placeholder="adresse e-mail"></div><div style="margin-bottom:20px"><label for="aPass" style="font-size:12px;color:var(--text2);display:block;margin-bottom:4px">Mot de passe</label><input id="aPass" name="password" type="password" autocomplete="current-password" style="width:100%" placeholder="••••••••"></div><button class="tb-btn primary" type="submit" style="width:100%">Se connecter</button></form></div></div>';
   try{ var _ms=sessionStorage.getItem("lx_admin_sortie"); if(_ms){ sessionStorage.removeItem("lx_admin_sortie"); showErr(_ms); } }catch(_e){}
 }
 
@@ -968,7 +968,8 @@ function lxMenuRendu(){
   var B=lxBadges(), tab=window._currentTab||'tableau', sub=window._currentSub||null;
   var bdg=function(k,cls){ // cls : classe de couleur de la pastille
      var v=B[k]||0; return '<span class="sb-badge'+(cls?' '+cls:'')+'"'+(LX_BADGE_IDS[k]?' id="'+LX_BADGE_IDS[k]+'"':'')+'>'+(v>0?saEsc(v):'')+'</span>'; };
-  var h='<button type="button" class="sb-item" data-lx-click="lxRechercheOuvrir()" title="Rechercher (Ctrl+K ou /)">'+lxIc('recherche')+'Rechercher<span class="lx-kbd">Ctrl K</span></button>';
+  // 28/12/2026 (disposition C) : outils sur la première ligne de la bande, rubriques sur la seconde, sous-pages de la rubrique ouverte dans la colonne de gauche
+  var bande=document.getElementById('lxSidebar'), foc=document.activeElement, focA=foc&&bande&&bande.contains(foc)?foc.getAttribute('data-lx-click'):null, h='', avecSubs=false;
   LX_MENU.forEach(function(sec){
     var act=(sec.id===tab);
     var badgeSec='';
@@ -979,14 +980,19 @@ function lxMenuRendu(){
     else if(sec.id==='revenus') badgeSec=act?'':((B.impayes?'<span class="sb-badge" title="Impayés">'+saEsc(B.impayes)+'</span>':'')+(B.essais?'<span class="sb-badge o" title="Essais qui finissent sous 7 jours">'+saEsc(B.essais)+'</span>':''));
     h+='<button type="button" class="sb-item'+(act?' active':'')+'"'+(act?' aria-current="page"':'')+' data-tab="'+sec.id+'" data-lx-click="nav(\''+saJs(sec.id)+'\')">'+lxIc(sec.icon)+'<span>'+saEsc(sec.label)+'</span>'+badgeSec+'</button>';
     if(act && sec.subs.length){
+      avecSubs=true; h+='<div class="sb-subs" role="group" aria-label="Pages de la rubrique '+saEsc(sec.label)+'"><b class="sb-subs-t" aria-hidden="true">'+saEsc(sec.label)+'</b>';
       lxSubsVisibles(sec, sub).forEach(function(x){
         h+='<button type="button" class="sb-sub'+(x.id===sub?' active':'')+'"'+(x.id===sub?' aria-current="page"':'')+' data-lx-click="nav(\''+saJs(sec.id)+'\',\''+saJs(x.id)+'\')">'+'<span>'+saEsc(x.label)+'</span>'+(x.badge?bdg(x.badge):'')+(x.badge2&&(B[x.badge2]||0)>0?bdg(x.badge2,'o'):'')+'</button>';
       });
+      h+='</div>';
     }
   });
-  h+='<button type="button" class="sb-item" data-lx-click="lxModeAvanceBasculer()" aria-pressed="'+(lxModeAvance()?'true':'false')+'" title="Afficher ou masquer les pages techniques">'+lxIc('reglage')+'Mode avancé : '+(lxModeAvance()?'activé':'désactivé')+'</button>';
-  el.innerHTML=h; lxVersionPied();
-  try{ var a=el.querySelector('.sb-sub.active')||el.querySelector('.sb-item.active'); if(a&&(a.offsetTop-el.offsetTop<el.scrollTop||a.offsetTop-el.offsetTop+a.offsetHeight>el.scrollTop+el.clientHeight)) el.scrollTop=a.offsetTop-el.offsetTop-el.clientHeight/2; }catch(e){} // n° 75 : la sous-page ouverte reste visible
+  var o='<button type="button" class="sb-item" data-lx-click="lxRechercheOuvrir()" title="Rechercher (Ctrl+K ou /)">'+lxIc('recherche')+'<span>Rechercher</span><span class="lx-kbd">Ctrl K</span></button>'
+    +'<button type="button" class="sb-item" data-lx-click="lxModeAvanceBasculer()" aria-pressed="'+(lxModeAvance()?'true':'false')+'" title="Afficher ou masquer les pages techniques">'+lxIc('reglage')+'<span>Mode avancé : '+(lxModeAvance()?'activé':'désactivé')+'</span></button>';
+  var ot=document.getElementById('sbOutils'); if(ot&&ot.innerHTML!==o) ot.innerHTML=o;
+  var col=el.querySelector('.sb-subs'), haut=col?col.scrollTop:0; el.innerHTML=h; lxVersionPied(); if(bande) bande.classList.toggle('avec',avecSubs);
+  if(focA){ var fb=[].slice.call(bande.querySelectorAll('[data-lx-click]')).filter(function(x){ return x.getAttribute('data-lx-click')===focA; })[0]; if(fb&&document.activeElement!==fb) try{ fb.focus({preventScroll:true}); }catch(_e){} } // la place au clavier est gardée
+  try{ col=el.querySelector('.sb-subs'); var a=col&&col.querySelector('.sb-sub.active'); if(a){ col.scrollTop=haut; if(a.offsetTop<col.scrollTop||a.offsetTop+a.offsetHeight>col.scrollTop+col.clientHeight) col.scrollTop=a.offsetTop-col.clientHeight/2; } }catch(e){} // n° 75 : la sous-page ouverte reste visible
 }
 // Index de la recherche Ctrl+K : toutes les pages du menu (+ mots-clés)
 var LX_PAGES_MOTS={'tableau':'accueil cockpit chiffres alertes kpi','audience':'audience visites visiteurs statistiques pages comptes clients recherches villes prospects entonnoir funnel conversion','salons/liste':'salons liste fiche établissement','salons/fermetures':'fermés archives fermeture',
@@ -1015,14 +1021,12 @@ function render(){
   function subBar(){
     if(!sec.subs.length) return '';
     var B=lxBadges();
-    var x='<div class="lx-subbar" role="tablist" aria-label="Sous-pages">'; // lot A E7/M3 : une ligne de puces défilantes
+    var x='<label class="lx-ongsel lx-pages"><span>Page</span><select data-lx-change="lxPageChoisie(this)">';
     lxSubsVisibles(sec, sub).forEach(function(it){
-      var act=(sub===it.id), n=it.badge?(B[it.badge]||0):0;
-      var badge=n>0?'<span class="sb-badge">'+saEsc(n)+'</span>':'';
-      var n2=it.badge2?(B[it.badge2]||0):0; if(n2>0) badge+='<span class="sb-badge o" title="Essais qui finissent sous 7 jours">'+saEsc(n2)+'</span>';
-      x+='<button type="button" role="tab" aria-selected="'+(act?'true':'false')+'" data-lx-click="nav(\''+saJs(tab)+'\',\''+saJs(it.id)+'\')">'+saEsc(it.label)+badge+'</button>';
+      var n=(it.badge?(B[it.badge]||0):0)+(it.badge2?(B[it.badge2]||0):0);
+      x+='<option value="'+saEsc(it.id)+'"'+(sub===it.id?' selected':'')+'>'+saEsc(it.label)+(n>0?' ('+saEsc(n)+')':'')+'</option>';
     });
-    return x+'</div>';
+    return x+'</select></label>';
   }
   if(tab==='tableau'){ h=rTableau(); }
   else if(tab==='audience'){ h=rAudience(); }
@@ -1189,13 +1193,13 @@ function svgMRR(data){
       // Mois sans mesure réelle : repère gris pointillé au sol, AUCUNE barre inventée.
       var yb=H-P;
       bars+='<line x1="'+x+'" y1="'+yb+'" x2="'+(x+bw)+'" y2="'+yb+'" stroke="var(--text3)" stroke-width="2" stroke-dasharray="3,3" opacity="0.5"><title>'+d.label+' : pas de données (avant mise en place du suivi)</title></line>';
-      if(uneSurDeux(i)) labels+='<text x="'+(x+bw/2)+'" y="'+(H-12)+'" text-anchor="middle" fill="var(--text3)" font-size="12" font-family="var(--mono)" opacity="0.6">'+d.label+'</text>';
+      if(uneSurDeux(i)) labels+='<text x="'+(x+bw/2)+'" y="'+(H-12)+'" text-anchor="middle" fill="var(--text3)" font-size="12" font-family="var(--mono)">'+d.label+'</text>';
       return;
     }
     var bh=(d.value/max)*(H-P*2);
     var y=H-P-bh;
     if(d.value>0){
-      bars+='<rect x="'+x+'" y="'+y+'" width="'+bw+'" height="'+bh+'" rx="3" fill="url(#gold-grad)"><title>'+d.label+' : '+fmtM(d.value)+'</title></rect>';
+      bars+='<rect x="'+x+'" y="'+y+'" width="'+bw+'" height="'+bh+'" fill="url(#gold-grad)"><title>'+d.label+' : '+fmtM(d.value)+'</title></rect>';
       if(!tel||(W-P*2)/n>30) values+='<text x="'+(x+bw/2)+'" y="'+(y-4)+'" text-anchor="middle" fill="var(--gold)" font-size="12" font-family="var(--mono)" font-weight="700">'+Math.round(d.value)+'</text>';
     }else{
       // Mesuré à 0 € (réel) : trait plein au sol pour le distinguer du "pas de données".
@@ -1572,7 +1576,7 @@ function rTableau(){
   var lxIsTouch=('ontouchstart' in window)||navigator.maxTouchPoints>0;
   h+='<div class="card" style="margin-top:16px"><h3>Raccourcis <span>'+(lxIsTouch?'flèches pour changer l’ordre':'glissez-déposez pour changer l’ordre')+'</span></h3><div id="lxScGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-top:8px">';
   (window.ADMIN_SHORTCUTS||[]).forEach(function(sc,idx){
-    h+='<div class="lx-sc-card" data-idx="'+idx+'" '+(lxIsTouch?'':'draggable="true" data-lx-dragstart="lxScDrag(event,'+saNum(idx)+')" data-lx-dragover="event.preventDefault();lxScSurvol(this,1)" data-lx-dragleave="lxScSurvol(this,0)" data-lx-drop="lxScDrop(event,'+saNum(idx)+')" data-lx-dragend="lxScDragEnd()"')+' style="position:relative;border:2px solid transparent;border-radius:10px;transition:border-color .15s">';
+    h+='<div class="lx-sc-card" data-idx="'+idx+'" '+(lxIsTouch?'':'draggable="true" data-lx-dragstart="lxScDrag(event,'+saNum(idx)+')" data-lx-dragover="event.preventDefault();lxScSurvol(this,1)" data-lx-dragleave="lxScSurvol(this,0)" data-lx-drop="lxScDrop(event,'+saNum(idx)+')" data-lx-dragend="lxScDragEnd()"')+' style="position:relative;border:2px solid transparent;transition:border-color .15s">';
     h+='<button type="button" class="tb-btn" style="width:100%;justify-content:flex-start;text-align:left;cursor:'+(lxIsTouch?'pointer':'grab')+'" data-lx-click="lxRaccourci('+saNum(idx)+')"><span aria-hidden="true" style="font-size:16px">'+saEsc(sc.icon||'')+'</span><span>'+saEsc(lxPhrase(sc.label||'').replace(/\s*<\s?7\s?j\b/,' sous 7 jours'))+'</span></button>';
     if(lxIsTouch){
       h+='<div style="display:flex;gap:4px;margin-top:4px">';
@@ -1973,7 +1977,7 @@ function chatColler(ev){
 }
 function chatRenderFichiers(){
   var el=document.getElementById('chatFichiers'); if(!el) return;
-  el.innerHTML=CHAT_FICHIERS.map(function(x,i){ return '<span style="font-size:12px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:3px 8px;margin-bottom:6px">'+(x.type==='application/pdf'?'':'')+saEsc(x.nom)+' <button type="button" class="lx-lien" data-lx-click="lxChatRetirerFichier('+saNum(i)+')">Retirer</button></span>'; }).join('');
+  el.innerHTML=CHAT_FICHIERS.map(function(x,i){ return '<span style="font-size:12px;background:var(--bg3);border:1px solid var(--border);padding:3px 8px;margin-bottom:6px">'+(x.type==='application/pdf'?'':'')+saEsc(x.nom)+' <button type="button" class="lx-lien" data-lx-click="lxChatRetirerFichier('+saNum(i)+')">Retirer</button></span>'; }).join('');
 }
 function chatUuid(){ if(window.crypto&&crypto.randomUUID) return crypto.randomUUID(); var b=crypto.getRandomValues(new Uint8Array(16)); b[6]=(b[6]&15)|64; b[8]=(b[8]&63)|128; var h=Array.prototype.map.call(b,function(x){return ('0'+x.toString(16)).slice(-2);}).join(''); return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20); }
 async function chatTeleverser(salonId,convId){
@@ -2021,7 +2025,7 @@ async function chatIa(mode){
   if(!txt){ chatIaEtat(); return; }
   if(CHAT_IA.enCours) return;
   CHAT_IA={ mode:mode, original:txt, propose:"", enCours:true }; chatIaEtat();
-  zone.innerHTML='<div style="margin:6px 0;padding:10px;border:1px solid rgba(212,168,67,.4);border-radius:10px;font-size:12px;color:var(--gold)">'+(mode==='corriger'?'Correction en cours…':'Amélioration en cours…')+'</div>';
+  zone.innerHTML='<div style="margin:6px 0;padding:10px;border:1px solid rgba(212,168,67,.4);font-size:12px;color:var(--gold)">'+(mode==='corriger'?'Correction en cours…':'Amélioration en cours…')+'</div>';
   try{
     var jt=await lxAdminJeton();
     var r=await fetch((window.SUPABASE_URL||"https://kxdgjtvrkwugbifgppai.supabase.co")+"/functions/v1/lx-texte-support",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+jt,"apikey":SUPABASE_KEY},body:JSON.stringify({mode:mode,texte:txt})});
@@ -2030,7 +2034,7 @@ async function chatIa(mode){
     CHAT_IA.propose=String(j.texte);
     chatIaAfficher();
   }catch(e){
-    zone.innerHTML='<div style="margin:6px 0;padding:10px;border:1px solid var(--red);border-radius:10px;font-size:12px;color:var(--red)">'+saEsc(e.message||'Erreur')+' — votre message n\'a pas été modifié.</div>';
+    zone.innerHTML='<div style="margin:6px 0;padding:10px;border:1px solid var(--red);font-size:12px;color:var(--red)">'+saEsc(e.message||'Erreur')+' — votre message n\'a pas été modifié.</div>';
   }finally{ CHAT_IA.enCours=false; chatIaEtat(); }
 }
 function chatIaAfficher(){
@@ -2038,7 +2042,7 @@ function chatIaAfficher(){
   var same=CHAT_IA.propose.trim()===CHAT_IA.original.trim();
   var rendu=(CHAT_IA.mode==='corriger')?chatIaDiffHtml(CHAT_IA.original,CHAT_IA.propose):saEsc(CHAT_IA.propose).replace(/\n/g,'<br>');
   var titre=(CHAT_IA.mode==='corriger')?(same?'Aucune faute trouvée':'Proposition corrigée : '+lxPl(CHAT_IA.nbCorr||0,'correction')):'Proposition améliorée';
-  var h='<div style="margin:6px 0;padding:10px;border:1.5px solid var(--gold);border-radius:10px;background:rgba(212,168,67,.07)">';
+  var h='<div style="margin:6px 0;padding:10px;border:1.5px solid var(--gold);background:rgba(212,168,67,.07)">';
   h+='<div style="font-size:12px;color:var(--gold);font-weight:800;margin-bottom:6px">'+titre+'</div>';
   h+='<div style="font-size:14px;line-height:1.5;margin-bottom:8px">'+rendu+'</div>';
   h+='<textarea id="chatIaTexte" rows="3" maxlength="4000" style="width:100%" title="Vous pouvez retoucher le texte avant de l\'envoyer">'+saEsc(CHAT_IA.propose)+'</textarea>';
@@ -2206,7 +2210,7 @@ function chatCtxHtml(){
   h+='<div style="margin-top:10px;font-weight:700">Erreurs récentes sur 14 jours</div>';
   if(!er.length) h+='<div style="color:var(--green);margin-top:4px">Aucune vraie erreur</div>';
   er.slice(0,10).forEach(function(e){
-    h+='<div style="margin-top:6px;padding:6px 8px;border-radius:8px;background:var(--bg3);border-left:3px solid '+(e.niveau==='critical'?'var(--red)':'var(--orange)')+'"><div style="font-size:12px;color:var(--text3)">'+saEsc(lxFmtParis(e.le,true))+' · '+(e.source==='journal'?'Journal · '+saEsc(lxActionLib(e.niveau)):saEsc({critical:'grave',error:'erreur',warning:'à surveiller',info:'information'}[e.niveau]||e.niveau))+'</div><div style="word-break:break-word">'+saEsc(String(e.message||'').slice(0,240))+'</div></div>';
+    h+='<div style="margin-top:6px;padding:6px 8px;background:var(--bg3);border-left:3px solid '+(e.niveau==='critical'?'var(--red)':'var(--orange)')+'"><div style="font-size:12px;color:var(--text3)">'+saEsc(lxFmtParis(e.le,true))+' · '+(e.source==='journal'?'Journal · '+saEsc(lxActionLib(e.niveau)):saEsc({critical:'grave',error:'erreur',warning:'à surveiller',info:'information'}[e.niveau]||e.niveau))+'</div><div style="word-break:break-word">'+saEsc(String(e.message||'').slice(0,240))+'</div></div>';
   });
   return h;
 }
@@ -2289,7 +2293,7 @@ async function chatRevueCharger(){
     var h='<h3 style="margin:14px 0 4px">'+titre+' <span style="color:var(--text3);font-weight:400">('+l.length+')</span></h3><div style="font-size:12px;color:var(--text3);margin-bottom:6px">'+aide+'</div>';
     if(!l.length) return h+'<div style="color:var(--green);font-size:12px">Rien à revoir.</div>';
     l.forEach(function(x,i){
-      h+='<div style="padding:8px 10px;margin-bottom:6px;border:1px solid var(--border);border-radius:10px;background:var(--bg3);color:var(--text)"><div style="font-size:12px;color:var(--text3)">'+saEsc(x.salon||'')+' · '+saEsc(lxFmtParis(x.le,true))+(x.motif?' · '+saEsc({bot:'l’assistant n’avait pas la réponse',demande_pro:'à la demande de l’établissement',erreur_bot:'erreur de l’assistant',piece_jointe:'image envoyée'}[x.motif]||x.motif):'')+'</div>'
+      h+='<div style="padding:8px 10px;margin-bottom:6px;border:1px solid var(--border);background:var(--bg3);color:var(--text)"><div style="font-size:12px;color:var(--text3)">'+saEsc(x.salon||'')+' · '+saEsc(lxFmtParis(x.le,true))+(x.motif?' · '+saEsc({bot:'l’assistant n’avait pas la réponse',demande_pro:'à la demande de l’établissement',erreur_bot:'erreur de l’assistant',piece_jointe:'image envoyée'}[x.motif]||x.motif):'')+'</div>'
         +'<div style="margin-top:3px;white-space:pre-line"><b>Question :</b> '+saEsc(x.question||'—')+'</div>'
         +(x.reponse?'<div style="margin-top:3px;white-space:pre-line;color:var(--text2)"><b>Assistant :</b> '+saEsc(String(x.reponse).slice(0,400))+'</div>':'')
         +'<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button class="tb-btn" data-lx-click="chatRevueAjouterKb(\''+saJs(cle)+'\','+saNum(i)+')">Ajouter à la base de l’assistant</button><button class="tb-btn" data-lx-click="lxChatOuvrirBoite(\''+saJs(x.conversation_id)+'\',\''+saJs(x.salon_id)+'\')">Ouvrir la conversation</button></div></div>';
@@ -2328,7 +2332,7 @@ function chatStatsPage(){
     +saCarte('File d’attente',saEsc(s.ouvertes||0),lxNb(s.en_attente_pro||0)+' en attente de l’établissement · '+lxPl(s.non_lus||0,'non lu'),(s.ouvertes?'var(--orange)':null))
     +saCarte('Plus ancienne attente',s.plus_ancienne_attente?saEsc(chatDepuis(s.plus_ancienne_attente)):'—','message de l’établissement sans réponse de l’équipe')
     +'</div><div style="font-weight:700;margin:14px 0 6px">Conversations par semaine, sur 8 semaines</div><div style="display:flex;gap:8px;align-items:flex-end;height:120px">';
-  sem.forEach(function(x){ h+='<div style="flex:1;text-align:center;font-size:12px;color:var(--text3)"><div style="font-size:12px;color:var(--text)">'+saEsc(x.n)+'</div><div style="background:var(--gold);border-radius:4px 4px 0 0;height:'+Math.round(90*x.n/max)+'px"></div><div>'+saEsc(lxJour(x.semaine).slice(0,5))+'</div></div>'; });
+  sem.forEach(function(x){ h+='<div style="flex:1;text-align:center;font-size:12px;color:var(--text3)"><div style="font-size:12px;color:var(--text)">'+saEsc(x.n)+'</div><div style="background:var(--gold);height:'+Math.round(90*x.n/max)+'px"></div><div>'+saEsc(lxJour(x.semaine).slice(0,5))+'</div></div>'; });
   if(!sem.length) h+='<div style="color:var(--text3)">Aucune conversation.</div>';
   return h+'</div></div>';
 }
@@ -2487,8 +2491,8 @@ window._monitoringRefreshTimer = null;
 // ou une session PC traite la file, répond ici et demande l'accord avant tout ce qui est sensible.
 function rClaude(){
   var h='<div class="topbar"><h1>Claude <span>Demandes depuis le téléphone</span></h1></div>';
-  h+='<div style="padding:16px;max-width:820px">';
-  h+='<div style="background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:16px">';
+  h+='<div style="max-width:820px">';
+  h+='<div style="background:var(--bg2);border:1px solid var(--border);padding:14px;margin-bottom:16px">';
   h+='<div style="font-weight:700;color:var(--gold);margin-bottom:6px">Nouvelle demande</div>';
   h+='<textarea id="lxCdTexte" rows="4" placeholder="Ex. : « Delphine dit que son ticket ne s\'imprime pas », « Il manque un bouton… », « Une erreur ce matin »…" style="width:100%"></textarea>';
   h+='<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px">';
@@ -2514,16 +2518,16 @@ async function lxCdCharger(){
   var finies=L.filter(function(d){return ['nouvelle','en_cours','attente_ok'].indexOf(d.statut)<0;});
   var carte=function(d,plie){
     var st=lib[d.statut]||[d.statut,'var(--text2)'];
-    var h='<div style="background:var(--bg2);border:1px solid var(--border);border-left:4px solid '+st[1]+';border-radius:10px;padding:'+(plie?'10px 12px':'12px')+';margin-bottom:8px">';
+    var h='<div style="background:var(--bg2);border:1px solid var(--border);border-left:4px solid '+st[1]+';padding:'+(plie?'10px 12px':'12px')+';margin-bottom:8px">';
     if(plie){
-      h+='<button type="button" class="lx-bloc-btn" style="display:flex;gap:8px;align-items:center;min-height:44px" data-lx-click="lxCdOuvrir('+saNum(d.id)+',true)"><span style="font-size:12px;font-weight:800;padding:2px 7px;border-radius:6px;background:var(--bg3);color:'+st[1]+';white-space:nowrap">'+saEsc(st[0])+'</span><span style="flex:1;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+_esc(d.texte)+'</span><span style="font-size:12px;color:var(--text3);white-space:nowrap">'+f(d.cree_le)+'</span></button></div>';
+      h+='<button type="button" class="lx-bloc-btn" style="display:flex;gap:8px;align-items:center;min-height:44px" data-lx-click="lxCdOuvrir('+saNum(d.id)+',true)"><span style="font-size:12px;font-weight:800;padding:2px 7px;background:var(--bg3);color:'+st[1]+';white-space:nowrap">'+saEsc(st[0])+'</span><span style="flex:1;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+_esc(d.texte)+'</span><span style="font-size:12px;color:var(--text3);white-space:nowrap">'+f(d.cree_le)+'</span></button></div>';
       return h;
     }
-    h+='<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><span style="font-size:12px;font-weight:800;padding:2px 8px;border-radius:6px;background:var(--bg3);color:'+st[1]+'">'+saEsc(st[0])+'</span>'+(d.urgence==='urgente'?'<span style="font-size:12px;color:var(--red);font-weight:700">Urgent</span>':'')+'<span style="font-size:12px;color:var(--text3);margin-left:auto">N° '+d.id+' · '+f(d.cree_le)+(window._lxCdOuvert[d.id]?' · <button type="button" class="lx-lien" data-lx-click="lxCdOuvrir('+saNum(d.id)+',false)">replier</button>':'')+'</span></div>';
+    h+='<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><span style="font-size:12px;font-weight:800;padding:2px 8px;background:var(--bg3);color:'+st[1]+'">'+saEsc(st[0])+'</span>'+(d.urgence==='urgente'?'<span style="font-size:12px;color:var(--red);font-weight:700">Urgent</span>':'')+'<span style="font-size:12px;color:var(--text3);margin-left:auto">N° '+d.id+' · '+f(d.cree_le)+(window._lxCdOuvert[d.id]?' · <button type="button" class="lx-lien" data-lx-click="lxCdOuvrir('+saNum(d.id)+',false)">replier</button>':'')+'</span></div>';
     h+='<div style="font-size:14px;white-space:pre-wrap;word-break:break-word">'+_esc(d.texte)+'</div>';
-    if(d.reponse){ h+='<div style="margin-top:10px;padding:10px;border-radius:8px;background:var(--bg3);font-size:14px;line-height:1.5;white-space:pre-wrap;word-break:break-word"><b style="color:var(--gold)">Claude</b> <span style="font-size:12px;color:var(--text3)">'+f(d.repondu_le)+(d.traite_par?' · '+_esc(d.traite_par):'')+'</span>\n'+_esc(d.reponse)+'</div>'; }
+    if(d.reponse){ h+='<div style="margin-top:10px;padding:10px;background:var(--bg3);font-size:14px;line-height:1.5;white-space:pre-wrap;word-break:break-word"><b style="color:var(--gold)">Claude</b> <span style="font-size:12px;color:var(--text3)">'+f(d.repondu_le)+(d.traite_par?' · '+_esc(d.traite_par):'')+'</span>\n'+_esc(d.reponse)+'</div>'; }
     if(d.statut==='attente_ok' && d.accord===null){
-      if(d.proposition) h+='<div style="margin-top:8px;padding:10px;border-radius:8px;border:1px dashed var(--orange);font-size:14px;white-space:pre-wrap;word-break:break-word"><b>Proposition :</b>\n'+_esc(d.proposition)+'</div>';
+      if(d.proposition) h+='<div style="margin-top:8px;padding:10px;border:1px dashed var(--orange);font-size:14px;white-space:pre-wrap;word-break:break-word"><b>Proposition :</b>\n'+_esc(d.proposition)+'</div>';
       h+='<input id="lxCdCom'+d.id+'" placeholder="Commentaire (facultatif)" style="width:100%;margin-top:8px">';
       h+='<div style="display:flex;gap:8px;margin-top:8px"><button class="btn gold" style="flex:1" data-lx-click="lxCdAccord('+saNum(d.id)+',true)">Donner mon accord</button><button class="btn ghost" style="flex:1" data-lx-click="lxCdAccord('+saNum(d.id)+',false)">Non</button></div>';
     } else if(d.accord!==null && d.accord!==undefined){
@@ -2577,11 +2581,11 @@ function rMonitoring(){
   // 2026-10-31 (I6) : plus de notifications « locales » ici (doublon du push). Les alertes arrivent par les
   // notifications PUSH (Croissance & réglages › Réglages & notifications).
   var h='<div class="topbar"><h1>Surveillance technique <span>Erreurs et état des services</span></h1><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="tb-btn" data-lx-click="rMonitoringRefresh()">'+lxIc('relire')+'Actualiser</button><button class="tb-btn" data-lx-click="nav(\'croissance\',\'reglages\')">Notifications</button></div></div>';
-  h+='<style>#monitoringContent td,#monitoringContent th{word-break:break-word}#monitoringContent pre,#monitoringContent code{white-space:pre-wrap;word-break:break-all}@media(max-width:700px){#monitoringContent{padding:8px!important}#monitoringContent [style*="grid-template-columns"]{grid-template-columns:1fr 1fr!important}}</style>';
+  h+='<style>#monitoringContent td,#monitoringContent th{word-break:break-word}#monitoringContent pre,#monitoringContent code{white-space:pre-wrap;word-break:break-all}@media(max-width:700px){#monitoringContent{padding:8px 0!important}#monitoringContent [style*="grid-template-columns"]{grid-template-columns:1fr 1fr!important}}</style>';
   // 2026-10-15 : « À réparer » et NF525 ont chacun UNE page (Qualité & conformité) ; l'état des intégrations est
   // dans Croissance & réglages › Système (plus de doublons ici).
-  h+='<div style="padding:12px 20px 0;font-size:12px;color:var(--text3)">Voir aussi : <button type="button" class="lx-lien" data-lx-click="nav(\'qualite\',\'areparer\')">À réparer</button> · <button type="button" class="lx-lien" data-lx-click="nav(\'qualite\',\'nf525\')">NF525</button> · <button type="button" class="lx-lien" data-lx-click="nav(\'croissance\',\'systeme\')">État des intégrations</button></div>';
-  h+='<div id="monitoringContent" style="padding:20px"><div style="text-align:center;color:var(--text3);padding:40px">Chargement…</div></div>';
+  h+='<div style="font-size:12px;color:var(--text3)">Voir aussi : <button type="button" class="lx-lien" data-lx-click="nav(\'qualite\',\'areparer\')">À réparer</button> · <button type="button" class="lx-lien" data-lx-click="nav(\'qualite\',\'nf525\')">NF525</button> · <button type="button" class="lx-lien" data-lx-click="nav(\'croissance\',\'systeme\')">État des intégrations</button></div>';
+  h+='<div id="monitoringContent" style="padding:12px 0"><div style="text-align:center;color:var(--text3);padding:40px">Chargement…</div></div>';
   setTimeout(rMonitoringRefresh, 50);
   // FIX 2026-05-18 : auto-open drilldown si ?open_signature=... dans l'URL
   // → permet d'ouvrir un lien depuis un mail d'alerte sur le téléphone
@@ -2675,7 +2679,7 @@ async function rMonitoringRefresh(){
     var echecs = {}; lus.forEach(function(x){ if(!x[0] || x[0].error) echecs[x[1]] = 1; });
     container.innerHTML = _renderMonitoringHTML(rowsS, rowsR, rowsP, rowsServer, rowsCron, rowsGrouped, rowsAnomalies, rowsQuotas, rowsSlowQ, rowsTopEp, rowsIntegrations, rowsFixQueue, echecs);
   } catch(e){
-    container.innerHTML = '<div style="padding:30px;border-radius:12px;background:rgba(244,67,54,.08);border:1px solid rgba(244,67,54,.25);color:var(--red)">'
+    container.innerHTML = '<div style="padding:30px;background:rgba(244,67,54,.08);border:1px solid rgba(244,67,54,.25);color:var(--red)">'
       + '<div style="font-weight:800;margin-bottom:8px;font-size:16px">Erreur chargement</div>'
       + '<div style="font-size:14px">'+saEsc(e.message||e)+'</div>'
       + '</div>';
@@ -2712,13 +2716,13 @@ window.lxShowErrorDetail = async function(signature){
     document.body.appendChild(modal);
   }
   modal.style.display = 'flex';
-  modal.innerHTML = '<div style="background:var(--bg);border:1px solid var(--border);border-radius:14px;max-width:920px;width:100%;max-height:90vh;overflow:auto;padding:24px">'
+  modal.innerHTML = '<div style="background:var(--bg2);border:1px solid var(--border2);border-top:6px solid var(--gold2);max-width:920px;width:100%;max-height:90vh;overflow:auto;padding:22px">'
     + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">'
-    + '<h2 style="margin:0;font-size:20px;color:var(--gold)">Détail de l\'erreur</h2>'
+    + '<h2 style="margin:0;font:600 20px var(--titre)">Détail de l\'erreur</h2>'
     + '<button class="tb-btn" data-lx-click="lxCloseErrorDetail()">Fermer</button>'
     + '</div>'
-    + '<div style="font-family:var(--code);font-size:12px;color:var(--text3);margin-bottom:14px;padding:8px 12px;background:var(--bg2);border-radius:6px;word-break:break-all">'+_esc(signature)+'</div>'
-    + '<div id="lxErrorDetailBody" style="color:var(--text3);text-align:center;padding:40px">Chargement…</div>'
+    + '<div style="font-family:var(--code);font-size:12px;color:var(--text3);margin-bottom:14px;padding:8px 12px;background:var(--bg2);word-break:break-all">'+_esc(signature)+'</div>'
+    + '<div id="lxErrorDetailBody" style="color:var(--text3)">Chargement…</div>'
     + '</div>';
   try {
     var r = await _sb.rpc('admin_error_signature_detail', { p_signature: signature, p_hours: 168 });
@@ -2756,14 +2760,14 @@ window.lxShowErrorDetail = async function(signature){
           resource_404:'var(--text2)', push_subscription:'var(--text2)', unknown:'var(--text2)'
         };
         var kColor = kindColors[cls.kind] || 'var(--text2)';
-        html += '<div style="margin-bottom:18px;padding:14px;background:'+kColor+'11;border:1px solid '+kColor+'44;border-left:4px solid '+kColor+';border-radius:10px">';
+        html += '<div style="margin-bottom:18px;padding:14px;background:'+kColor+'11;border:1px solid '+kColor+'44;border-left:4px solid '+kColor+';">';
         html += '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px">';
         html += '<div style="font-weight:700;color:'+kColor+';font-size:14px">'+_esc(cls.human_title||'')+'</div>';
-        html += '<span style="font-size:12px;padding:2px 8px;background:var(--bg3);color:'+kColor+';border-radius:5px;font-family:var(--code);font-weight:800">'+_esc(cls.kind||'')+'</span>';
+        html += '<span style="font-size:12px;padding:2px 8px;background:var(--bg3);color:'+kColor+';font-family:var(--code);font-weight:800">'+_esc(cls.kind||'')+'</span>';
         html += '</div>';
         if(cls.human_explain) html += '<div style="font-size:12px;color:var(--text2);margin-bottom:8px;line-height:1.5">'+_esc(cls.human_explain)+'</div>';
         if(cls.fix_proposal){
-          html += '<div style="background:var(--bg);border-radius:6px;padding:10px 12px;margin-top:6px">';
+          html += '<div style="background:var(--bg);padding:10px 12px;margin-top:6px">';
           html += '<div style="font-size:12px;color:var(--text3);margin-bottom:4px;font-weight:700">Proposition de correction</div>';
           html += '<div style="font-size:12px;color:var(--text2);line-height:1.5">'+_esc(cls.fix_proposal)+'</div>';
           html += '</div>';
@@ -2793,13 +2797,13 @@ window.lxShowErrorDetail = async function(signature){
     } catch(_) {}
 
     html += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:18px">';
-    html += '<div style="padding:10px 14px;background:var(--bg2);border-radius:8px"><div style="font-size:12px;color:var(--text3)">Répétitions sur 7 jours</div><div style="font-size:20px;font-weight:800;color:var(--red)">'+rows.length+'</div></div>';
-    html += '<div style="padding:10px 14px;background:var(--bg2);border-radius:8px"><div style="font-size:12px;color:var(--text3)">Établissements touchés</div><div style="font-size:20px;font-weight:800;color:var(--orange)">'+Object.keys(distinctSalons).length+'</div></div>';
+    html += '<div style="padding:10px 14px;background:var(--bg2);"><div style="font-size:12px;color:var(--text3)">Répétitions sur 7 jours</div><div style="font-size:20px;font-weight:800;color:var(--red)">'+rows.length+'</div></div>';
+    html += '<div style="padding:10px 14px;background:var(--bg2);"><div style="font-size:12px;color:var(--text3)">Établissements touchés</div><div style="font-size:20px;font-weight:800;color:var(--orange)">'+Object.keys(distinctSalons).length+'</div></div>';
     if(Object.keys(distinctPages).length>0){
-      html += '<div style="padding:10px 14px;background:var(--bg2);border-radius:8px"><div style="font-size:12px;color:var(--text3)">Pages distinctes</div><div style="font-size:20px;font-weight:800;color:var(--text2)">'+Object.keys(distinctPages).length+'</div></div>';
+      html += '<div style="padding:10px 14px;background:var(--bg2);"><div style="font-size:12px;color:var(--text3)">Pages distinctes</div><div style="font-size:20px;font-weight:800;color:var(--text2)">'+Object.keys(distinctPages).length+'</div></div>';
     }
     if(Object.keys(distinctOperators).length>0){
-      html += '<div style="padding:10px 14px;background:var(--bg2);border-radius:8px"><div style="font-size:12px;color:var(--text3)">Opérateurs</div><div style="font-size:14px;color:var(--text2);margin-top:4px;word-break:break-word">'+_esc(Object.keys(distinctOperators).join(', '))+'</div></div>';
+      html += '<div style="padding:10px 14px;background:var(--bg2);"><div style="font-size:12px;color:var(--text3)">Opérateurs</div><div style="font-size:14px;color:var(--text2);margin-top:4px;word-break:break-word">'+_esc(Object.keys(distinctOperators).join(', '))+'</div></div>';
     }
     html += '</div>';
     // Salons concernés
@@ -2808,7 +2812,7 @@ window.lxShowErrorDetail = async function(signature){
       html += '<div style="margin-bottom:18px"><div style="font-size:12px;color:var(--text3);margin-bottom:6px">Établissements concernés</div>';
       html += '<div style="display:flex;flex-wrap:wrap;gap:6px">';
       salonList.forEach(function(sn){
-        html += '<span style="padding:3px 10px;background:var(--bg2);border:1px solid var(--border);border-radius:6px;font-size:12px;color:var(--text2)">'+_esc(sn)+' <span style="color:var(--text3)">×'+distinctSalons[sn]+'</span></span>';
+        html += '<span style="padding:3px 10px;background:var(--bg2);border:1px solid var(--border);font-size:12px;color:var(--text2)">'+_esc(sn)+' <span style="color:var(--text3)">×'+distinctSalons[sn]+'</span></span>';
       });
       html += '</div></div>';
     }
@@ -2817,12 +2821,12 @@ window.lxShowErrorDetail = async function(signature){
     html += '<div style="display:flex;flex-direction:column;gap:8px;max-height:50vh;overflow-y:auto">';
     rows.forEach(function(o, idx){
       var ago = lxFmtParis(o.occurred_at,true);
-      html += '<div style="background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:10px 12px">';
+      html += '<div style="background:var(--bg2);border:1px solid var(--border);padding:10px 12px">';
       html += '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:6px">';
       html += '<div style="font-size:12px;color:var(--text3)"><strong style="color:var(--text2)">#'+(idx+1)+'</strong> · '+_esc(ago)+' · '+_esc(o.salon_nom||'—')+(o.operator_name?' · '+_esc(o.operator_name):'')+'</div>';
       if(o.severity){
         var sevC = o.severity==='critical'?'var(--red)':(o.severity==='error'?'var(--orange)':'var(--orange)');
-        html += '<span style="padding:2px 8px;border-radius:5px;background:var(--bg3);color:'+sevC+';font-size:12px;font-weight:800">'+_esc(o.severity)+'</span>';
+        html += '<span style="padding:2px 8px;background:var(--bg3);color:'+sevC+';font-size:12px;font-weight:800">'+_esc(o.severity)+'</span>';
       }
       html += '</div>';
       html += '<div style="font-family:var(--code);font-size:12px;color:var(--red);word-break:break-word;margin-bottom:6px">'+_esc((o.message||'').slice(0,500))+'</div>';
@@ -2837,7 +2841,7 @@ window.lxShowErrorDetail = async function(signature){
       if(metaBits.length) html += '<div style="font-size:12px;color:var(--text3);margin-bottom:6px">'+metaBits.join(' · ')+'</div>';
       if(o.stack){
         html += '<details style="margin-top:6px"><summary style="cursor:pointer;font-size:12px;color:var(--text3)">Trace de l’erreur</summary>';
-        html += '<pre style="margin:6px 0 0;padding:8px;background:var(--bg);border-radius:6px;font-size:12px;color:var(--text2);overflow-x:auto;white-space:pre-wrap;word-break:break-all">'+_esc(o.stack)+'</pre>';
+        html += '<pre style="margin:6px 0 0;padding:8px;background:var(--bg);font-size:12px;color:var(--text2);overflow-x:auto;white-space:pre-wrap;word-break:break-all">'+_esc(o.stack)+'</pre>';
         html += '</details>';
       }
       html += '</div>';
@@ -2954,7 +2958,7 @@ function _lxARHtml(){
       var ouvert = !!c.ouverts[String(it.signature || 'i' + i)];
       h += '<div style="padding:10px 0;border-top:1px solid var(--border)">';
       h += '<div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap">';
-      h += '<span style="font-size:12px;font-weight:800;padding:2px 7px;border-radius:5px;background:var(--bg3);color:' + col + ';white-space:nowrap">' + (grave ? 'Grave' : 'À réparer') + '</span>';
+      h += '<span style="font-size:12px;font-weight:800;padding:2px 7px;background:var(--bg3);color:' + col + ';white-space:nowrap">' + (grave ? 'Grave' : 'À réparer') + '</span>';
       h += '<span style="font-weight:700;font-size:14px;flex:1;min-width:180px;word-break:break-word">' + saEsc(lxPhrase(it.titre)) + (it.nombre > 1 ? ' <span style="color:var(--text3);font-weight:400">×' + saEsc(it.nombre) + '</span>' : '') + '</span>';
       h += '<span style="font-size:12px;color:var(--text3)">' + saEsc(lxPhrase(it.categorie)) + '</span></div>';
       h += '<div style="font-size:12px;color:var(--text2);margin-top:4px;line-height:1.45;word-break:break-word">' + saEsc(lxPhrase(it.explication)) + '</div>';
@@ -2964,7 +2968,7 @@ function _lxARHtml(){
       h += '<button class="tb-btn" data-lx-click="lxARDetail(' + i + ')">' + (ouvert ? 'Masquer le détail' : 'Voir le détail') + '</button>';
       if(sig) h += '<button class="tb-btn" data-lx-click="lxARTraiter(' + i + ')">Marquer comme traité</button>';
       h += '</div>';
-      if(ouvert) h += '<pre style="margin-top:6px;padding:8px;background:var(--bg3);border-radius:6px;font-size:12px;white-space:pre-wrap;word-break:break-all;max-height:220px;overflow:auto">' + saEsc(it.exemple || '(pas de détail technique)') + '</pre>';
+      if(ouvert) h += '<pre style="margin-top:6px;padding:8px;background:var(--bg3);font-size:12px;white-space:pre-wrap;word-break:break-all;max-height:220px;overflow:auto">' + saEsc(it.exemple || '(pas de détail technique)') + '</pre>';
       h += '</div>';
     });
   }
@@ -3068,7 +3072,7 @@ function _lxMonitoringEnClair(serverErrs, publicErrs, recent, incomplet){
   var ordre={grave:0,surveiller:1,info:2}, arr=Object.keys(groups).map(function(k){return groups[k];}).sort(function(a,b){return ordre[a.x.niveau]-ordre[b.x.niveau]||b.n-a.n;});
   var nbG=arr.filter(function(g){return g.x.niveau==='grave';}).length, nbS=arr.filter(function(g){return g.x.niveau==='surveiller';}).length;
   var etat = nbG? ['var(--red)','À traiter maintenant'] : nbS? ['var(--orange)','À surveiller'] : incomplet? ['var(--orange)','État inconnu : une partie des erreurs n’a pas pu être lue'] : ['var(--green)','Tout va bien'];
-  var h='<div class="lx-clair" style="margin-bottom:18px;padding:14px;border-radius:12px;background:var(--bg2);border:1px solid var(--border);border-left:4px solid '+etat[0]+'">';
+  var h='<div class="lx-clair" style="margin-bottom:18px;padding:14px;background:var(--bg2);border:1px solid var(--border);border-left:4px solid '+etat[0]+'">';
   h+='<div style="font-weight:800;font-size:16px;color:'+etat[0]+';margin-bottom:4px">'+etat[1]+'</div>';
   h+='<div style="font-size:12px;color:var(--text3);margin-bottom:10px">Résumé en clair des dernières 24 h'+(arr.length?'':(incomplet?' : lecture impossible, réessayez.':' : aucune erreur.'))+'</div>';
   var coul={grave:'var(--red)',surveiller:'var(--orange)',info:'var(--text2)'}, lib={grave:'Grave',surveiller:'À surveiller',info:'Sans gravité'};
@@ -3079,7 +3083,7 @@ function _lxMonitoringEnClair(serverErrs, publicErrs, recent, incomplet){
     var hh=new Date(g.last).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
     var sal=Object.keys(g.salons);
     h+='<div style="padding:10px 0;border-top:1px solid var(--border)">';
-    h+='<div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap"><span style="font-size:12px;font-weight:800;padding:2px 7px;border-radius:5px;background:var(--bg3);color:'+coul[g.x.niveau]+';white-space:nowrap">'+lib[g.x.niveau]+'</span>';
+    h+='<div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap"><span style="font-size:12px;font-weight:800;padding:2px 7px;background:var(--bg3);color:'+coul[g.x.niveau]+';white-space:nowrap">'+lib[g.x.niveau]+'</span>';
     h+='<span style="font-weight:700;font-size:14px;flex:1;min-width:180px;word-break:break-word">'+_esc(g.x.titre)+(g.n>1?' <span style="color:var(--text3);font-weight:400">×'+g.n+'</span>':'')+'</span></div>';
     h+='<div style="font-size:12px;color:var(--text2);margin-top:4px;line-height:1.45;word-break:break-word">'+_esc(g.x.explication)+'</div>';
     h+='<div style="font-size:12px;color:var(--text3);margin-top:4px">Dernière fois : '+hh+(sal.length?' · '+_esc(sal.join(', ')):'')+(g.x.action?' · <b style="color:var(--text2)">'+_esc(g.x.action)+'</b>':'')+'</div>';
@@ -3091,7 +3095,7 @@ function _lxMonitoringEnClair(serverErrs, publicErrs, recent, incomplet){
 function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHealth, grouped, anomalies, quotas, slowQueries, topEndpoints, integrations, fixQueue, echecs){
   echecs = echecs || {};
   var _illisibles = Object.keys(echecs);
-  var _nonLu = function(t){ return '<div style="margin-top:24px;padding:16px;background:rgba(255,152,0,.08);border:1px solid rgba(255,152,0,.35);border-radius:12px;font-size:14px;color:var(--orange)"><strong>'+t+'</strong> · Lecture impossible pour le moment : état inconnu.</div>'; };
+  var _nonLu = function(t){ return '<div style="margin-top:24px;padding:16px;background:rgba(255,152,0,.08);border:1px solid rgba(255,152,0,.35);font-size:14px;color:var(--orange)"><strong>'+t+'</strong> · Lecture impossible pour le moment : état inconnu.</div>'; };
   publicErrs = publicErrs || [];
   serverErrs = serverErrs || [];
   // === Stats globales (KPI cards) ===
@@ -3120,7 +3124,7 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
   // Queue des demandes envoyées à Claude (visible depuis tel)
   fixQueue = fixQueue || [];
   if(fixQueue.length > 0){
-    h+='<div style="margin-bottom:20px;padding:14px 16px;background:rgba(212,168,67,.08);border:1px solid rgba(212,168,67,.3);border-radius:12px">';
+    h+='<div style="margin-bottom:20px;padding:14px 16px;background:rgba(212,168,67,.08);border:1px solid rgba(212,168,67,.3);">';
     h+='<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px">';
     h+='<h2 style="margin:0;font-size:16px;color:var(--gold)">Demandes envoyées à Claude ('+fixQueue.length+')</h2>';
     h+='<span style="font-size:12px;color:var(--text3)">Sera traité à la prochaine session de travail</span>';
@@ -3129,9 +3133,9 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
       var clsTitle = (fq.classification && fq.classification.human_title) || 'Erreur';
       var since = fq.requested_at ? lxFmtParis(fq.requested_at,true) : '—';
       var statusBadge = fq.status==='in_progress'
-        ? '<span style="padding:2px 8px;border-radius:5px;background:rgba(255,152,0,.15);color:var(--orange);font-size:12px;font-weight:800">En cours</span>'
-        : '<span style="padding:2px 8px;border-radius:5px;background:rgba(212,168,67,.15);color:var(--gold);font-size:12px;font-weight:800">En attente</span>';
-      h+='<div style="padding:10px 12px;background:var(--bg2);border-radius:8px;margin-bottom:6px">';
+        ? '<span style="padding:2px 8px;background:rgba(255,152,0,.15);color:var(--orange);font-size:12px;font-weight:800">En cours</span>'
+        : '<span style="padding:2px 8px;background:rgba(212,168,67,.15);color:var(--gold);font-size:12px;font-weight:800">En attente</span>';
+      h+='<div style="padding:10px 12px;background:var(--bg2);margin-bottom:6px">';
       h+='<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">';
       h+='<div style="font-weight:700;font-size:14px;color:var(--text2)">'+_esc(clsTitle)+'</div>';
       h+='<div>'+statusBadge+'</div>';
@@ -3144,10 +3148,10 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
     });
     h+='</div>';
   }
-  if(_illisibles.length) h+='<div role="alert" style="padding:16px;border-radius:12px;background:rgba(255,152,0,.08);border:1px solid rgba(255,152,0,.35);margin-bottom:20px;font-size:14px;color:var(--orange)"><strong>Lecture impossible</strong> : '+saEsc(_illisibles.join(', '))+'. Les chiffres ci-dessous sont incomplets.</div>';
+  if(_illisibles.length) h+='<div role="alert" style="padding:16px;background:rgba(255,152,0,.08);border:1px solid rgba(255,152,0,.35);margin-bottom:20px;font-size:14px;color:var(--orange)"><strong>Lecture impossible</strong> : '+saEsc(_illisibles.join(', '))+'. Les chiffres ci-dessous sont incomplets.</div>';
   // Bandeau "tout va bien" si zéro erreur 24h
   if(ok){
-    h+='<div style="padding:20px;border-radius:14px;background:linear-gradient(135deg,rgba(76,175,80,.15),rgba(76,175,80,.05));border:1px solid rgba(76,175,80,.35);margin-bottom:20px;display:flex;align-items:center;gap:14px">';
+    h+='<div style="padding:20px;background:linear-gradient(135deg,rgba(76,175,80,.15),rgba(76,175,80,.05));border:1px solid rgba(76,175,80,.35);margin-bottom:20px;display:flex;align-items:center;gap:14px">';
     h+='<div style="font-size:26px">✅</div>';
     h+='<div><div style="font-weight:800;color:var(--green);font-size:16px">Aucune erreur sur 24 heures</div><div style="font-size:12px;color:var(--text3);margin-top:2px">Tous les établissements fonctionnent normalement</div></div>';
     h+='</div>';
@@ -3162,9 +3166,9 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
   // === Tableau résumé par salon ===
   if(summary.length > 0){
     h+='<div style="margin-bottom:24px"><h2 style="font-size:16px;margin:0 0 12px;color:var(--gold)">Résumé par établissement (7 derniers jours)</h2>';
-    h+='<div style="background:var(--bg2);border:1px solid var(--border);border-radius:12px;overflow:hidden">';
+    h+='<div class="table-wrap">';
     h+='<table style="width:100%;border-collapse:collapse;font-size:14px">';
-    h+='<thead style="background:var(--bg3)"><tr>'
+    h+='<thead><tr>'
       +'<th style="text-align:left;padding:10px 12px;color:var(--text3);font-size:12px">Établissement</th>'
       +'<th style="text-align:center;padding:10px 12px;color:var(--text3);font-size:12px">1 heure</th>'
       +'<th style="text-align:center;padding:10px 12px;color:var(--text3);font-size:12px">24 heures</th>'
@@ -3177,7 +3181,7 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
       var c24 = (s.nb_erreurs_24h>0?'var(--orange)':'var(--text3)');
       var msg = (s.message_le_plus_frequent||'').length>60 ? s.message_le_plus_frequent.slice(0,60)+'…' : (s.message_le_plus_frequent||'—');
       h+='<tr style="border-top:1px solid var(--border)">'
-        +'<td style="padding:10px 12px"><strong>'+_esc(s.salon_nom)+'</strong> <span style="font-size:12px;color:var(--text3);background:var(--bg3);padding:2px 6px;border-radius:4px;margin-left:6px">'+_esc(s.salon_plan||'')+'</span></td>'
+        +'<td style="padding:10px 12px"><strong>'+_esc(s.salon_nom)+'</strong> <span style="font-size:12px;color:var(--text3);background:var(--bg3);padding:2px 6px;margin-left:6px">'+_esc(s.salon_plan||'')+'</span></td>'
         +'<td style="text-align:center;padding:10px 12px;color:'+c1+';font-weight:'+(s.nb_erreurs_1h>0?'800':'500')+'">'+_esc(s.nb_erreurs_1h)+'</td>'
         +'<td style="text-align:center;padding:10px 12px;color:'+c24+';font-weight:'+(s.nb_erreurs_24h>0?'800':'500')+'">'+_esc(s.nb_erreurs_24h)+'</td>'
         +'<td style="text-align:center;padding:10px 12px;color:var(--text2)">'+_esc(s.nb_erreurs_7j)+'</td>'
@@ -3201,10 +3205,10 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
       var svcLabels = { supabase_db:'Base de données', stripe_api:'Stripe', brevo_api:'Brevo', cloudflare_worker:'Routage du site' };
       var svcName = svcLabels[it.service] || it.service;
       var lastCheckTxt = it.last_check_at ? lxFmtParis(it.last_check_at,true) : '—';
-      h+='<div style="padding:14px;background:'+stBg+';border:1px solid '+stColor+'33;border-radius:10px">';
+      h+='<div style="padding:14px;background:'+stBg+';border:1px solid '+stColor+'33;">';
       h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">';
       h+='<div style="font-weight:700;font-size:14px;color:var(--text2)">'+_esc(svcName)+'</div>';
-      h+='<div style="font-size:12px;font-weight:800;color:'+stColor+';padding:2px 8px;border-radius:5px;background:'+stColor+'22">'+stIcon+' '+stLabel+'</div>';
+      h+='<div style="font-size:12px;font-weight:800;color:'+stColor+';padding:2px 8px;background:'+stColor+'22">'+stIcon+' '+stLabel+'</div>';
       h+='</div>';
       h+='<div style="font-size:12px;color:var(--text3);margin-bottom:4px">Dernier contrôle : '+lastCheckTxt+'</div>';
       if(it.last_error){
@@ -3222,9 +3226,9 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
   topEndpoints = topEndpoints || [];
   if(topEndpoints.length > 0){
     h+='<div style="margin-bottom:24px"><h2 style="font-size:16px;margin:0 0 12px;color:var(--gold)">Adresses les plus en erreur sur 24 heures</h2>';
-    h+='<div style="background:var(--bg2);border:1px solid var(--border);border-radius:12px;overflow:hidden">';
+    h+='<div class="table-wrap">';
     h+='<table style="width:100%;border-collapse:collapse;font-size:12px">';
-    h+='<thead style="background:var(--bg3)"><tr>'
+    h+='<thead><tr>'
       +'<th style="text-align:left;padding:9px 12px;color:var(--text3);font-size:12px">Adresse</th>'
       +'<th style="text-align:center;padding:9px 12px;color:var(--text3);font-size:12px">Erreurs</th>'
       +'<th style="text-align:center;padding:9px 12px;color:var(--text3);font-size:12px">Réponse</th>'
@@ -3241,7 +3245,7 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
         +'<td style="padding:8px 12px;color:var(--text2);font-family:var(--code);font-size:12px;max-width:280px;overflow:hidden;text-overflow:ellipsis" title="'+_esc(ep.http_path||'')+'">'+_esc(ep.http_path||'—')+'</td>'
         +'<td style="text-align:center;padding:8px 12px;color:'+sevColor+';font-weight:800">'+_esc(ep.nb_errors)+'</td>'
         +'<td style="text-align:center;padding:8px 12px;color:'+statusColor+';font-weight:700">'+_esc(ep.last_status||'—')+'</td>'
-        +'<td style="text-align:center;padding:8px 12px"><span style="padding:2px 8px;border-radius:5px;background:var(--bg3);color:'+sevColor+';font-size:12px;font-weight:800">'+_esc(ep.worst_severity||'?')+'</span></td>'
+        +'<td style="text-align:center;padding:8px 12px"><span style="padding:2px 8px;background:var(--bg3);color:'+sevColor+';font-size:12px;font-weight:800">'+_esc(ep.worst_severity||'?')+'</span></td>'
         +'<td style="padding:8px 12px;color:var(--text2);font-family:var(--code);font-size:12px;max-width:350px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+_esc(ep.sample_msg||'')+'">'+_esc(msgShort)+'</td>'
         +'<td style="text-align:right;padding:8px 12px;color:var(--text3);font-size:12px;white-space:nowrap">'+_esc(lastShort)+'</td>'
         +'</tr>';
@@ -3253,12 +3257,12 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
   // === FIX 2026-05-17 nuit : Activité inhabituelle (silence = bug) ===
   anomalies = anomalies || [];
   if(anomalies.length > 0){
-    h+='<div style="margin-bottom:24px;padding:18px;border-radius:12px;background:rgba(255,152,0,.08);border:1px solid rgba(255,152,0,.3)">';
+    h+='<div style="margin-bottom:24px;padding:18px;background:rgba(255,152,0,.08);border:1px solid rgba(255,152,0,.3)">';
     h+='<h2 style="font-size:16px;margin:0 0 12px;color:var(--orange)">Activité inhabituelle détectées ('+anomalies.length+')</h2>';
     h+='<div style="font-size:12px;color:var(--text3);margin-bottom:12px">Un silence inhabituel est aussi un signe : l’activité du jour est comparée à la moyenne de 14 jours.</div>';
     anomalies.forEach(function(a){
       var ratio = a.ratio != null ? lxPct(Math.round(a.ratio * 100)) : '—';
-      h+='<div style="padding:10px 12px;background:var(--bg2);border-left:3px solid var(--orange);border-radius:8px;margin-bottom:8px">';
+      h+='<div style="padding:10px 12px;background:var(--bg2);border-left:3px solid var(--orange);margin-bottom:8px">';
       h+='<div style="font-weight:700;color:var(--orange);font-size:14px">'+_esc(a.anomaly_kind||'')+' — '+_esc(a.salon_nom||'')+'</div>';
       h+='<div style="font-size:12px;color:var(--text2);margin-top:4px">'+_esc(a.message||'')+'</div>';
       h+='<div style="font-size:12px;color:var(--text3);margin-top:4px">Attendu : '+_esc(a.expected_today||0)+' • Réel : <strong style="color:var(--orange)">'+_esc(a.actual_today||0)+'</strong> • Ratio : '+ratio+'</div>';
@@ -3270,11 +3274,11 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
   // === FIX 2026-05-17 nuit : Quotas / coûts ===
   quotas = quotas || [];
   if(quotas.length > 0){
-    h+='<div style="margin-bottom:24px;padding:18px;border-radius:12px;background:rgba(255,213,79,.05);border:1px solid rgba(255,213,79,.25)">';
+    h+='<div style="margin-bottom:24px;padding:18px;background:rgba(255,213,79,.05);border:1px solid rgba(255,213,79,.25)">';
     h+='<h2 style="font-size:16px;margin:0 0 12px;color:var(--orange)">Limites et ressources surveillées ('+quotas.length+')</h2>';
     quotas.forEach(function(q){
       var sevColor = q.severity==='critical' ? 'var(--red)' : (q.severity==='error'?'var(--orange)':'var(--orange)');
-      h+='<div style="padding:10px 12px;background:var(--bg2);border-left:3px solid '+sevColor+';border-radius:8px;margin-bottom:8px">';
+      h+='<div style="padding:10px 12px;background:var(--bg2);border-left:3px solid '+sevColor+';margin-bottom:8px">';
       h+='<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">';
       h+='<div style="font-weight:700;color:'+sevColor+';font-size:14px">'+_esc(lxTacheLib(q.resource))+'</div>';
       if(q.usage_pct != null) h+='<div style="font-size:14px;font-weight:800;color:'+sevColor+'">'+lxPct(q.usage_pct,1)+'</div>';
@@ -3297,9 +3301,9 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
   if(grouped.length > 0){
     h+='<div style="margin-bottom:24px"><h2 style="font-size:16px;margin:0 0 12px;color:var(--gold);display:flex;align-items:center;flex-wrap:wrap">Erreurs regroupées : '+lxPl(grouped.length,'erreur différente')+' ('+periodLabel+')'
       +'<span class="lx-li" style="margin-left:auto">'+periodBtn(24,'24 heures',curHours===24)+periodBtn(168,'7 jours',curHours===168)+periodBtn(720,'30 jours',curHours===720)+'</span></h2>';
-    h+='<div style="background:var(--bg2);border:1px solid var(--border);border-radius:12px;overflow:hidden">';
+    h+='<div class="table-wrap">';
     h+='<table style="width:100%;border-collapse:collapse;font-size:12px">';
-    h+='<thead style="background:var(--bg3)"><tr>'
+    h+='<thead><tr>'
       +'<th style="text-align:left;padding:10px 12px;color:var(--text3);font-size:12px">Origine</th>'
       +'<th style="text-align:left;padding:10px 12px;color:var(--text3);font-size:12px">Type</th>'
       +'<th style="text-align:center;padding:10px 12px;color:var(--text3);font-size:12px">Répétitions</th>'
@@ -3321,12 +3325,12 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
       var statusBadge = '';
       var rowBg = '';
       if(g.reopened){
-        statusBadge = '<span style="display:inline-block;margin-left:6px;padding:2px 6px;border-radius:5px;background:rgba(239,83,80,.18);color:var(--red);font-size:12px;font-weight:800" title="Cette erreur avait été marquée résolue, mais elle est réapparue.">Réapparue</span>';
+        statusBadge = '<span style="display:inline-block;margin-left:6px;padding:2px 6px;background:rgba(239,83,80,.18);color:var(--red);font-size:12px;font-weight:800" title="Cette erreur avait été marquée résolue, mais elle est réapparue.">Réapparue</span>';
         rowBg = 'background:rgba(239,83,80,.04);';
       }
       h+='<tr style="'+rowBg+'">'
         +'<td><button type="button" class="lx-lien" title="Voir le détail de cette erreur" data-lx-click="lxShowErrorDetail(\''+sigEscaped+'\')">'+_esc(srcLabel)+'</button></td>'
-        +'<td style="padding:8px 12px"><span style="padding:2px 8px;border-radius:6px;background:'+sevBg+';color:'+sevColor+';font-size:12px;font-weight:800">'+_esc(lxCodeLib(g.category))+'</span>'+statusBadge+'</td>'
+        +'<td style="padding:8px 12px"><span style="padding:2px 8px;background:'+sevBg+';color:'+sevColor+';font-size:12px;font-weight:800">'+_esc(lxCodeLib(g.category))+'</span>'+statusBadge+'</td>'
         +'<td style="text-align:center;padding:8px 12px;color:'+sevColor+';font-weight:800">'+_esc(g.nb_occurrences)+'</td>'
         +'<td style="text-align:center;padding:8px 12px;color:var(--text3)">'+_esc(g.salons_count||0)+'</td>'
         +'<td style="padding:8px 12px;color:var(--text2);font-family:var(--code);font-size:12px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+_esc(g.msg||'')+'">'+_esc(msgShort)+'</td>'
@@ -3348,9 +3352,9 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
       var typeColor = 'var(--red)'; var typeLabel = 'Page'; var typeBg = 'rgba(239,83,80,.1)';
       if(r.action_type === 'DB_ERROR'){ typeColor='var(--orange)'; typeLabel='Base'; typeBg='rgba(255,152,0,.1)'; }
       else if(r.action_type === 'JS_CONSOLE_ERROR'){ typeColor='var(--orange)'; typeLabel='Navigateur'; typeBg='rgba(255,213,79,.1)'; }
-      h+='<div style="background:var(--bg2);border:1px solid var(--border);border-left:3px solid '+typeColor+';border-radius:10px;padding:12px 14px">';
+      h+='<div style="background:var(--bg2);border:1px solid var(--border);border-left:3px solid '+typeColor+';padding:12px 14px">';
       h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:12px;flex-wrap:wrap;gap:8px">';
-      h+='<div><span style="display:inline-block;padding:2px 8px;border-radius:6px;background:'+typeBg+';color:'+typeColor+';font-size:12px;font-weight:800;margin-right:8px">'+typeLabel+'</span><strong style="color:var(--text)">'+_esc(r.salon_nom)+'</strong> <span style="color:var(--text3);margin-left:6px">'+_esc(r.operator_name||'?')+'</span></div>';
+      h+='<div><span style="display:inline-block;padding:2px 8px;background:'+typeBg+';color:'+typeColor+';font-size:12px;font-weight:800;margin-right:8px">'+typeLabel+'</span><strong style="color:var(--text)">'+_esc(r.salon_nom)+'</strong> <span style="color:var(--text3);margin-left:6px">'+_esc(r.operator_name||'?')+'</span></div>';
       h+='<div style="color:var(--text3)">'+_esc(lxQuand(r.quand_paris))+'</div>';
       h+='</div>';
       h+='<div style="font-family:var(--code);font-size:12px;color:var(--red);margin-bottom:6px;word-break:break-word">'+_esc(r.msg||'')+'</div>';
@@ -3364,7 +3368,7 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
       if(meta) h+='<div style="font-size:12px;margin-top:4px">'+meta+'</div>';
       if(r.stack){
         h+='<details style="margin-top:8px"><summary style="cursor:pointer;font-size:12px;color:var(--text3)">Trace de l’erreur</summary>';
-        h+='<pre style="margin:8px 0 0;padding:10px;background:var(--bg);border-radius:6px;font-size:12px;color:var(--text2);overflow-x:auto;white-space:pre-wrap;word-break:break-all">'+_esc(r.stack)+'</pre>';
+        h+='<pre style="margin:8px 0 0;padding:10px;background:var(--bg);font-size:12px;color:var(--text2);overflow-x:auto;white-space:pre-wrap;word-break:break-all">'+_esc(r.stack)+'</pre>';
         h+='</details>';
       }
       h+='</div>';
@@ -3382,9 +3386,9 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
   // === Section "Pages publiques anonymes" — index, tarifs, pro, inscription, etc. ===
   if(publicErrs && publicErrs.length > 0){
     h+='<div style="margin:30px 0 12px;display:flex;align-items:center;gap:10px"><h2 style="font-size:16px;margin:0;color:var(--gold)">Erreurs sur pages publiques</h2><span style="font-size:12px;color:var(--text3)">'+lxPl(publicErrs.length,'erreur')+'</span></div>';
-    h+='<div style="background:var(--bg2);border:1px solid var(--border);border-radius:12px;overflow:hidden">';
+    h+='<div class="table-wrap">';
     h+='<table style="width:100%;border-collapse:collapse;font-size:12px">';
-    h+='<thead style="background:var(--bg3)"><tr>'
+    h+='<thead><tr>'
       +'<th style="text-align:left;padding:9px 12px;color:var(--text3);font-size:12px">Source</th>'
       +'<th style="text-align:left;padding:9px 12px;color:var(--text3);font-size:12px">Type</th>'
       +'<th style="text-align:left;padding:9px 12px;color:var(--text3);font-size:12px">Message</th>'
@@ -3402,7 +3406,7 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
       var ago = lxFmtParis(pe.reported_at,true);
       var msg = saEsc(pe.message || ''); // 2026-10-14 : guillemets aussi (attribut title)
       h+='<tr style="border-top:1px solid var(--border)">'
-        +'<td style="padding:8px 12px"><span style="display:inline-block;padding:3px 8px;border-radius:6px;font-size:12px;font-weight:700;background:var(--bg3);border-left:3px solid '+col+'">'+saEsc(LX_PAGES_PUB[pe.source]||pe.source)+'</span></td>'
+        +'<td style="padding:8px 12px"><span style="display:inline-block;padding:3px 8px;font-size:12px;font-weight:700;background:var(--bg3);border-left:3px solid '+col+'">'+saEsc(LX_PAGES_PUB[pe.source]||pe.source)+'</span></td>'
         +'<td style="padding:8px 12px;color:var(--text3);font-size:12px">'+saEsc(pe.type)+'</td>'
         +'<td style="padding:8px 12px;color:var(--red);max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+msg+'">'+msg+'</td>'
         +'<td style="padding:8px 12px;color:var(--text3);font-size:12px;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+saEsc(pe.page||'')+(pe.salon_slug ? ' <span style="color:var(--gold)">['+saEsc(pe.salon_slug)+']</span>' : '')+'</td>'
@@ -3413,7 +3417,7 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
     h+='<div style="font-size:12px;color:var(--text3);margin-top:8px">Erreurs relevées sur les pages publiques (accueil, tarifs, inscription…), sans lien avec un établissement.</div>';
   } else if(echecs['pages publiques']){ h+=_nonLu('Pages publiques');
   } else {
-    h+='<div style="margin-top:24px;padding:16px;background:rgba(76,175,80,.08);border:1px solid rgba(76,175,80,.25);border-radius:12px;font-size:14px;color:var(--green)"><strong>Pages publiques</strong> · Aucune erreur récente sur l’accueil, les tarifs, l’inscription, le compte, les bons cadeaux et la recherche.</div>';
+    h+='<div style="margin-top:24px;padding:16px;background:rgba(76,175,80,.08);border:1px solid rgba(76,175,80,.25);font-size:14px;color:var(--green)"><strong>Pages publiques</strong> · Aucune erreur récente sur l’accueil, les tarifs, l’inscription, le compte, les bons cadeaux et la recherche.</div>';
   }
   // === Section "Erreurs serveur" — Worker Cloudflare, Edge functions Supabase, Cron ===
   if(serverErrs && serverErrs.length > 0){
@@ -3422,9 +3426,9 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
       +'<h2 style="font-size:16px;margin:0;color:'+(nbCritical>0?'var(--red)':'var(--gold)')+'">Erreurs des services</h2>'
       +'<span style="font-size:12px;color:var(--text3)">'+lxPl(serverErrs.length,'erreur')+(nbCritical>0?' · '+lxPl(nbCritical,'critique'):'')+'</span>'
       +'</div>';
-    h+='<div style="background:var(--bg2);border:1px solid var(--border);border-radius:12px;overflow:hidden">';
+    h+='<div class="table-wrap">';
     h+='<table style="width:100%;border-collapse:collapse;font-size:12px">';
-    h+='<thead style="background:var(--bg3)"><tr>'
+    h+='<thead><tr>'
       +'<th style="text-align:left;padding:9px 12px;color:var(--text3);font-size:12px">Sévérité</th>'
       +'<th style="text-align:left;padding:9px 12px;color:var(--text3);font-size:12px">Source</th>'
       +'<th style="text-align:left;padding:9px 12px;color:var(--text3);font-size:12px">Message</th>'
@@ -3438,7 +3442,7 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
       var ago = lxFmtParis(se.reported_at,true);
       var msg = saEsc(se.message || ''); // 2026-10-14 : guillemets aussi (attribut title)
       h+='<tr style="border-top:1px solid var(--border)">'
-        +'<td style="padding:8px 12px"><span style="display:inline-block;padding:3px 8px;border-radius:6px;font-size:12px;font-weight:800;background:var(--bg3);color:'+sevCol+'">'+saEsc({critical:'Grave',error:'Erreur',warning:'À surveiller',info:'Information'}[se.severity]||se.severity)+'</span></td>'
+        +'<td style="padding:8px 12px"><span style="display:inline-block;padding:3px 8px;font-size:12px;font-weight:800;background:var(--bg3);color:'+sevCol+'">'+saEsc({critical:'Grave',error:'Erreur',warning:'À surveiller',info:'Information'}[se.severity]||se.severity)+'</span></td>'
         +'<td style="padding:8px 12px;color:var(--text3);font-size:12px;font-family:var(--code)">'+saEsc(String(se.source||'').replace(/^edge_fn:/,'Traitement ').replace(/^worker\b:?/i,'Routage du site ').replace(/^cron:/,'Tâche '))+'</td>'
         +'<td style="padding:8px 12px;color:var(--red);max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+msg+'">'+msg+'</td>'
         +'<td style="padding:8px 12px;color:var(--text3);font-size:12px;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+saEsc(se.http_path||'')+(se.http_status?' <span style="color:var(--red)">'+saEsc(se.http_status)+'</span>':'')+'</td>'
@@ -3449,15 +3453,15 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
     h+='<div style="font-size:12px;color:var(--text3);margin-top:8px">Routage du site, traitements et tâches automatiques. Les erreurs graves déclenchent un e-mail d’alerte.</div>';
   } else if(echecs['erreurs des services']){ h+=_nonLu('Services');
   } else {
-    h+='<div style="margin-top:24px;padding:16px;background:rgba(76,175,80,.08);border:1px solid rgba(76,175,80,.25);border-radius:12px;font-size:14px;color:var(--green)"><strong>Services</strong> · Aucune erreur récente sur le routage du site, les traitements et les tâches automatiques.</div>';
+    h+='<div style="margin-top:24px;padding:16px;background:rgba(76,175,80,.08);border:1px solid rgba(76,175,80,.25);font-size:14px;color:var(--green)"><strong>Services</strong> · Aucune erreur récente sur le routage du site, les traitements et les tâches automatiques.</div>';
   }
   // === FIX 2026-05-17 nuit : Opérations lentes de la base (pg_stat_statements) ===
   slowQueries = slowQueries || [];
   if(slowQueries.length > 0){
     h+='<div style="margin-top:24px"><h2 style="font-size:16px;margin:0 0 12px;color:var(--gold)">Opérations lentes de la base ('+slowQueries.length+', moyenne de 200 ms ou plus)</h2>';
-    h+='<div style="background:var(--bg2);border:1px solid var(--border);border-radius:12px;overflow:hidden">';
+    h+='<div class="table-wrap">';
     h+='<table style="width:100%;border-collapse:collapse;font-size:12px">';
-    h+='<thead style="background:var(--bg3)"><tr>'
+    h+='<thead><tr>'
       +'<th style="text-align:left;padding:8px 12px;color:var(--text3);font-size:12px">Opération</th>'
       +'<th style="text-align:center;padding:8px 12px;color:var(--text3);font-size:12px">Appels</th>'
       +'<th style="text-align:right;padding:8px 12px;color:var(--text3);font-size:12px">Moyenne (ms)</th>'
@@ -3488,8 +3492,8 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
     var anyFail = cronHealth.some(function(c){ return Number(c.ko_7j||0) > 0; });
     h+='<div style="margin-top:24px"><h2 style="font-size:16px;margin:0 0 12px;color:'+(anyFail?'var(--orange)':'var(--gold)')+'">Tâches automatiques sur 7 jours '
       +'<span style="font-size:12px;color:var(--text3);font-weight:400">'+cronHealth.length+' tâche'+(cronHealth.length>1?'s':'')+'</span></h2>';
-    h+='<div style="background:var(--bg2);border:1px solid var(--border);border-radius:12px;overflow:hidden"><table style="width:100%;border-collapse:collapse;font-size:12px">';
-    h+='<thead style="background:var(--bg3)"><tr>'
+    h+='<div class="table-wrap"><table style="width:100%;border-collapse:collapse;font-size:12px">';
+    h+='<thead><tr>'
       +'<th style="text-align:left;padding:8px 12px;color:var(--text3);font-size:12px">Tâche</th>'
       +'<th style="text-align:left;padding:8px 12px;color:var(--text3);font-size:12px">Horaire</th>'
       +'<th style="text-align:center;padding:8px 12px;color:var(--text3);font-size:12px">Réussites</th>'
@@ -3538,7 +3542,7 @@ function rAnalytics(sub){
   h+='<div class="card"><h3>Répartition par métier</h3>';
   Object.keys(byMetier).forEach(function(k){
     var pct=Math.round((byMetier[k]/Math.max(1,SALONS.filter(function(x){return !x.fermeLe;}).length))*100);
-    h+='<div style="margin:10px 0"><div style="display:flex;justify-content:space-between;font-size:14px;margin-bottom:4px"><span>'+saEsc(lxMetier(k))+'</span><span style="color:var(--gold)">'+lxNb(byMetier[k])+' ('+lxPct(pct)+')</span></div><div style="height:8px;background:var(--bg3);border-radius:4px;overflow:hidden"><div style="height:100%;width:'+pct+'%;background:var(--gold)"></div></div></div>';
+    h+='<div style="margin:10px 0"><div style="display:flex;justify-content:space-between;font-size:14px;margin-bottom:4px"><span>'+saEsc(lxMetier(k))+'</span><span style="color:var(--gold)">'+lxNb(byMetier[k])+' ('+lxPct(pct)+')</span></div><div style="height:8px;background:var(--bg3);overflow:hidden"><div style="height:100%;width:'+pct+'%;background:var(--gold)"></div></div></div>';
   });
   h+='</div>';
   return h;
@@ -3575,7 +3579,7 @@ function lxCohortesHtml(o){
     ['m1','m3','m6'].forEach(function(k){
       if(r[k]===null||r[k]===undefined||!n){ h+='<td style="text-align:center;padding:8px;color:var(--text3)">—</td>'; return; }
       T[k][0]+=Number(r[k]); T[k][1]+=n; var p=Math.round(Number(r[k])*100/n);
-      h+='<td style="text-align:center;padding:8px"><div title="'+saEsc(r[k])+' sur '+n+'" style="display:inline-block;padding:6px 12px;border-radius:6px;font-family:var(--mono);font-size:12px;white-space:nowrap;'+heat(p)+'">'+p+' %</div></td>';
+      h+='<td style="text-align:center;padding:8px"><div title="'+saEsc(r[k])+' sur '+n+'" style="display:inline-block;padding:6px 12px;font-family:var(--mono);font-size:12px;white-space:nowrap;'+heat(p)+'">'+p+' %</div></td>';
     });
     h+='</tr>';
   });
@@ -3681,7 +3685,7 @@ function rLegalPage(){
     {nom:'À propos (éditeur)',url:'https://luxyra.fr/a-propos.html'}
   ];
   docs.forEach(function(d){
-    h+='<div style="display:flex;justify-content:space-between;align-items:center;padding:10px;background:var(--bg3);border-radius:8px"><span style="font-size:14px">'+saEsc(d.nom)+'</span><a href="'+d.url+'" target="_blank" rel="noopener" class="tb-btn" style="text-decoration:none">Voir la page</a></div>';
+    h+='<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid var(--border)"><span style="font-size:14px">'+saEsc(d.nom)+'</span><a href="'+d.url+'" target="_blank" rel="noopener" class="tb-btn" style="text-decoration:none">Voir la page</a></div>';
   });
   h+='</div></div>';
   // Conformité : ne plus afficher de coches vertes codées en dur. Renvoyer vers la page vérifiée.
@@ -3764,14 +3768,14 @@ async function loadSystemHealth(){
     html += '<div class="kpi-sub">Liaison permanente avec la base</div></div>';
     html += '</div>';
 
-    html += '<div style="margin-top:14px;padding:10px 14px;background:rgba(212,168,67,.06);border:1px solid rgba(212,168,67,.2);border-radius:8px;font-size:12px;color:var(--text3)">';
+    html += '<div style="margin-top:14px;padding:10px 14px;background:rgba(212,168,67,.06);border:1px solid rgba(212,168,67,.2);font-size:12px;color:var(--text3)">';
     html += 'État vérifié automatiquement toutes les 30 minutes. ';
     html += 'Touchez « Actualiser » pour relire l’état actuel.';
     html += '</div>';
 
     box.innerHTML = html;
   } catch(e){
-    box.innerHTML = '<div style="padding:20px;background:rgba(239,83,80,.08);border:1px solid rgba(239,83,80,.25);border-radius:10px;color:var(--red)">Erreur chargement : '+saEsc(e.message||e)+'</div>';
+    box.innerHTML = '<div style="padding:20px;background:rgba(239,83,80,.08);border:1px solid rgba(239,83,80,.25);color:var(--red)">Erreur chargement : '+saEsc(e.message||e)+'</div>';
   }
 }
 
@@ -3968,9 +3972,9 @@ async function emEnvoyerUn(charge){
 window._GRP=null; // {titre, fait, total, arret}
 function asGroupeAvance(fait){
   var G=window._GRP, el=document.getElementById("lxGrp"); if(!G){ if(el) el.remove(); return; } G.fait=fait;
-  if(!el){ el=document.createElement("div"); el.id="lxGrp"; el.setAttribute("role","status"); el.style.cssText="position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:10040;width:min(440px,calc(100vw - 24px));box-sizing:border-box;background:var(--bg2);border:1px solid var(--gold);border-radius:12px;padding:14px 16px;box-shadow:0 8px 30px rgba(0,0,0,.5)"; document.body.appendChild(el); }
+  if(!el){ el=document.createElement("div"); el.id="lxGrp"; el.setAttribute("role","status"); el.style.cssText="position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:10040;width:min(440px,calc(100vw - 24px));box-sizing:border-box;background:var(--bg2);border:1px solid var(--gold);padding:14px 16px;box-shadow:0 8px 30px rgba(0,0,0,.5)"; document.body.appendChild(el); }
   var pc=Math.round(fait*100/Math.max(1,G.total));
-  el.innerHTML='<div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><b style="font-size:14px">'+saEsc(G.titre)+' : '+saNum(fait)+' sur '+saNum(G.total)+'</b><button type="button" class="tb-btn" data-lx-click="asGroupeArreter()"'+(G.arret?' disabled':'')+'>'+(G.arret?'Arrêt en cours…':'Arrêter')+'</button></div><div role="progressbar" aria-label="'+saEsc(G.titre)+'" aria-valuemin="0" aria-valuemax="'+saNum(G.total)+'" aria-valuenow="'+saNum(fait)+'" style="height:8px;border-radius:5px;background:var(--bg4);overflow:hidden;margin:8px 0 6px"><i style="display:block;height:100%;width:'+pc+'%;background:var(--gold)"></i></div><div style="font-size:12px;color:var(--text2)">Gardez cette page ouverte jusqu’à la fin.</div>';
+  el.innerHTML='<div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><b style="font-size:14px">'+saEsc(G.titre)+' : '+saNum(fait)+' sur '+saNum(G.total)+'</b><button type="button" class="tb-btn" data-lx-click="asGroupeArreter()"'+(G.arret?' disabled':'')+'>'+(G.arret?'Arrêt en cours…':'Arrêter')+'</button></div><div role="progressbar" aria-label="'+saEsc(G.titre)+'" aria-valuemin="0" aria-valuemax="'+saNum(G.total)+'" aria-valuenow="'+saNum(fait)+'" style="height:8px;background:var(--bg4);overflow:hidden;margin:8px 0 6px"><i style="display:block;height:100%;width:'+pc+'%;background:var(--gold)"></i></div><div style="font-size:12px;color:var(--text2)">Gardez cette page ouverte jusqu’à la fin.</div>';
 }
 function asGroupeArreter(){ if(window._GRP){ window._GRP.arret=true; asGroupeAvance(window._GRP.fait); } }
 window.addEventListener("beforeunload",function(e){ if(window._GRP){ e.preventDefault(); e.returnValue=""; } });
@@ -4086,7 +4090,7 @@ function asOngletActivite(s){
 async function asChargerJournal(id){ var el=document.getElementById("asJournal-"+id); if(!el) return; var r=await _sb.from("admin_log").select("*").eq("salon_id",id).order("timestamp_action",{ascending:false}).limit(60);
     if(r.error){ el.innerHTML=lxErreurLecture("journal de cet établissement","asChargerJournal('"+saJs(id)+"')",r.error); return; }
     el.innerHTML=(r.data||[]).length?(r.data||[]).map(function(x){return '<div style="padding:5px 0;border-top:1px solid var(--border)"><span style="color:var(--text3)">'+lxFmtParis(x.timestamp_action,true)+'</span> <b>'+saEsc(lxActionLib(x.action))+'</b> '+saEsc(lxDetailLib(x.details||""))+'</div>';}).join(""):'<i>Aucune action enregistrée</i>'; }
-function asOnglet(t){ document.querySelectorAll("#detailPanel .dpTab").forEach(function(d){ d.style.display=(d.getAttribute("data-t")===t)?"":"none"; }); document.querySelectorAll("#detailPanel .dpTabBtn").forEach(function(b){ b.classList.toggle("active",b.getAttribute("data-t")===t); }); var _o=document.querySelector("#detailPanel .lx-onglets"); if(_o) lxOngletVisible(_o); window._asOngletCourant=t;
+function asOnglet(t){ document.querySelectorAll("#detailPanel .dpTab").forEach(function(d){ d.style.display=(d.getAttribute("data-t")===t)?"":"none"; }); document.querySelectorAll("#detailPanel .dpTabBtn").forEach(function(b){ b.classList.toggle("active",b.getAttribute("data-t")===t); }); var _o=document.querySelector("#detailPanel .lx-onglets"); if(_o) lxOngletVisible(_o); var _l=document.getElementById("dpRubrique"); if(_l) _l.value=t; window._asOngletCourant=t;
   var _d=document.querySelector('#detailPanel .dpTab[data-t="'+t+'"]'), _f={suivi:asOngletSuivi,activite:asOngletActivite,support:asOngletSupport}[t], _s=gSalon(window._curSalonId);
   if(_d&&_f&&_s&&!_d.firstChild) _d.innerHTML=_f(_s); }
 
@@ -4136,7 +4140,9 @@ function openD(id){
   if(s.stripeSub&&!s.fermeLe){ h+='<div id="lxPrel-'+s.id+'"></div>'; setTimeout(function(){ lxPrelevementCharger(s.id); },20); }
   // 2026-10-09 : fiche à onglets
   var _ot=window._asOngletCourant||"identite";
-  h+='<div class="lx-onglets" role="group" aria-label="Rubriques de la fiche">'+[["identite","Identité","fiche"],["abonnement","Abonnement","carte"],["suivi","Suivi","etape"],["activite","Activité","barres"],["support","Support","bulle"],["technique","Technique et SMS","reglage"]].map(function(t){return '<button type="button" class="dpTabBtn'+(_ot===t[0]?' active':'')+'" data-t="'+t[0]+'" data-lx-click="asOnglet(\''+saJs(t[0])+'\')">'+lxIc(t[2])+t[1]+'</button>';}).join("")+'</div>';
+  var _rub=[["identite","Identité","fiche"],["abonnement","Abonnement","carte"],["suivi","Suivi","etape"],["activite","Activité","barres"],["support","Support","bulle"],["technique","Technique et SMS","reglage"]];
+  h+='<label class="lx-ongsel"><span>Rubrique de la fiche</span><select id="dpRubrique" data-lx-change="asOnglet(this.value)">'+_rub.map(function(t){ return '<option value="'+t[0]+'"'+(_ot===t[0]?' selected':'')+'>'+t[1]+'</option>'; }).join("")+'</select></label>';
+  h+='<div class="dp-corps"><div class="lx-onglets vert" role="group" aria-label="Rubriques de la fiche">'+_rub.map(function(t){return '<button type="button" class="dpTabBtn'+(_ot===t[0]?' active':'')+'" data-t="'+t[0]+'" data-lx-click="asOnglet(\''+saJs(t[0])+'\')">'+lxIc(t[2])+t[1]+'</button>';}).join("")+'</div>';
   h+='<div class="dp-colonnes">';
   h+='<div class="dpTab" data-t="identite"'+(_ot==="identite"?'':' style="display:none"')+'>';
 
@@ -4201,7 +4207,7 @@ function openD(id){
   var _sgC=null; try{ _sgC=typeof s.contratSignature==="string"&&s.contratSignature?JSON.parse(s.contratSignature):(s.contratSignature||null); }catch(_eSg){ _sgC=null; }
   var _etatC=_sgC&&(_sgC.contrat_hash||_sgC.date)?('Contrat version '+saEsc(_sgC.contrat_version||"?")+' signé le '+(_sgC.date?saEsc(new Date(_sgC.date).toLocaleDateString("fr-FR")):"—")+' par '+saEsc(_sgC.signataire||"—")+(_sgC.qualite?' ('+saEsc(_sgC.qualite)+')':'')+(_sgC.mode==="appli"?' · dans l’appli':' · à l’inscription')):'Contrat non signé';
   h+='<div class="dp-field" style="margin-top:8px"><span class="k">Contrat</span><span class="v" style="font-size:12px">'+_etatC+(s.contratHistorique&&s.contratHistorique.length?' · '+lxPl(s.contratHistorique.length,'signature précédente'):'')+'<br><button class="dp-btn" style="margin-top:4px" data-lx-click="showSalonContrat(&#39;'+s.id+'&#39;)">Voir la signature</button> <button class="dp-btn" style="margin-top:4px" data-lx-click="admConditionsParticulieres(&#39;'+s.id+'&#39;)">Conditions particulières</button></span></div>';
-  if(s.conditionsParticulieres) h+='<div style="font-size:12px;color:var(--text2);background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:8px;margin-top:6px;white-space:pre-wrap"><b>Conditions particulières :</b> '+saEsc(s.conditionsParticulieres)+'</div>';
+  if(s.conditionsParticulieres) h+='<div style="font-size:12px;color:var(--text2);background:var(--bg3);border:1px solid var(--border);padding:8px;margin-top:6px;white-space:pre-wrap"><b>Conditions particulières :</b> '+saEsc(s.conditionsParticulieres)+'</div>';
   h+='</div>';
 
   h+='</div><div class="dpTab" data-t="abonnement"'+(_ot==="abonnement"?'':' style="display:none"')+'>';
@@ -4277,9 +4283,9 @@ function openD(id){
       var actives=cr.data.filter(function(c){return c.status==="active";});
       var totalCA=0;var totalEco=0;cr.data.forEach(function(c){totalCA+=Number(c.tarif)||0;totalEco+=Number(c.economies_totales)||0;});
       var h2='<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:8px">';
-      h2+='<div style="text-align:center;padding:6px;background:var(--bg3);border-radius:8px"><div style="font-size:20px;font-weight:800;color:var(--gold)">'+actives.length+'</div><div style="font-size:12px;color:var(--text3)">Actives</div></div>';
-      h2+='<div style="text-align:center;padding:6px;background:var(--bg3);border-radius:8px"><div style="font-size:20px;font-weight:800">'+fmtM(totalCA)+'</div><div style="font-size:12px;color:var(--text3)">Vendues</div></div>';
-      h2+='<div style="text-align:center;padding:6px;background:var(--bg3);border-radius:8px"><div style="font-size:20px;font-weight:800;color:var(--green)">'+fmtM(totalEco)+'</div><div style="font-size:12px;color:var(--text3)">Économie des clients</div></div>';
+      h2+='<div style="text-align:center;padding:6px;background:var(--bg3);"><div style="font-size:20px;font-weight:800;color:var(--gold)">'+actives.length+'</div><div style="font-size:12px;color:var(--text3)">Actives</div></div>';
+      h2+='<div style="text-align:center;padding:6px;background:var(--bg3);"><div style="font-size:20px;font-weight:800">'+fmtM(totalCA)+'</div><div style="font-size:12px;color:var(--text3)">Vendues</div></div>';
+      h2+='<div style="text-align:center;padding:6px;background:var(--bg3);"><div style="font-size:20px;font-weight:800;color:var(--green)">'+fmtM(totalEco)+'</div><div style="font-size:12px;color:var(--text3)">Économie des clients</div></div>';
       h2+='</div>';
       actives.forEach(function(c){
         h2+='<div style="display:flex;justify-content:space-between;font-size:12px;padding:4px 0;border-bottom:1px solid var(--border)">';
@@ -4296,7 +4302,7 @@ function openD(id){
   h+='<textarea id="dpNotes" aria-label="Notes internes" rows="3" style="width:100%;resize:vertical">'+saEsc(s.notesAdmin||"")+'</textarea>';
   h+='<button class="dp-btn" style="margin-top:6px" data-lx-click="saveNotes(&#39;'+s.id+'&#39;)">Enregistrer les notes</button></div>';
 
-  h+=asZoneSensible(s)+'</div>'; // lot A E4 : actions irréversibles à part, en bas de fiche
+  h+=asZoneSensible(s)+'</div></div>'; // lot A E4 : actions irréversibles à part, en bas de fiche
   document.getElementById("detailPanel").innerHTML=h;
   var _ov=document.getElementById("detailOverlay");
   if(window.innerWidth>=900 && window._dpReduit!==true) _ov.classList.add("fullscreen");
@@ -4410,7 +4416,7 @@ async function lxSuspendre(id){
 function lxPrelevementEtat(id){ return saApi({op:"etat_facturation",salon_id:id}).catch(function(e){ return {error:"service injoignable ("+(e&&e.message||e)+")"}; }); }
 async function lxPrelevementCharger(id){
   var d=await lxPrelevementEtat(id), el=document.getElementById("lxPrel-"+id), s=gSalon(id); if(!el||!s) return;
-  var bloc=function(titre,texte,bouton){ return '<div class="dp-section" role="status" style="background:var(--orange-bg);border-radius:10px;padding:12px"><div style="font-weight:700;color:var(--orange)">'+titre+'</div><div style="font-size:12px;color:var(--text2);margin-top:4px">'+texte+'</div>'+(bouton||'')+'</div>'; };
+  var bloc=function(titre,texte,bouton){ return '<div class="dp-section" role="status" style="background:var(--orange-bg);padding:12px"><div style="font-weight:700;color:var(--orange)">'+titre+'</div><div style="font-size:12px;color:var(--text2);margin-top:4px">'+texte+'</div>'+(bouton||'')+'</div>'; };
   if(d.error){ el.innerHTML=bloc("État du prélèvement non lu",saEsc(d.error),'<button class="dp-btn" style="margin-top:8px" data-lx-click="lxPrelevementCharger(\''+saJs(id)+'\')">Réessayer</button>'); return; }
   if(d.statut==="canceled"){ el.innerHTML=bloc("Abonnement résilié","Il n’y a plus de prélèvement chez Stripe."); return; }
   if(!d.pause){ el.innerHTML=""; return; }
@@ -4608,7 +4614,7 @@ function showSalonContrat(salonId){
   if(!sig){lxAlert("Aucune signature de contrat enregistrée pour cet établissement."+(s.conditionsParticulieres?"\n\nConditions particulières en attente de signature :\n"+s.conditionsParticulieres:""));return;}
   var h='<div class="mbg" style="z-index:9999" data-lx-click="lxFermerSiFond(event,this)">';
   h+='<div class="mbox">'+lxFenTitre('Preuve de signature du contrat',"lxRetirerProche(this,'.mbg')");
-  h+='<div style="background:var(--bg3);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:16px">';
+  h+='<div style="background:var(--bg3);border:1px solid var(--border);padding:16px;margin-bottom:16px">';
   h+='<div class="dp-field"><span class="k">Signataire</span><strong class="v">'+saEsc(sig.signataire||"—")+'</strong></div>';
   h+='<div class="dp-field"><span class="k">Établissement</span><strong class="v">'+saEsc(sig.etablissement||"—")+'</strong></div>';
   h+='<div class="dp-field"><span class="k">E-mail</span><strong class="v">'+saEsc(sig.email||"—")+'</strong></div>';
@@ -4621,12 +4627,12 @@ function showSalonContrat(salonId){
   if(sig.conditions_particulieres) h+='<div style="padding:6px 0;border-top:1px solid var(--border);font-size:12px"><span style="color:var(--text3)">Conditions particulières signées :</span><br>'+saEsc(sig.conditions_particulieres)+'</div>';
   h+='</div>';
   if(s.contratHistorique&&s.contratHistorique.length){
-    h+='<div style="background:var(--bg3);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:16px;font-size:12px"><div style="color:var(--text3);margin-bottom:6px">Signatures précédentes (conservées)</div>';
+    h+='<div style="background:var(--bg3);border:1px solid var(--border);padding:12px;margin-bottom:16px;font-size:12px"><div style="color:var(--text3);margin-bottom:6px">Signatures précédentes (conservées)</div>';
     s.contratHistorique.slice().reverse().forEach(function(x){ var o=x; try{ if(typeof o==="string") o=JSON.parse(o); }catch(_eH){} if(Array.isArray(o)){ var _o2=null; o.forEach(function(y){ var z=y; try{ if(typeof z==="string") z=JSON.parse(z); }catch(_e3){} if(z&&typeof z==="object"&&!Array.isArray(z)) _o2=Object.assign(_o2||{},z); }); o=_o2; }
       if(!o||typeof o!=="object") return; h+='<div style="padding:4px 0;border-top:1px solid var(--border)">Version '+saEsc(o.contrat_version||"?")+' — '+(o.date?saEsc(lxFmtParis(o.date,true)):"—")+' — '+saEsc(o.signataire||"—")+(o.remplacee_le?' · remplacée le '+saEsc(new Date(o.remplacee_le).toLocaleDateString("fr-FR")):'')+'</div>'; });
     h+='</div>';
   }
-  h+='<div style="background:var(--bg3);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:16px">';
+  h+='<div style="background:var(--bg3);border:1px solid var(--border);padding:12px;margin-bottom:16px">';
   h+='<div style="font-size:12px;color:var(--text3);margin-bottom:4px">Empreinte du contrat</div>';
   h+='<div style="font-size:12px;font-family:var(--code);color:var(--gold);word-break:break-all">'+saEsc(sig.contrat_hash||"—")+'</div>';
   h+='</div>';
@@ -5126,7 +5132,7 @@ function smsVueDash(d){
   var jours={}; (d.par_jour||[]).forEach(function(x){jours[x.jour]=x;});
   var max=1, L=[]; for(var i=29;i>=0;i--){ var dt=lxJourParis(Date.now()-i*86400000); var v=jours[dt]||{brevo:0,natif:0}; L.push([dt,v]); max=Math.max(max,v.brevo+v.natif); }
   h+='<div class="card" style="margin-bottom:14px"><h3>30 derniers jours</h3><div style="display:flex;align-items:flex-end;gap:3px;height:120px;margin-top:10px">';
-  L.forEach(function(p){ var v=p[1], hb=Math.round(v.brevo/max*110), hn=Math.round(v.natif/max*110); h+='<div title="'+new Date(p[0]).toLocaleDateString("fr-FR")+' : '+v.brevo+' Brevo, '+v.natif+' téléphone" style="flex:1;display:flex;flex-direction:column;justify-content:flex-end"><div style="height:'+hn+'px;background:var(--blue)"></div><div style="height:'+hb+'px;background:var(--gold);border-radius:3px 3px 0 0"></div></div>'; });
+  L.forEach(function(p){ var v=p[1], hb=Math.round(v.brevo/max*110), hn=Math.round(v.natif/max*110); h+='<div title="'+new Date(p[0]).toLocaleDateString("fr-FR")+' : '+v.brevo+' Brevo, '+v.natif+' téléphone" style="flex:1;display:flex;flex-direction:column;justify-content:flex-end"><div style="height:'+hn+'px;background:var(--blue)"></div><div style="height:'+hb+'px;background:var(--gold);"></div></div>'; });
   h+='</div><div style="font-size:12px;color:var(--text3);margin-top:6px"><span style="color:var(--gold)">■</span> Brevo (payants) &nbsp; <span style="color:var(--blue)">■</span> téléphone de l’établissement (gratuits)</div></div>';
   // Par type ce mois
   var ctx=d.par_contexte_mois||{}; var kk=Object.keys(ctx).sort(function(a,b){return ctx[b]-ctx[a];});
@@ -5197,7 +5203,7 @@ function brevoRendu(){
   h+=saCarte("Crédits Brevo disponibles − vendus",smsFr==null?"?":saEsc((smsFr-vendus>=0?"+":"")+nf(smsFr-vendus))+" SMS",manque?"recharge Brevo à prévoir":"couverture suffisante",smsFr==null?null:manque?"var(--red)":"var(--green)");
   h+='</div>';
   if(bas||manque){
-    h+='<div style="background:rgba(229,57,53,.12);border:1px solid var(--red);color:var(--red);border-radius:8px;padding:8px 10px;margin-bottom:10px;font-weight:700">'
+    h+='<div style="background:rgba(229,57,53,.12);border:1px solid var(--red);color:var(--red);padding:8px 10px;margin-bottom:10px;font-weight:700">'
       +(bas?'Moins de '+saEsc(nf(C.seuil))+' SMS France restants chez Brevo. ':'')
       +(manque?'Les établissements détiennent plus de crédits ('+saEsc(nf(vendus))+') que le compte Brevo ne peut en envoyer (environ '+saEsc(nf(smsFr))+'). ':'')
       +'Recharger le compte Brevo.</div>';
@@ -5215,7 +5221,7 @@ function brevoRendu(){
   el.innerHTML=h;
 }
 function brevoFormRatio(C){
-  var st='width:110px;padding:6px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);color:var(--text)';
+  var st='width:110px;padding:6px;border:1px solid var(--border);background:var(--bg3);color:var(--text)';
   return '<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-top:12px;padding-top:10px;border-top:1px solid var(--border)">'
     +'<div><label style="font-size:12px;color:var(--text2);display:block;margin-bottom:3px">Crédits Brevo par SMS France</label><input id="brevoRatio" type="number" step="0.01" min="0.01" value="'+saEsc(C.ratio)+'" style="'+st+'"></div>'
     +'<div><label style="font-size:12px;color:var(--text2);display:block;margin-bottom:3px">Alerte sous (SMS France)</label><input id="brevoSeuil" type="number" step="1" min="0" value="'+saEsc(C.seuil)+'" style="'+st+'"></div>'
@@ -5344,7 +5350,7 @@ function rSMSReglages(){
     h+='<div class="sf-row"><div><div class="sf-label">'+lxNb(x.q)+' SMS'+badge+'</div><div class="sf-desc" style="color:'+col+'">'+fmtM(x.p)+' · '+txt+'</div></div><div style="font-family:var(--mono);color:var(--gold);font-weight:700">'+fmtM(x.p)+'</div></div>';
   });
   h+='<div style="margin-top:10px;font-size:12px;color:var(--text3)">Marge nette : prix encaissé − coût Brevo − frais Stripe ('+lxPct(sfp*100,2)+' + '+fmtM(sff)+') − charges sociales ('+lxPct(urssaf*100,1)+' URSSAF + 0,2\u00a0% formation). Tarifs et coût Brevo modifiables dans Croissance & réglages, Réglages & notifications, Réglages avancés.</div>';
-  h+='<div style="margin-top:14px;padding:12px;border-radius:10px;border:1px solid var(--border);background:var(--bg3)">';
+  h+='<div style="margin-top:14px;padding:12px;border:1px solid var(--border);background:var(--bg3)">';
   h+='<div style="font-size:14px;font-weight:600;margin-bottom:4px">Pack 1 000 SMS : '+(pack1000On?'<span style="color:var(--green)">activé pour les établissements</span>':'<span style="color:var(--orange)">désactivé</span>')+'</div>';
   h+='<div style="font-size:12px;color:var(--text3);margin-bottom:8px">Propose (ou retire) le pack de 1 000 SMS dans l’application des établissements.</div>';
   h+='<button class="tb-btn" data-lx-click="lxToggle1000('+(pack1000On?'false':'true')+')">'+(pack1000On?'Désactiver le Pack 1000':'Activer le Pack 1000')+'</button>';
@@ -5533,7 +5539,7 @@ async function loadAppConfigEditor(){ window._lxReglagesModifie=false;
     html += '</div>';
 
     // === BANDEAU IMPORTANT : changement de prix abonnement ===
-    html += '<div style="margin-top:20px;padding:16px;background:rgba(248,113,113,.08);border:1.5px solid rgba(248,113,113,.3);border-radius:12px">';
+    html += '<div style="margin-top:20px;padding:16px;background:rgba(248,113,113,.08);border:1.5px solid rgba(248,113,113,.3);">';
     html += '<div style="font-weight:800;color:var(--red);font-size:14px;margin-bottom:8px">Changer le prix d\'un abonnement Luxyra ?</div>';
     html += '<div style="font-size:12px;color:var(--text2);line-height:1.7">';
     html += 'Modifier ici le prix du forfait Essentiel ou Pro change <strong>seulement l’affichage</strong> (page des tarifs, e-mails, factures Luxyra). ';
@@ -5856,7 +5862,7 @@ function lxUrsErreur(t){ return '<div role="alert" style="border-left:3px solid 
 function lxUrsJauge(titre,cumul,max,suite,ou){
   var pct=Math.max(0,cumul)/(max*100)*100, c=pct>=100?'var(--red)':(pct>=80?'var(--orange)':'var(--gold)'), p=pct<10?Math.round(pct*10)/10:Math.floor(pct);
   return '<div style="margin-top:14px"><div style="display:flex;justify-content:space-between;gap:10px;font-size:14px;color:var(--text2)"><span>'+titre+'</span><b style="color:var(--text);white-space:nowrap">'+lxUrsEur(max)+'</b></div>'+
-    '<div role="progressbar" aria-label="'+saEsc(titre)+'" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.min(100,Math.floor(pct))+'" style="height:8px;border-radius:5px;background:var(--bg4);overflow:hidden;margin:6px 0 3px"><i style="display:block;height:100%;width:'+Math.min(100,pct).toFixed(1)+'%;background:'+c+'"></i></div>'+
+    '<div role="progressbar" aria-label="'+saEsc(titre)+'" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.min(100,Math.floor(pct))+'" style="height:8px;background:var(--bg4);overflow:hidden;margin:6px 0 3px"><i style="display:block;height:100%;width:'+Math.min(100,pct).toFixed(1)+'%;background:'+c+'"></i></div>'+
     '<div style="font-size:12px;color:var(--text2)">'+String(p).replace('.',',')+' % atteint'+(suite?' · '+suite:'')+'</div>'+
     (pct>=80?lxUrsErreur('<b>'+(pct>=100?'Montant dépassé':'Attention, plus de 80 % atteints')+'.</b> Vérifiez votre situation '+(ou||'sur votre espace URSSAF')+'.'):'')+'</div>';
 }
@@ -5865,7 +5871,7 @@ function lxUrsCarteMois(){
   var h='<div class="card" id="ursMois" style="border-color:rgba(212,168,67,.45);margin:0"><div style="font-size:12px;color:var(--text2)">À déclarer pour '+saEsc(lxUrsNom(m,true))+'</div>';
   if(sur) h+='<div id="ursMontant" style="font-size:26px;font-weight:800;color:var(--gold);line-height:1.2;margin:4px 0">'+lxUrsEur(lxUrsArrondi(x.total))+'</div><div style="font-size:14px;color:var(--text2)">'+lxUrsE(x.total)+' encaissés · au plus tard le <b style="color:var(--text)">'+lxUrsJour(lim)+'</b></div>';
   else h+='<div id="ursMontant" style="font-size:26px;font-weight:800;color:var(--text2);margin:6px 0">Montant non calculé</div>'+lxUrsErreur(saEsc(r.err||(r.d&&r.d.incomplet?'Le relevé est incomplet : trop de mouvements à lire en une fois.':'Relevé non lu.'))+' Aucun montant n’est affiché plutôt qu’un montant faux.')+'<div style="font-size:14px;color:var(--text2)">À déclarer au plus tard le <b style="color:var(--text)">'+lxUrsJour(lim)+'</b></div>';
-  h+='<div style="font-size:14px;color:var(--text2);margin-top:8px">Case à remplir : <span style="color:var(--text);border:1px dashed rgba(212,168,67,.5);border-radius:6px;padding:1px 8px;display:inline-block">Prestations de services commerciales ou artisanales (BIC)</span></div>';
+  h+='<div style="font-size:14px;color:var(--text2);margin-top:8px">Case à remplir : <span style="color:var(--text);border:1px dashed rgba(212,168,67,.5);padding:1px 8px;display:inline-block">Prestations de services commerciales ou artisanales (BIC)</span></div>';
   if(sur&&lxUrsReserve(m)) h+='<div id="ursReserve">'+lxUrsErreur(saEsc(lxUrsReserve(m)))+'</div>';
   if(sur&&x.total<0) h+=lxUrsErreur('Les remboursements dépassent les encaissements de '+lxUrsE(-x.total)+'. La saisie ne peut pas être négative : vérifiez la marche à suivre sur votre espace URSSAF.');
   if(dc){ h+='<div id="ursDeclare" style="margin-top:12px;color:var(--green);font-weight:700">Déclaré le '+lxUrsJour(dc.declare_le,true)+' ('+lxUrsEur(dc.montant_arrondi)+')</div>'; if(sur&&dc.montant_arrondi!==lxUrsArrondi(x.total)) h+=lxUrsErreur('Le calcul donne aujourd’hui '+lxUrsEur(lxUrsArrondi(x.total))+', le montant noté est '+lxUrsEur(dc.montant_arrondi)+'. Vérifiez votre déclaration sur votre espace URSSAF.'); }
@@ -5897,7 +5903,7 @@ function lxUrsTableau(a,L,d){
   var col={encours:'var(--text2)',adeclarer:'var(--orange)',retard:'var(--red)',declare:'var(--green)',ancien:'var(--text2)',inconnu:'var(--text2)'};
   var bt=function(f,t,lien){ return '<button type="button" class="tb-btn" style="white-space:nowrap;font-size:12px;'+(lien?'padding:2px 0;border:none;background:none;color:var(--text2);text-decoration:underline;font-weight:500':'padding:6px 10px')+'" data-lx-click="'+f+'">'+t+'</button>'; };
   // Lot 2, n° 15 : sous 600 px, une carte par mois ; « À déclarer » et « État » en tête, visibles sans faire glisser
-  var h='<style>@media(max-width:600px){#ursTable,#ursTable tbody{display:block!important;overflow:visible!important}#ursTable tr:first-child{display:none}#ursTable tr{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;padding:14px 12px;border:1px solid var(--border);border-radius:12px;margin-bottom:10px}#ursTable td{display:block;order:3;border:none!important;padding:0!important;text-align:left!important;white-space:normal!important;min-width:0}#ursTable td[data-l]::before{content:attr(data-l);display:block;font-size:12px;font-weight:400;color:var(--text2)}#ursTable td[data-l="Mois"]{order:0;grid-column:1/3;font-weight:700;font-size:16px}#ursTable td[data-l="Mois"]::before,#ursTable td:empty{display:none}#ursTable td[data-l="À déclarer"],#ursTable td[data-l="État"]{order:1;font-size:16px}#ursTable td[data-l="Actions"]{order:4;grid-column:1/3}#ursTable td[data-l="Actions"]::before{display:none}#ursTable td[data-l="Actions"] button{width:100%}}</style><div style="overflow-x:auto"><table id="ursTable"><tr><th>Mois</th>'+th('Abonnements')+th('SMS')+(au?th('Autres'):'')+th('Remboursements')+th('À déclarer')+th('Date limite')+'<th>État</th><th></th></tr>';
+  var h='<style>@media(max-width:600px){#ursTable,#ursTable tbody{display:block!important;overflow:visible!important}#ursTable tr:first-child{display:none}#ursTable tr{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;padding:14px 12px;border:1px solid var(--border);margin-bottom:10px}#ursTable td{display:block;order:3;border:none!important;padding:0!important;text-align:left!important;white-space:normal!important;min-width:0}#ursTable td[data-l]::before{content:attr(data-l);display:block;font-size:12px;font-weight:400;color:var(--text2)}#ursTable td[data-l="Mois"]{order:0;grid-column:1/3;font-weight:700;font-size:16px}#ursTable td[data-l="Mois"]::before,#ursTable td:empty{display:none}#ursTable td[data-l="À déclarer"],#ursTable td[data-l="État"]{order:1;font-size:16px}#ursTable td[data-l="Actions"]{order:4;grid-column:1/3}#ursTable td[data-l="Actions"]::before{display:none}#ursTable td[data-l="Actions"] button{width:100%}}</style><div style="overflow-x:auto"><table id="ursTable"><tr><th>Mois</th>'+th('Abonnements')+th('SMS')+(au?th('Autres'):'')+th('Remboursements')+th('À déclarer')+th('Date limite')+'<th>État</th><th></th></tr>';
   L.forEach(function(x){
     h+='<tr><td data-l="Mois" style="white-space:nowrap">'+saEsc(lxUrsNom(x.m).replace(/^./,function(c){ return c.toUpperCase(); }))+'</td>'+td(lxUrsE(x.abo),'','Abonnements')+td(lxUrsE(x.sms),'','SMS')+(au?td(lxUrsE(x.autres),'','Autres'):'')+td(lxUrsE(x.rb)+(x.litiges?'<div style="font-size:12px;color:var(--orange)">dont litige perdu '+lxUrsE(x.litiges)+'</div>':''),'','Remboursements')+td(d.incomplet?'—':lxUrsEur(x.arrondi),'color:var(--gold);font-weight:700','À déclarer')+td(lxUrsJour(x.limite),'','Date limite')+
       '<td data-l="État" style="white-space:nowrap;color:'+col[x.etat]+'">'+lxUrsEtatTexte(x)+(x.decl&&!d.incomplet&&x.decl.montant_arrondi!==x.arrondi?'<div style="font-size:12px;color:var(--orange)">montant noté : '+lxUrsEur(x.decl.montant_arrondi)+'</div>':'')+
@@ -5934,7 +5940,7 @@ function lxUrsRendu(){
   var el=document.getElementById('ursZone'); if(!el) return;
   var U=window._URS, a=U.annee, r=U.an[a], cour=Number(lxMoisParis().slice(0,4)), L=lxUrsLignes(a), ans=[];
   for(var y=Number(LX_URSSAF.debut.slice(0,4));y<=cour;y++) ans.push(y);
-  var h='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px;margin-bottom:14px">'+lxUrsCarteMois();
+  var h='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:20px;margin-bottom:14px">'+lxUrsCarteMois();
   if(r&&r.d&&!r.d.incomplet) h+=lxUrsCarteAnnee(a,L);
   else h+='<div class="card" id="ursAnnee" style="margin:0"><div style="font-size:12px;color:var(--text2)">Depuis le 1er janvier '+saNum(a)+'</div><div id="ursCumul" style="font-size:20px;font-weight:800;color:var(--text2);margin:6px 0">Cumul non calculé</div>'+lxUrsErreur(saEsc(r&&r.err||(r&&r.d?'Relevé incomplet.':'Relevé non lu.')))+'</div>';
   h+='</div><div class="card"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><h3 style="margin:0">Mois par mois, '+saNum(a)+'</h3>'+
@@ -6044,7 +6050,7 @@ function _lxDesBarres(liste, cle, lib){
   if(!liste.length) return '<div style="padding:10px 0;color:var(--text3);font-size:14px">Aucune désinscription sur la période.</div>';
   return liste.map(function(x){ var n=Number(x.n)||0, pc=tot?Math.round(n*100/tot):0;
     return '<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;gap:10px;font-size:14px"><span>'+saEsc(lib(x))+'</span><span style="color:var(--text2);white-space:nowrap">'+n+' · '+pc+' %</span></div>'+
-      '<div style="height:8px;border-radius:6px;background:rgba(255,255,255,.06);margin-top:4px;overflow:hidden"><div style="height:100%;width:'+Math.max(2,Math.round(n*100/max))+'%;background:var(--gold);border-radius:6px"></div></div></div>'; }).join('');
+      '<div style="height:8px;background:rgba(255,255,255,.06);margin-top:4px;overflow:hidden"><div style="height:100%;width:'+Math.max(2,Math.round(n*100/max))+'%;background:var(--gold);"></div></div></div>'; }).join('');
 }
 async function lxDesinsCharger(jours){
   window._lxDesinsJours=jours;
@@ -6057,7 +6063,7 @@ async function lxDesinsCharger(jours){
   var h='<div class="card"><div style="display:flex;gap:10px;flex-wrap:wrap">'+
     saCarte('30 jours',saEsc(t.j30||0))+saCarte('90 jours',saEsc(t.j90||0))+saCarte('Depuis le début',saEsc(t.tout||0))+
     saCarte('Réinscriptions',saEsc(t.annulees||0),'« me réinscrire » ('+per+')',t.annulees?'var(--green)':null)+'</div></div>';
-  h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px">';
+  h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:0 20px">';
   h+='<div class="card"><h3>Par motif <span style="font-weight:400;color:var(--text3);font-size:12px">('+per+')</span></h3>'+_lxDesBarres(d.par_motif||[],'motif',function(x){return x.libelle||x.motif;})+'</div>';
   h+='<div class="card"><h3>Par canal</h3>'+_lxDesBarres(d.par_canal||[],'canal',function(x){return canalLib[x.canal]||x.canal;})+'</div>';
   h+='</div>';
@@ -6187,7 +6193,7 @@ async function lxRetentionLancer(){
 window._JF=window._JF||{jours:'30',action:'',salon:'',q:'',auto:'1'};
 function rJournal(){
   setTimeout(lxJournalCharger,20);
-  var F=window._JF, st='padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);color:var(--text);font-size:12px';
+  var F=window._JF, st='font-size:14px';
   var h='<div class="topbar"><h1>Journal des actions <span>Toutes les actions faites depuis le panneau</span></h1><button class="tb-btn" data-lx-click="lxJournalCharger()">'+lxIc('relire')+'Actualiser</button></div>';
   h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">'+
     '<select style="'+st+'" data-lx-change="lxJF(\'jours\',this.value)">'+[['1','24 h'],['7','7 jours'],['30','30 jours'],['90','90 jours'],['365','1 an']].map(function(o){return '<option value="'+o[0]+'"'+(F.jours===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select>'+
@@ -6271,7 +6277,7 @@ function editLegal(id){
   var s=gSalon(id);if(!s)return;
   var h='<div class="mbg" data-lx-click="closeMod()"><div class="mbox" data-lx-click="event.stopPropagation()">';
   h+=lxFenTitre('Informations légales et identité','closeMod()');
-  h+='<div style="background:rgba(212,168,67,.06);border:1px solid rgba(212,168,67,.2);border-radius:10px;padding:10px 12px;margin-bottom:14px;font-size:12px;color:var(--text2);line-height:1.5">';
+  h+='<div style="background:rgba(212,168,67,.06);border:1px solid rgba(212,168,67,.2);padding:10px 12px;margin-bottom:14px;font-size:12px;color:var(--text2);line-height:1.5">';
   h+='L’établissement ne peut pas modifier ces champs. Toute modification faite ici est reprise automatiquement dans son application, sur sa page publique, sur ses tickets de caisse, ses factures et ses exports comptables.';
   h+='</div>';
   // Identité salon (verrouillée côté app)
@@ -6525,10 +6531,10 @@ async function asChargerSupport(id, convChoisie){
   if(ms.error){ el.innerHTML=h+lxErreurLecture("messages de cette conversation","asChargerSupport('"+saJs(id)+"','"+saJs(cur)+"')",ms.error); return; }
   if(ms.data) ms.data=ms.data.slice().reverse();
   if(ms.count!=null&&ms.data&&ms.count>ms.data.length) h+='<div style="font-size:12px;color:var(--text3);margin-bottom:4px">'+ms.data.length+' derniers messages sur '+ms.count+' (historique complet dans Support).</div>';
-  h+='<div style="max-height:420px;overflow-y:auto;border:1px solid var(--border);border-radius:10px;padding:10px;background:var(--bg3)">';
+  h+='<div style="max-height:420px;overflow-y:auto;border:1px solid var(--border);padding:10px;background:var(--bg3)">';
   (ms.data||[]).forEach(function(m){
     var moi=m.sender==="admin", bot=m.sender==="bot";
-    h+='<div style="display:flex;justify-content:'+(moi?'flex-end':'flex-start')+';margin:4px 0"><div style="max-width:80%;padding:7px 10px;border-radius:10px;background:'+(moi?'var(--gold-bg)':bot?'var(--blue-bg)':'var(--bg2)')+';font-size:14px;white-space:pre-wrap"><div style="font-size:12px;color:var(--text3)">'+(moi?'Luxyra (vous)':bot?'Assistant automatique':'Établissement')+' · '+lxFmtParis(m.created_at,true)+'</div>'+saEsc(m.message)+(Array.isArray(m.pieces)&&m.pieces.length?'<div style="font-size:12px;color:var(--gold);margin-top:3px">'+lxPl(m.pieces.length,'pièce jointe')+' — à voir dans la boîte de réception</div>':'')+'</div></div>';
+    h+='<div style="display:flex;justify-content:'+(moi?'flex-end':'flex-start')+';margin:4px 0"><div style="max-width:80%;padding:7px 10px;background:'+(moi?'var(--gold-bg)':bot?'var(--blue-bg)':'var(--bg2)')+';font-size:14px;white-space:pre-wrap"><div style="font-size:12px;color:var(--text3)">'+(moi?'Luxyra (vous)':bot?'Assistant automatique':'Établissement')+' · '+lxFmtParis(m.created_at,true)+'</div>'+saEsc(m.message)+(Array.isArray(m.pieces)&&m.pieces.length?'<div style="font-size:12px;color:var(--gold);margin-top:3px">'+lxPl(m.pieces.length,'pièce jointe')+' — à voir dans la boîte de réception</div>':'')+'</div></div>';
   });
   h+='</div><div style="display:flex;gap:6px;margin-top:8px"><textarea id="asSupRep-'+id+'" rows="2" placeholder="Répondre à l’établissement…" style="flex:1"></textarea><button class="tb-btn primary" data-lx-click="asRepondreSupport(\''+saJs(id)+'\',\''+saJs(cur)+'\')">Envoyer</button></div>';
   el.innerHTML=h;
@@ -6653,7 +6659,7 @@ async function lxVerifierSiret(id){
     var ecarts=[];
     if(d.cp&&s.cp&&String(d.cp)!==String(s.cp)) ecarts.push("code postal différent ("+saEsc(s.cp)+" dans Luxyra)");
     if(d.tva_intra&&s.tva&&String(s.tva).replace(/\s+/g,"").toUpperCase()!==d.tva_intra) ecarts.push("n° TVA différent");
-    var h='<div style="margin-top:8px;padding:10px;border:1px solid var(--border);border-radius:10px;font-size:12px">';
+    var h='<div style="margin-top:8px;padding:10px;border:1px solid var(--border);font-size:12px">';
     lignes.forEach(function(l){ if(l[1]) h+='<div style="display:flex;justify-content:space-between;gap:8px;padding:2px 0"><span style="color:var(--text2)">'+l[0]+'</span><span style="text-align:right">'+(l[0]==="État"?l[1]:saEsc(l[1]))+'</span></div>'; });
     if(d.non_diffusible) h+='<div style="color:var(--text2);margin-top:4px">Fiche partiellement privée au répertoire (choix de l\'entrepreneur).</div>';
     if(ecarts.length) h+='<div style="color:var(--orange);margin-top:4px">'+ecarts.join(" · ")+'</div>';
@@ -6738,7 +6744,7 @@ function kbEditer(i){
     +'<div style="display:flex;gap:12px;align-items:center;margin-bottom:10px"><label style="font-size:12px;color:var(--text2)">Ordre <input id="kbOrdre" type="number" style="width:90px"></label><label style="display:inline-flex;gap:8px;align-items:center;min-height:44px"><input id="kbActif" type="checkbox"> Actif</label></div>'
     +'<label style="font-size:12px;color:var(--text2)">Contenu</label><textarea id="kbContenu" rows="14" style="width:100%;margin:4px 0 12px"></textarea>'
     +'<div id="kbErr" style="color:var(--red);font-size:12px;min-height:16px;margin-bottom:8px"></div>'
-    +'<div style="display:flex;gap:8px;justify-content:flex-end"><button class="tb-btn" data-lx-click="lxRetirerId(\'kbModal\')">Annuler</button><button class="tb-btn" id="kbOk">Enregistrer</button></div></div>';
+    +'<div style="display:flex;gap:8px;justify-content:flex-end"><button class="tb-btn" data-lx-click="lxRetirerId(\'kbModal\')">Annuler</button><button class="tb-btn primary" id="kbOk">Enregistrer</button></div></div>';
   document.body.appendChild(m);
   // Valeurs posées par le DOM (jamais concaténées dans le HTML)
   document.getElementById("kbCle").value=k?k.cle:"";
@@ -6819,7 +6825,7 @@ function saCarte(t,v,sub,c){ return '<div class="kpi" style="flex:1;min-width:15
 
 function rStripe(){
   setTimeout(saChargerOverview,0);
-  return '<div id="saOverview" style="padding:20px;color:var(--text2)">Chargement des données Stripe…</div>';
+  return '<div id="saOverview" style="color:var(--text2)">Chargement des données Stripe…</div>';
 }
 async function saChargerOverview(){
   var el=document.getElementById("saOverview"); if(!el) return;
@@ -7093,6 +7099,11 @@ function lxSidebarEtat(ouvert){
   else { sb.removeAttribute('inert'); sb.removeAttribute('aria-hidden'); }
   if(bt){ bt.setAttribute('aria-expanded', ouvert?'true':'false'); bt.setAttribute('aria-label', ouvert?'Fermer le menu':'Ouvrir le menu'); }
 }
+// Hauteur réelle de la bande (une ou deux lignes de rubriques) : la colonne et la fiche commencent juste dessous
+function lxBandeMesurer(){ var sb=document.querySelector('.sidebar'); if(!sb||window.innerWidth<=900||!sb.offsetHeight) return; document.documentElement.style.setProperty('--bande', sb.offsetHeight+'px'); }
+try{ new ResizeObserver(lxBandeMesurer).observe(document.querySelector('.sidebar')); }catch(_e){ window.addEventListener('resize', lxBandeMesurer); }
+// Au téléphone, une liste déroulante remplace les sous-pages : elle revient à la page affichée tant que le changement n'est pas accepté
+function lxPageChoisie(s){ var v=s.value; s.value=window._currentSub; nav(window._currentTab, v); }
 function lxSidebarBascule(){ var sb=document.querySelector('.sidebar'); if(!sb) return; var o=!sb.classList.contains('open'); lxSidebarEtat(o); if(o){ var f=sb.querySelector('button,a,[tabindex]'); if(f) try{ f.focus(); }catch(_e){} } }
 document.addEventListener('keydown', function(e){ if(e.key!=='Escape') return; var sb=document.querySelector('.sidebar'); if(sb && sb.classList.contains('open') && window.innerWidth<=900 && !document.querySelector('[role="dialog"][aria-modal="true"]:not([hidden])')){ lxSidebarEtat(false); var bt=document.querySelector('.burger'); if(bt) try{ bt.focus(); }catch(_e){} } });
 window.addEventListener('resize', function(){ lxSidebarEtat(); });
@@ -7112,7 +7123,7 @@ function lxOuvrirLien(u){ if(/^(mailto|tel):/i.test(String(u||''))) window.open(
 // event.stopPropagation() et return false. Tout le reste est refusé (et signalé en console).
 var LX_ACTIONS=Object.create(null);
 // liste blanche générée à partir des attributs data-lx-* du panneau (lot B) ; toute nouvelle action doit y être ajoutée
-['lxFenFermer','lxChatOptions','lxChatRedaction','lxChatOption','lxActionsOuvrir','lxActionChoisie','lxRechFermer','addModal','addSmsCredits','addSmsCreditsCustom','annAction','asAction','asAjouterEtiquette','asAjouterNote','asChargerSupport','asExport','asGroupe','asOnglet','asRepondreSupport','asRetirerEtiquette','asSauverRappel','asSel','asSelTout','asSet','asVoirApp','brevoCharger','brevoSauverReglages','chatAcChoisir','chatChangerStatut','chatColler','chatMode','chatOuvrirPiece','chatRTypesEditer','chatRTypesSupprimer','chatReactiverBot','chatRevueAjouterKb','chatRevueCharger','chatSurSaisie','chatTouchesSaisie','chatVue','chatIa','chatIaGarder','chatIaReprendre','chatIaUtiliser','closeDetail','closeMod','createFromDem','delDem','delMig','doAdminLogout','doAdminLogoutPartout','doLogin','doSaveLegal','editLegal','editUserId','emBasculer','emEditer','emSauver','emSupprimer','kbEditer','loadAppConfigEditor','loadSystemHealth','lxARCharger','lxARDetail','lxARTraiter','lxAlerteOuvrir','lxTdbNcTous','lxFicheAbonnement','lxPrelevementCharger','lxPrelevementReprendre','lxSupportOuvrir','lxRevenuRelire','lxAnaCacheClear','lxAppliquerSiret','lxAsActionMenu','lxAsFiltres','lxAsRech','lxAsSelVider','lxAttEdOuvrir','lxAttEdVoir','lxAttRelanceBasculer','lxAutoFixPgrst','lxBandeauReplier','lxBasculerSuivant','lxBonsCharger','lxCdAccord','lxCdAnnuler','lxCdEnvoyer','lxCdOuvrir','lxCdPlus','lxChatCtx','lxChatFermer','lxChatFichiers','lxChatFiltre','lxChatOuvrirBoite','lxChatPlus','lxChatRechEffacer','lxChatRechEntree','lxChatRecharger','lxChatRetirerFichier','lxChatSalonRech','lxCloseErrorDetail','lxClotJour','lxClotPlus','lxClotSalon','lxContratHash','lxCopier','lxDesinsCharger','lxEmailStatsCharger','lxExportNf525','lxFermerSiFond','lxJF','lxJournalCharger','lxJournalPlus','lxLienCopier','lxLienMail','lxLienMaj','lxMarkResolvedManual','lxMfaActiver','lxMfaBandeauReplier','lxMfaFermer','lxModeAvanceBasculer','lxOfferMonths','lxOuvrirDoc','lxOuvrirLien','lxPoserRendre','lxPushDisable','lxPushEnable','lxPushPlusTard','lxPushTest','lxPushToggleEtRendre','lxRaccourci','lxRechAller','lxRechSalon','lxRechercheOuvrir','lxRequestClaudeFix','lxRetentionLancer','lxRetirerId','lxRetirerProche','lxRgpdCharger','lxSaAction','lxRecharger','lxListesReessayer','lxClotRelire','asGroupeArreter','emCharger','chatRTypesCharger','asChargerNotes','asChargerJournal','lxSauvCharger','lxScDrag','lxScDragEnd','lxScDrop','lxScMove','lxScSurvol','lxSelectionner','lxSetGroupedPeriod','lxShowErrorDetail','lxSidebarBascule','lxSmsSimul','lxSnoozeSignature','lxSuiviEtape','lxSuiviRappelEffacer','lxTdbCharger','lxTdbPlusMemo','lxTdbRessayer','lxTestMigrationPush','lxToggle1000','lxVerifierSiret','nav','openChatConv','openD','rMonitoringRefresh','resetDocs','resetSmsCredits','resolveChatConv','saChargerOverview','saChargerSalon','saExportFactures','saForfait','saLienInscription','saRelancer','saRembourser','saRemise','saveAppConfig','saveFreePlan','saveNotes','sendChatMsg','showMigrationMessage','showSalonContrat','admConditionsParticulieres','smsAjuster','smsBloquer','smsHistorique','smsSauverReglages','toggleDocLock','toggleDrawerFull','updDem','updMig','verifSalon','lxAller'].forEach(function(k){ LX_ACTIONS[k]=1; });
+['lxPageChoisie','lxFenFermer','lxChatOptions','lxChatRedaction','lxChatOption','lxActionsOuvrir','lxActionChoisie','lxRechFermer','addModal','addSmsCredits','addSmsCreditsCustom','annAction','asAction','asAjouterEtiquette','asAjouterNote','asChargerSupport','asExport','asGroupe','asOnglet','asRepondreSupport','asRetirerEtiquette','asSauverRappel','asSel','asSelTout','asSet','asVoirApp','brevoCharger','brevoSauverReglages','chatAcChoisir','chatChangerStatut','chatColler','chatMode','chatOuvrirPiece','chatRTypesEditer','chatRTypesSupprimer','chatReactiverBot','chatRevueAjouterKb','chatRevueCharger','chatSurSaisie','chatTouchesSaisie','chatVue','chatIa','chatIaGarder','chatIaReprendre','chatIaUtiliser','closeDetail','closeMod','createFromDem','delDem','delMig','doAdminLogout','doAdminLogoutPartout','doLogin','doSaveLegal','editLegal','editUserId','emBasculer','emEditer','emSauver','emSupprimer','kbEditer','loadAppConfigEditor','loadSystemHealth','lxARCharger','lxARDetail','lxARTraiter','lxAlerteOuvrir','lxTdbNcTous','lxFicheAbonnement','lxPrelevementCharger','lxPrelevementReprendre','lxSupportOuvrir','lxRevenuRelire','lxAnaCacheClear','lxAppliquerSiret','lxAsActionMenu','lxAsFiltres','lxAsRech','lxAsSelVider','lxAttEdOuvrir','lxAttEdVoir','lxAttRelanceBasculer','lxAutoFixPgrst','lxBandeauReplier','lxBasculerSuivant','lxBonsCharger','lxCdAccord','lxCdAnnuler','lxCdEnvoyer','lxCdOuvrir','lxCdPlus','lxChatCtx','lxChatFermer','lxChatFichiers','lxChatFiltre','lxChatOuvrirBoite','lxChatPlus','lxChatRechEffacer','lxChatRechEntree','lxChatRecharger','lxChatRetirerFichier','lxChatSalonRech','lxCloseErrorDetail','lxClotJour','lxClotPlus','lxClotSalon','lxContratHash','lxCopier','lxDesinsCharger','lxEmailStatsCharger','lxExportNf525','lxFermerSiFond','lxJF','lxJournalCharger','lxJournalPlus','lxLienCopier','lxLienMail','lxLienMaj','lxMarkResolvedManual','lxMfaActiver','lxMfaBandeauReplier','lxMfaFermer','lxModeAvanceBasculer','lxOfferMonths','lxOuvrirDoc','lxOuvrirLien','lxPoserRendre','lxPushDisable','lxPushEnable','lxPushPlusTard','lxPushTest','lxPushToggleEtRendre','lxRaccourci','lxRechAller','lxRechSalon','lxRechercheOuvrir','lxRequestClaudeFix','lxRetentionLancer','lxRetirerId','lxRetirerProche','lxRgpdCharger','lxSaAction','lxRecharger','lxListesReessayer','lxClotRelire','asGroupeArreter','emCharger','chatRTypesCharger','asChargerNotes','asChargerJournal','lxSauvCharger','lxScDrag','lxScDragEnd','lxScDrop','lxScMove','lxScSurvol','lxSelectionner','lxSetGroupedPeriod','lxShowErrorDetail','lxSidebarBascule','lxSmsSimul','lxSnoozeSignature','lxSuiviEtape','lxSuiviRappelEffacer','lxTdbCharger','lxTdbPlusMemo','lxTdbRessayer','lxTestMigrationPush','lxToggle1000','lxVerifierSiret','nav','openChatConv','openD','rMonitoringRefresh','resetDocs','resetSmsCredits','resolveChatConv','saChargerOverview','saChargerSalon','saExportFactures','saForfait','saLienInscription','saRelancer','saRembourser','saRemise','saveAppConfig','saveFreePlan','saveNotes','sendChatMsg','showMigrationMessage','showSalonContrat','admConditionsParticulieres','smsAjuster','smsBloquer','smsHistorique','smsSauverReglages','toggleDocLock','toggleDrawerFull','updDem','updMig','verifSalon','lxAller'].forEach(function(k){ LX_ACTIONS[k]=1; });
 var LX_SEULES=Object.create(null);
 ['asAction','lxActionChoisie','lxPrelevementReprendre','saRembourser','resetSmsCredits','lxSaAction','saveFreePlan','saRemise','saForfait','lxRetentionLancer','emSupprimer','delDem','delMig','lxExportNf525','doAdminLogoutPartout','smsAjuster','smsBloquer','addSmsCredits','addSmsCreditsCustom','lxOfferMonths','verifSalon','toggleDocLock','resetDocs','lxAppliquerSiret','doSaveLegal','editUserId','lxAsActionMenu','asGroupe','saExportFactures','lxMarkResolvedManual','lxARTraiter','chatRTypesSupprimer','kbEditer','saveAppConfig','annAction','updDem','updMig','createFromDem','asVoirApp'].forEach(function(k){ LX_SEULES[k]=1; });
 // ===== 03/11/2026 — 📈 Audience & clients (mesure d'audience sans cookie + comptes clients) =====
@@ -7169,10 +7180,10 @@ function _lxAudFiab(f, detail){
 }
 function _lxAudKpi(label,val,sous,cls){ return '<div class="kpi"><div class="kpi-label">'+saEsc(label)+'</div><div class="kpi-value" style="font-size:20px">'+val+'</div>'+(sous?'<div class="kpi-sub" style="'+(cls==='up'?'color:var(--green)':cls==='dn'?'color:var(--red)':'')+'">'+sous+'</div>':'')+'</div>'; }
 function _lxAudLignes(arr,lib,cle,tot){ if(!arr||!arr.length) return '<div style="font-size:12px;color:var(--text3)">Pas encore de données.</div>'; var mx=Math.max.apply(null,arr.map(function(x){return Number(x[cle])||0;}))||1;
-  return arr.map(function(x){ var n=Number(x[cle])||0; return '<div style="padding:6px 0;border-bottom:1px solid var(--border)"><div style="display:flex;justify-content:space-between;gap:8px;font-size:14px"><span>'+saEsc(lib(x))+'</span><b>'+_lxAudN(n)+(tot?' <span style="font-weight:400;color:var(--text3);font-size:12px">'+_lxAudPct(n,tot)+'\u00a0%</span>':'')+'</b></div><div style="height:5px;background:var(--bg4,#273046);border-radius:4px;margin-top:3px"><div style="height:5px;width:'+Math.max(2,Math.round(n*100/mx))+'%;background:var(--gold);border-radius:4px"></div></div></div>'; }).join(''); }
+  return arr.map(function(x){ var n=Number(x[cle])||0; return '<div style="padding:6px 0;border-bottom:1px solid var(--border)"><div style="display:flex;justify-content:space-between;gap:8px;font-size:14px"><span>'+saEsc(lib(x))+'</span><b>'+_lxAudN(n)+(tot?' <span style="font-weight:400;color:var(--text3);font-size:12px">'+_lxAudPct(n,tot)+'\u00a0%</span>':'')+'</b></div><div style="height:5px;background:var(--bg4,#273046);margin-top:3px"><div style="height:5px;width:'+Math.max(2,Math.round(n*100/mx))+'%;background:var(--gold);"></div></div></div>'; }).join(''); }
 function _lxAudBarres(serie,cle,titre){ var s=serie||[]; if(s.length>60){ var g={}; s.forEach(function(x){ var k=String(x.jour).slice(0,7); g[k]=(g[k]||0)+(Number(x[cle])||0); }); s=Object.keys(g).sort().map(function(k){ var o={jour:k}; o[cle]=g[k]; return o; }); }
   var mx=Math.max.apply(null,s.map(function(x){return Number(x[cle])||0;}))||1;
-  return '<div title="'+saEsc(titre)+'" style="display:flex;align-items:flex-end;gap:2px;height:90px;margin-bottom:8px">'+s.map(function(x){ var n=Number(x[cle])||0; return '<div title="'+saEsc(String(x.jour).length===7?lxMois(x.jour):lxJour(x.jour))+' : '+_lxAudN(n)+'" style="flex:1;min-width:2px;height:'+Math.max(n?4:1,Math.round(n*100/mx))+'%;background:'+(n?'linear-gradient(180deg,#e8c873,#a8862e)':'var(--border)')+';border-radius:3px 3px 0 0"></div>'; }).join('')+'</div>'; }
+  return '<div title="'+saEsc(titre)+'" style="display:flex;align-items:flex-end;gap:2px;height:90px;margin-bottom:8px">'+s.map(function(x){ var n=Number(x[cle])||0; return '<div title="'+saEsc(String(x.jour).length===7?lxMois(x.jour):lxJour(x.jour))+' : '+_lxAudN(n)+'" style="flex:1;min-width:2px;height:'+Math.max(n?4:1,Math.round(n*100/mx))+'%;background:'+(n?'linear-gradient(180deg,#e8c873,#a8862e)':'var(--border)')+';"></div>'; }).join('')+'</div>'; }
 function lxAudDessiner(){
   var el=document.getElementById('audZone'); if(!el) return; var A=window._lxAud, d=A.d||{}, c=d.clients||{}, e=d.entonnoir||{}, rc=d.recherches||{};
   var h='';
@@ -7190,23 +7201,23 @@ function lxAudDessiner(){
     var et=[[e.visites_pro,'visites Pro, tarifs, métiers'],[e.inscription_ouverte,'ouvrent l’inscription'],[e.email_verifie,'e-mail vérifié'],[e.etablissements,'établissements créés'],[e.payants,'abonnés payants']];
     var pire=null; for(var i=1;i<et.length;i++){ var a=Number(et[i-1][0])||0, b=Number(et[i][0])||0; if(a>0){ var p=100-Math.round(b*100/a); if(p>0&&(!pire||p>pire.p)) pire={p:p,de:et[i-1][1],a:et[i][1]}; } }
     h+='<div class="card"><h3>Entonnoir établissements <span style="font-size:12px;color:var(--text3);font-weight:400">de la visite de la page Pro à l’inscription</span></h3><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:stretch">'+
-      et.map(function(x,i){ return (i?'<div style="align-self:center;color:var(--text3)">›</div>':'')+'<div style="flex:1;min-width:110px;background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:10px;text-align:center"><b style="font-size:20px;display:block">'+_lxAudN(x[0])+'</b><small style="font-size:12px;color:var(--text3)">'+saEsc(x[1])+'</small></div>'; }).join('')+'</div>'+
+      et.map(function(x,i){ return (i?'<div style="align-self:center;color:var(--text3)">›</div>':'')+'<div style="flex:1;min-width:110px;background:var(--bg3);border:1px solid var(--border);padding:10px;text-align:center"><b style="font-size:20px;display:block">'+_lxAudN(x[0])+'</b><small style="font-size:12px;color:var(--text3)">'+saEsc(x[1])+'</small></div>'; }).join('')+'</div>'+
       (pire?'<div style="font-size:12px;color:var(--text3);margin-top:8px">Étape qui perd le plus : <b style="color:var(--gold)">'+saEsc(pire.de)+' → '+saEsc(pire.a)+' ('+pire.p+' % d’abandon)</b></div>':'')+
       '<div style="font-size:12px;color:var(--text3);margin-top:6px">Toutes les étapes depuis le '+saEsc(d.entonnoir_depuis?_lxDt(d.entonnoir_depuis):'—')+' (début de la mesure ou de la période). Visites = visiteurs distincts par jour, additionnés (pages Pro, tarifs, métiers ; démo et à propos à part).</div></div>';
-    h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px">';
+    h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:0 20px">';
     h+='<div class="card"><h3>Nouveaux comptes clients <span style="font-size:12px;color:var(--text3);font-weight:400">par jour</span></h3>'+_lxAudBarres(d.serie,'comptes','Nouveaux comptes')+lxAudResumeClients(c)+'</div>';
     h+='<div class="card"><h3>Pages les plus vues</h3>'+_lxAudLignes((d.pages||[]).slice(0,6),function(x){return LX_AUD_PAGES[x.page]||x.page;},'vues')+lxAudProvenance(d)+'</div>';
-    h+='</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px">';
+    h+='</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:0 20px">';
     h+='<div class="card"><h3>Ce que les gens cherchent</h3>'+_lxAudLignes(rc.metiers,function(x){return LX_AUD_METIERS[x.metier]||x.metier;},'nb')+'</div>';
     h+='<div class="card"><h3>Villes recherchées <span style="font-size:12px;color:var(--text3);font-weight:400">sans établissement Luxyra = prospects</span></h3>'+lxAudVilles(rc.villes)+'</div></div>';
   } else if(A.onglet==='visites'){
     h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:12px">'+_lxAudKpi('Visiteurs (par jour, cumulés)',_lxAudN(d.visiteurs),evo===null?'':(evo>=0?'+':'')+evo+'\u00a0% par rapport à la période précédente',evo===null?'':(evo>=0?'up':'dn'))+_lxAudKpi('Pages vues',_lxAudN(d.vues),'')+_lxAudKpi('Visites de la page Pro',_lxAudN(d.visites_pro),'')+'</div>';
     h+='<div class="card"><h3>Visiteurs par jour</h3>'+_lxAudBarres(d.serie,'visiteurs','Visiteurs')+'</div>';
-    h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px"><div class="card"><h3>Pages vues par rubrique</h3>'+_lxAudLignes(d.pages,function(x){return LX_AUD_PAGES[x.page]||x.page;},'vues',d.vues)+'</div>'+
+    h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:0 20px"><div class="card"><h3>Pages vues par rubrique</h3>'+_lxAudLignes(d.pages,function(x){return LX_AUD_PAGES[x.page]||x.page;},'vues',d.vues)+'</div>'+
       '<div class="card"><h3>Provenance</h3>'+_lxAudLignes(d.sources,function(x){return LX_AUD_SOURCES[x.source]||x.source;},'vues',d.vues)+'<h3 style="margin-top:14px">Appareil</h3>'+_lxAudLignes(d.appareils,function(x){return x.appareil==='mobile'?'Mobile':'Ordinateur';},'vues',d.vues)+'</div></div>';
   } else if(A.onglet==='recherches'){
     h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:12px">'+_lxAudKpi('Recherches',_lxAudN(rc.total),'')+_lxAudKpi('Sans résultat',_lxAudN(rc.sans_resultat),_lxAudPct(rc.sans_resultat,rc.total)+' % des recherches',rc.sans_resultat?'dn':'')+'</div>';
-    h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px"><div class="card"><h3>Métiers recherchés</h3>'+_lxAudLignes(rc.metiers,function(x){return LX_AUD_METIERS[x.metier]||x.metier;},'nb',rc.total)+'</div>'+
+    h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:0 20px"><div class="card"><h3>Métiers recherchés</h3>'+_lxAudLignes(rc.metiers,function(x){return LX_AUD_METIERS[x.metier]||x.metier;},'nb',rc.total)+'</div>'+
       '<div class="card"><h3>Villes recherchées</h3>'+lxAudVilles(rc.villes)+'<div style="font-size:12px;color:var(--text3);margin-top:8px">La ville saisie est ramenée à la commune officielle (répertoire officiel), sinon le département pour un code postal (si le service ne répond pas), ou « autre » ; un code postal donne d’abord sa commune principale. Le texte libre (nom, prestation) n’est jamais enregistré.</div></div></div>';
   } else {
     h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:12px">'+_lxAudKpi('Comptes clients',_lxAudN(c.total),'')+_lxAudKpi('Nouveaux sur la période',_lxAudN(c.nouveaux),c.nouveaux_prec!=null?'période précédente : '+_lxAudN(c.nouveaux_prec):'')+_lxAudKpi('Actifs sur 30 jours',_lxAudN(c.actifs_30j),'connectés en 30 jours')+'</div>';
@@ -7228,7 +7239,7 @@ function lxAudProvenance(d){ var t=Number(d.vues)||0; if(!t) return '';
   var a=(d.appareils||[]).map(function(x){return (x.appareil==='mobile'?'mobile ':'ordinateur ')+_lxAudPct(x.vues,t)+' %';}).join(' · ');
   return '<div style="font-size:12px;color:var(--text3);margin-top:8px">Provenance : '+s+'<br>Appareil : '+saEsc(a)+'</div>'; }
 function lxAudVilles(v){ if(!v||!v.length) return '<div style="font-size:12px;color:var(--text3)">Pas encore de données.</div>';
-  return _lxTable(['Ville','Recherches','Établ. Luxyra'],v.map(function(x){ var n=Number(x.etablissements)||0; return [saEsc(x.ville),_lxAudN(x.nb)+(x.sans_resultat?' <span style="font-size:12px;color:var(--text3)">('+_lxAudN(x.sans_resultat)+' sans résultat)</span>':''),n+(n===0?' <span style="display:inline-block;font-size:12px;padding:2px 7px;border-radius:10px;background:rgba(239,83,80,.15);color:var(--red);margin-left:4px">à démarcher</span>':'')]; })); }
+  return _lxTable(['Ville','Recherches','Établ. Luxyra'],v.map(function(x){ var n=Number(x.etablissements)||0; return [saEsc(x.ville),_lxAudN(x.nb)+(x.sans_resultat?' <span style="font-size:12px;color:var(--text3)">('+_lxAudN(x.sans_resultat)+' sans résultat)</span>':''),n+(n===0?' <span style="display:inline-block;font-size:12px;padding:2px 7px;background:rgba(239,83,80,.15);color:var(--red);margin-left:4px">à démarcher</span>':'')]; })); }
 async function lxAudClientsCharger(silencieux){
   var A=window._lxAud; var cle=(A.q||'')+'|'+A.page;
   if(A._lcEnCours && A._lcCle===cle) return silencieux?A._lcEnCours:A._lcEnCours.then(function(){ var z=document.getElementById('audListeCorps'); if(z) z.innerHTML=lxAudListeCorps(); }); // 03/11 : pas de double chargement de la même liste
@@ -7348,7 +7359,7 @@ async function lxVersionControler(){
   try{
     var r=await lxBorner(fetch(location.pathname,{cache:"no-store",credentials:"same-origin"}),15000,null); if(!r||!r.ok) return;
     var m=/admin\/admin\.js\?v=([\w.-]+)/.exec(await r.text()); if(!m||m[1]===ici||document.getElementById("lxVersion")) return;
-    var d=document.createElement("div"); d.id="lxVersion"; d.setAttribute("role","status"); d.style.cssText="position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:10030;width:min(460px,calc(100vw - 24px));box-sizing:border-box;background:var(--bg2);border:1px solid var(--gold);border-radius:12px;padding:12px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;box-shadow:0 8px 30px rgba(0,0,0,.5)";
+    var d=document.createElement("div"); d.id="lxVersion"; d.setAttribute("role","status"); d.style.cssText="position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:10030;width:min(460px,calc(100vw - 24px));box-sizing:border-box;background:var(--bg2);border:1px solid var(--gold);padding:12px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;box-shadow:0 8px 30px rgba(0,0,0,.5)";
     d.innerHTML='<div style="flex:1 1 200px;font-size:14px">Une version plus récente du panneau est disponible.</div><button type="button" class="tb-btn primary" data-lx-click="lxRecharger()">Recharger</button><button type="button" class="tb-btn" data-lx-click="lxRetirerId(\'lxVersion\')">Plus tard</button>'; document.body.appendChild(d);
   }catch(e){}
 }
