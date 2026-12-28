@@ -3329,10 +3329,10 @@ function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHeal
         +'<td style="padding:8px 12px"><span style="padding:2px 8px;border-radius:6px;background:'+sevBg+';color:'+sevColor+';font-size:12px;font-weight:800">'+_esc(lxCodeLib(g.category))+'</span>'+statusBadge+'</td>'
         +'<td style="text-align:center;padding:8px 12px;color:'+sevColor+';font-weight:800">'+_esc(g.nb_occurrences)+'</td>'
         +'<td style="text-align:center;padding:8px 12px;color:var(--text3)">'+_esc(g.salons_count||0)+'</td>'
-        +'<td style="padding:8px 12px;color:var(--text2);font-family:var(--code);font-size:12px;max-width:400px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+_esc(g.msg||'')+'">'+_esc(msgShort)+'</td>'
+        +'<td style="padding:8px 12px;color:var(--text2);font-family:var(--code);font-size:12px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+_esc(g.msg||'')+'">'+_esc(msgShort)+'</td>'
         +'<td style="text-align:right;padding:8px 12px;color:var(--text3);font-size:12px;white-space:nowrap">'+_esc(firstShort)+'</td>'
         +'<td style="text-align:right;padding:8px 12px;color:var(--text3);font-size:12px;white-space:nowrap">'+_esc(lastShort)+'</td>'
-        +'<td style="text-align:center;padding:8px 12px;white-space:nowrap" data-lx-click="event.stopPropagation()"><button class="tb-btn" data-lx-click="lxSnoozeSignature(\''+sigEscaped+'\', 7)" title="Ignorer cette erreur pendant 7 jours">Ignorer 7 jours</button></td>'
+        +'<td style="text-align:center;padding:8px 12px;white-space:nowrap" data-lx-click="event.stopPropagation()"><button class="tb-btn" data-lx-click="lxSnoozeSignature(\''+sigEscaped+'\', 7)" title="Ignorer cette erreur pendant 7 jours">Ignorer</button></td>'
         +'</tr>';
     });
     h+='</tbody></table></div>';
