@@ -2960,7 +2960,7 @@ function _lxExpliquerErreur(msg, source, t){
   if(/sms/i.test(m)) return R('surveiller','Un SMS n’est peut-être pas parti','L’envoi d’un SMS a échoué.','Prévenez Claude si cela se répète.');
   if(/^\s*\{?.{0,12}\[ALERT\]/.test(m) && !/TypeError|ReferenceError|is not a function/i.test(m)) return R('info','Message affiché à un utilisateur','Simple avertissement montré dans l\'appli (pas une panne).','Rien à faire.');
   if(/TypeError|ReferenceError|is not a function|undefined|null/i.test(m)) return R('surveiller','Un bouton n’a pas répondu','Un bouton ou un écran a rencontré un problème.','Prévenez Claude si cela se répète ou si quelqu\'un s\'en plaint.');
-  return R('surveiller','Un problème technique','Ce message n’est pas encore traduit. Le texte d’origine est dans le détail à transmettre.','Prévenez Claude si cela se répète.');
+  return R('surveiller','Un problème technique','Ce message n’est pas encore traduit. Le texte d’origine est plus bas, dans « Pour le dépannage ».','Prévenez Claude si cela se répète.');
 }
 function _lxMonitoringEnClair(serverErrs, publicErrs, recent, incomplet){
   var since=Date.now()-86400000, items=[];
@@ -3192,7 +3192,7 @@ function clotEntete(){
   if(t) t.textContent=Z.err||Z.total==null?'':lxPl(Z.total,'clôture')+' '+lxMot(Z.total,{reel:'réelle',test:'de test',all:'au total'}[m],{reel:'réelles',test:'de test',all:'au total'}[m])+(n?', selon vos filtres':'');
   if(p) p.innerHTML=[['reel','Réelles ('+lxNb(clotSomme(clotDuMode('reel'),'nb'))+')'],['test','Test ('+lxNb(clotSomme(clotDuMode('test'),'nb'))+')'],['all','Toutes']].map(function(x){ return '<button type="button" class="tb-btn'+(m===x[0]?' primary':'')+'" aria-pressed="'+(m===x[0])+'" data-lx-click="lxClotMode(\''+x[0]+'\')">'+x[1]+'</button>'; }).join('')
     +'<button type="button" class="tb-btn'+(window._clotPer==='jour'?' primary':'')+'" aria-pressed="'+(window._clotPer==='jour')+'" data-lx-click="lxClotJour()">Aujourd’hui seulement</button><button type="button" class="tb-btn" data-lx-click="lxClotRelire()">'+lxIc('relire')+'Actualiser</button>';
-  if(b){ b.textContent=lxPl(n,'filtre actif'); b.hidden=!n; } if(e) e.hidden=!n; if(s&&s.value!==(window._clotSalon||'')) s.value=window._clotSalon||''; if(per) per.value=window._clotPer||'tout';
+  if(b){ b.textContent=lxPl(n,'filtre actif'); b.hidden=!n; } if(e) e.hidden=!n; var tt=document.getElementById('pgT-clot'); if(tt) tt.textContent=n?'Clôtures correspondant aux filtres':'Toutes les clôtures'; if(s&&s.value!==(window._clotSalon||'')) s.value=window._clotSalon||''; if(per) per.value=window._clotPer||'tout';
   ['clotDuL','clotAuL'].forEach(function(i){ var x=document.getElementById(i); if(x) x.hidden=window._clotPer!=='dates'; }); var ec=document.getElementById('clotEc'); if(ec) ec.checked=!!window._clotEc;
 }
 function rClotures(){
@@ -3202,7 +3202,7 @@ function rClotures(){
     +'<label class="lx-ch">Établissement<select id="clotSal" data-lx-change="lxClotSalon(this.value)"><option value="">Tous les établissements</option>'+SALONS.map(function(x){ return '<option value="'+saEsc(x.id)+'"'+(window._clotSalon===x.id?' selected':'')+'>'+saEsc(x.nom)+'</option>'; }).join('')+'</select></label>'
     +'<label class="lx-ch">Période<select id="clotPer" data-lx-change="lxClotPeriode(this.value)">'+CLOT_PERIODES.map(function(p){ return '<option value="'+p[0]+'"'+((window._clotPer||'tout')===p[0]?' selected':'')+'>'+p[1]+'</option>'; }).join('')+'</select></label>'
     +'<label class="lx-ch" id="clotDuL" hidden>Du<input type="date" value="'+saEsc(window._clotDu||'')+'" data-lx-change="lxClotDate(\'du\',this.value)"></label><label class="lx-ch" id="clotAuL" hidden>Au<input type="date" value="'+saEsc(window._clotAu||'')+'" data-lx-change="lxClotDate(\'au\',this.value)"></label>'
-    +'<label class="z-ec"><input type="checkbox" id="clotEc"'+(window._clotEc?' checked':'')+' data-lx-change="lxClotEcarts(this.checked)"> Écarts de caisse seulement</label><button type="button" class="lx-lien" id="clotRaz" data-lx-click="lxClotEffacer()" hidden>Effacer les filtres</button></div></details>'
+    +'<label class="z-ec"><input type="checkbox" id="clotEc"'+(window._clotEc?' checked':'')+' data-lx-change="lxClotEcarts(this.checked)"> Écarts de caisse seulement</label><button type="button" class="lx-lien" id="clotRaz" style="min-height:44px" data-lx-click="lxClotEffacer()" hidden>Effacer les filtres</button></div></details>'
     +'<div id="clotRes" data-pg-zone="clot">'+(clotAJour()?clotResultats():'<div style="padding:20px;color:var(--text3)">Chargement…</div>')+'</div>';
 }
 function clotResultats(){
@@ -3215,7 +3215,7 @@ function clotResultats(){
   if(T){ var P={}; T.forEach(function(z){ var o=P[z.salon_id]||(P[z.salon_id]={n:0,ca:0,der:null,ec:0}); o.n+=Number(z.nb)||0; o.ca+=Number(z.ca)||0; if(!o.der||String(z.derniere)>String(o.der)) o.der=z.derniere; o.ec+=Number(z.ecarts)||0; });
     h+='<div class="card"><h3>Par établissement</h3><div style="overflow-x:auto"><table><tr><th>Établissement</th><th>Clôtures</th><th>Chiffre d’affaires TTC</th><th>Dernière</th><th>Écarts</th></tr>'
       +Object.keys(P).sort(function(a,b){ return P[b].ca-P[a].ca; }).map(function(i){ var o=P[i], sa=gSalon(i); return '<tr><td><button type="button" class="lx-lien nom" title="Voir les clôtures de cet établissement" data-lx-click="lxClotSalon(\''+saJs(i)+'\')">'+saEsc(sa?sa.nom:'?')+'</button></td><td>'+lxNb(o.n)+'</td><td style="color:var(--gold)">'+fmtM(o.ca)+'</td><td>'+fmtD(o.der)+'</td><td style="color:var(--'+(o.ec?'red':'text3')+')">'+(o.ec||'—')+'</td></tr>'; }).join('')+'</table></div></div>'; }
-  h+='<div class="lx-t2" id="pgT-clot">Toutes les clôtures</div><div class="table-wrap"><table><tr><th>Date</th><th>N°</th><th>Établissement</th><th>Caisse</th><th>Chiffre d’affaires TTC</th><th>Dont HT</th><th>Tickets</th><th>Annulations</th><th>Écart de caisse</th><th>Empreinte</th></tr><tbody>';
+  h+='<div class="lx-t2" id="pgT-clot">'+(clotActifs()?'Clôtures correspondant aux filtres':'Toutes les clôtures')+'</div><div class="table-wrap"><table><tr><th>Date</th><th>N°</th><th>Établissement</th><th>Caisse</th><th>Chiffre d’affaires TTC</th><th>Dont HT</th><th>Tickets</th><th>Annulations</th><th>Écart de caisse</th><th>Empreinte</th></tr><tbody>';
   Z.lignes.forEach(function(z){ var sa=gSalon(z.salon_id), e=Number(z.ecart_caisse||0);
     h+='<tr><td>'+fmtD(z.date_cloture)+'</td><td>'+saEsc(z.num||'?')+'</td><td>'+saEsc(sa?sa.nom:'?')+'</td><td>'+(clotEstTest(z)?'<span class="badge badge-orange">test</span>':'<span class="badge badge-green">réelle</span>')+(z.mode_caisse?'':'<div class="lx-mini">déduit</div>')+'</td>'
       +'<td style="color:var(--gold)">'+fmtM(z.total_ca||0)+'</td><td style="color:var(--text3)">'+fmtM(z.total_ht||0)+'</td><td>'+saEsc(z.nb_tickets||0)+'</td><td>'+saEsc(z.nb_annulations||0)+'</td>'
@@ -3646,20 +3646,22 @@ async function mgEnvoyer(){
 }
 async function mgLancer(M,L,sujet,sans,des){
   var ok=0, ko=0, koN=[], okN=[], okI=[], koI=[];
+  // 29/12/2026 (contre-vérification, M1) : type et contenu figés avant le premier envoi ; la fenêtre ne peut plus être modifiée pendant l'envoi
+  var com=!!M.com, C=L.map(function(s){ return mgCourrier(s,false); }), dlg=document.getElementById('lxMg'); if(dlg) dlg.inert=true;
   window._GRP={titre:"Envoi des e-mails",fait:0,total:L.length,centre:true}; asGroupeAvance(0);
   try{
     // trace dès le départ : si la page est fermée en cours d'envoi, la liste des destinataires prévus reste au journal (n° 30 et 70)
-    await lxJournal("EMAIL_GROUPE_DEBUT",{cible:"salons:"+L.length,details:{sujet:sujet,type:M.com?"commercial":"information"},apres:{destinataires:L.map(function(x){return x.id;})}});
-    for(var i=0;i<L.length&&!window._GRP.arret;i++){ var s=L[i], c=mgCourrier(s,false), env; asGroupeAvance(i);
-      env=M.com?await emEnvoyerUn({salon_id:s.id,subject:c.sujet,htmlContent:c.html,textContent:c.texte},MG_ROUTE):await emEnvoyerUn({to:s.email.trim(),toName:s.nom,salonName:"Luxyra",salonEmail:"support@luxyra.fr",subject:c.sujet,htmlContent:c.html,textContent:c.texte});
+    await lxJournal("EMAIL_GROUPE_DEBUT",{cible:"salons:"+L.length,details:{sujet:sujet,type:com?"commercial":"information"},apres:{destinataires:L.map(function(x){return x.id;})}});
+    for(var i=0;i<L.length&&!window._GRP.arret;i++){ var s=L[i], c=C[i], env; asGroupeAvance(i);
+      env=com?await emEnvoyerUn({salon_id:s.id,subject:c.sujet,htmlContent:c.html,textContent:c.texte},MG_ROUTE):await emEnvoyerUn({to:s.email.trim(),toName:s.nom,salonName:"Luxyra",salonEmail:"support@luxyra.fr",subject:c.sujet,htmlContent:c.html,textContent:c.texte});
       if(env.ok){ ok++; okI.push(s.id); okN.push(s.nom||s.id); } else { ko++; koI.push(s.id); koN.push((s.nom||s.id)+" ("+env.raison+")"); }
       // 26/12/2026 (revue, n° 10) : l'historique ne dit « e-mail » que si l'envoi a été accepté
       try{ await _sb.from("admin_notes_salons").insert({salon_id:s.id,type:env.ok?"email":"autre",note:(env.ok?"Email groupé : ":"E-mail NON envoyé ("+env.raison+") : ")+c.sujet,auteur:"admin"}); }catch(e){}
       if(i<L.length-1&&!window._GRP.arret) await new Promise(function(r){setTimeout(r,3200);}); // 19 envois par minute au plus
     }
-  } finally { window._GRP=null; asGroupeAvance(0); }
+  } finally { window._GRP=null; asGroupeAvance(0); if(dlg) dlg.inert=false; }
   var nonT=L.slice(ok+ko); // arrêté avant la fin
-  await lxJournal("EMAIL_GROUPE",{cible:"salons:"+L.length,details:{sujet:sujet,type:M.com?"commercial":"information",envoyes:ok,echecs:ko,arretes:nonT.length,sans_adresse:sans.length,desinscrits:des.length,salons:okN.slice(0,50),non_envoyes:koN.slice(0,30)},apres:{envoyes:okI,non_envoyes:koI.concat(nonT.map(function(x){return x.id;}))}}); // 27/12/2026 (M2) : « salons » = réellement envoyés
+  await lxJournal("EMAIL_GROUPE",{cible:"salons:"+L.length,details:{sujet:sujet,type:com?"commercial":"information",envoyes:ok,echecs:ko,arretes:nonT.length,sans_adresse:sans.length,desinscrits:des.length,salons:okN.slice(0,50),non_envoyes:koN.slice(0,30)},apres:{envoyes:okI,non_envoyes:koI.concat(nonT.map(function(x){return x.id;}))}}); // 27/12/2026 (M2) : « salons » = réellement envoyés
   if(ok&&MG===M) mgRetirer(); // rien n'est parti : la fenêtre et le message restent
   await lxAlert(lxPl(ok,"e-mail envoyé","e-mails envoyés")+"."+(ko?"\n\nNon "+lxMot(ko,"envoyé")+" ("+ko+") : "+koN.slice(0,30).join(", ").replace(/ par le serveur/g,"")+(koN.length>30?"…":"")+".":"")+(nonT.length?"\n\nEnvoi arrêté : "+lxPl(nonT.length,"établissement non traité","établissements non traités")+" : "+nonT.slice(0,30).map(function(x){return x.nom||x.id;}).join(", ")+(nonT.length>30?"…":"")+".":"")+(ok?"\n\nL’envoi est noté au journal et dans le suivi de chaque établissement.":""),{titre:nonT.length?"Envoi arrêté":ok?"Envoi terminé":"Aucun e-mail envoyé"});
 }
@@ -4020,7 +4022,7 @@ async function lxFermerSalon(id){
   var word=(await lxSaisie("Pour confirmer, tapez exactement le nom de l'établissement :\n\n"+s.nom));
   if(word!==s.nom){ (await lxAlert("Nom incorrect, fermeture annulée.")); return; }
   // 29/12/2026 (lot 4, n° 72) : sans réponse de la base, on ne sait pas : jamais « rien n'a été modifié »
-  var r; try{ r=await _sb.rpc("admin_fermer_salon",{p_salon:id,p_motif:motif.trim(),p_operateur:null}); }catch(e){ r={error:{message:String(e&&e.message||e)}}; }
+  var r; try{ r=await lxBorner(_sb.rpc("admin_fermer_salon",{p_salon:id,p_motif:motif.trim(),p_operateur:null}),45000,{error:{message:"sans réponse après 45 secondes"}}); }catch(e){ r={error:{message:String(e&&e.message||e)}}; }
   if(r.error&&!r.error.code||!r.error&&!r.data){ console.warn("[fermeture]",r.error&&r.error.message); closeDetail(); await lxAlert("Résultat inconnu : la réponse n’est pas arrivée. L’établissement a peut-être été fermé.\n\nVérifiez votre connexion, rouvrez la fiche de « "+s.nom+" » et regardez son statut avant de recommencer.",{titre:"Fermeture à vérifier"}); await loadData(); render(); return; }
   if(r.error){ (await lxAlert(""+r.error.message+"\n\nRien n'a été modifié.")); return; }
   var d=r.data||{};
@@ -6593,7 +6595,7 @@ var GC_ACTIONS=["OFFER_MONTHS","STRIPE_REMISE","STRIPE_REMISE_RETIREE","PLAN_OFF
 function gcMoisPlus(j,n){ var d=new Date(j+"T12:00:00Z"), x=d.getUTCDate(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth()+n); d.setUTCDate(Math.min(x,new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate())); return d.toISOString().slice(0,10); }
 // L : lignes du journal, de la plus récente à la plus ancienne ; st : {remises:[…]} lu chez Stripe, ou null
 function gcLire(s,L,st){
-  var auj=lxJourParis(), R=[], suiteR=null, suiteP=null, essaiVu=false, stLu=false;
+  var auj=lxJourParis(), R=[], suiteR=null, suiteP=null, essaiVu=false, stLu=false, moisVu=false;
   L.forEach(function(x){
     var d=String(x.details||""), le=lxJourParis(x.timestamp_action), a=x.action, m, o={le:le,fin:null,finTxt:"",motif:"",etat:"fini",etatTxt:"Terminé"}, encours=function(){ o.etat="cours"; o.etatTxt="En cours"; };
     if(a==="STRIPE_REMISE_RETIREE"){ suiteR=suiteR||"Retirée le "+fmtD(le); return; }
@@ -6604,15 +6606,15 @@ function gcLire(s,L,st){
       o.valeur=m[1].replace(".",",")+"\u00a0"+m[2]; o.motif=m[3]||""; o.detail=o.valeur+(m[4]==="once"?" sur une facture":m[4]==="forever"?" sans limite de durée":" pendant "+m[5]+" mois");
       if(m[4]==="repeating") o.fin=gcMoisPlus(le,Number(m[5])); o.finTxt=m[4]==="once"?"Une facture":m[4]==="forever"?"Sans limite":"";
       if(suiteR) o.etatTxt=suiteR;
-      else if(st&&!stLu){ stLu=true; if((st.remises||[]).length){ encours(); if(st.remises[0].fin) o.fin=String(st.remises[0].fin).slice(0,10); } }
+      else if(st&&!stLu){ stLu=true; if((st.remises||[]).length){ var nj=d.slice(0,d.search(/ \((once|repeating|forever)/)).trim(), ns=String(st.remises[0].nom||"").trim(); if(ns&&ns===nj){ encours(); if(st.remises[0].fin) o.fin=String(st.remises[0].fin).slice(0,10); } else { o.etat="flou"; o.etatTxt="À vérifier"; } } } // une autre remise chez Stripe : celle du journal n'est pas dite « en cours »
       else if(m[4]==="forever"||(o.fin&&o.fin>=auj)) encours();
-      else if(m[4]==="once"){ if(le>=lxJourPlus(auj,-31)) encours(); else { o.etat="flou"; o.etatTxt="À vérifier"; } } // seul Stripe sait si la facture est passée
+      else if(m[4]==="once"){ o.etat="flou"; o.etatTxt="À vérifier"; } // seul Stripe sait si la facture est passée
       suiteR="Remplacée"; R.push(o); return;
     }
-    if(a==="OFFER_MONTHS"){ o.geste="Mois offerts"; o.type="mois"; m=/\+(\d+) mois/.exec(d); var f=/(\d{4}-\d\d-\d\d)/.exec(d); if(m&&m[1]==="1") o.geste="Mois offert"; o.valeur=m?m[1]+"\u00a0mois":""; o.detail=m?o.valeur+", facture repoussée":lxDetailLib(d,a); o.fin=f?f[1]:null; if(o.fin&&o.fin>auj) encours(); R.push(o); return; }
+    if(a==="OFFER_MONTHS"){ o.geste="Mois offerts"; o.type="mois"; m=/\+(\d+) mois/.exec(d); var f=/(\d{4}-\d\d-\d\d)/.exec(d); if(m&&m[1]==="1") o.geste="Mois offert"; o.valeur=m?m[1]+"\u00a0mois":""; o.detail=m?o.valeur+", facture repoussée":lxDetailLib(d,a); o.fin=f?f[1]:null; if(o.fin&&o.fin>auj){ if(moisVu) o.etatTxt="Prolongé ensuite"; else if(s.stripeSub&&s.status!=="cancelled"&&!s.fermeLe) encours(); else { o.etat="flou"; o.etatTxt="À vérifier"; } } moisVu=true; R.push(o); return; }
     if(a==="PLAN_OFFERT"){
       o.geste="Plan offert"; o.type="plan"; m=/^(pro|essential)\b(?: jusqu'au (\d{4}-\d\d-\d\d))?/.exec(d); o.valeur=m?(m[1]==="pro"?"Pro":"Essentiel"):""; o.fin=m&&m[2]||null; o.finTxt=m&&!m[2]?"Sans limite":""; o.detail=m?"Forfait "+o.valeur+(m[2]?"":", sans limite de durée"):lxDetailLib(d,a);
-      if(suiteP) o.etatTxt=suiteP; else if(lxOffreEnCours(s)) encours(); suiteP="Remplacé"; R.push(o); return; }
+      if(suiteP) o.etatTxt=suiteP; else if(lxOffreEnCours(s)){ encours(); o.fin=s.freeUntil?String(s.freeUntil).slice(0,10):null; o.finTxt=s.freeUntil?"":"Sans limite"; } suiteP="Remplacé"; R.push(o); return; } // offre en cours : la date est celle de la fiche
     o.geste="Essai prolongé"; o.type="essai"; m=/\+ ?(\d+) j/.exec(d); o.valeur=m?m[1]:""; o.detail=m?lxPl(Number(m[1]),"jour")+" de plus":lxDetailLib(d,a)||"—";
     if(x.apres&&x.apres.trial_end) o.fin=lxJourParis(x.apres.trial_end); else if(!essaiVu&&s.status==="trial"&&s.trialEnd) o.fin=lxJourParis(s.trialEnd);
     if(s.status==="trial"&&o.fin&&o.fin>=auj){ if(essaiVu) o.etatTxt="Prolongé ensuite"; else encours(); } essaiVu=true; R.push(o);
@@ -6621,7 +6623,7 @@ function gcLire(s,L,st){
 }
 function gcEnCours(s,R,st){
   var C=R.filter(function(o){ return o.etat==="cours"; }), T=C.map(function(o){ var j=o.fin?" jusqu’au "+fmtD(o.fin):"";
-    return o.type==="remise"?"remise de "+(o.valeur||"montant non lu")+(j||(o.finTxt==="Une facture"?" sur une facture":" sans limite de durée")):o.type==="mois"?o.valeur+" "+(o.valeur.charAt(0)==="1"&&o.valeur.length===5?"offert":"offerts")+", prochaine facture le "+fmtD(o.fin):o.type==="plan"?"forfait "+(o.valeur||"")+" offert"+(j||" sans limite de durée"):"essai prolongé"+j; });
+    return o.type==="remise"?"remise de "+(o.valeur||"montant non lu")+(j||(o.finTxt==="Une facture"?" sur une facture":" sans limite de durée")):o.type==="mois"?o.valeur+" "+(/^1\D/.test(o.valeur)?"offert":"offerts")+", prochaine facture le "+fmtD(o.fin):o.type==="plan"?"forfait "+(o.valeur||"")+" offert"+(s.freeUntil?" jusqu’au "+fmtD(s.freeUntil):" sans limite de durée"):"essai prolongé"+j; });
   if(lxOffreEnCours(s)&&!C.some(function(o){ return o.type==="plan"; })) T.push("forfait "+(s.plan==="pro"?"Pro":"Essentiel")+" offert"+(s.freeUntil?" jusqu’au "+fmtD(s.freeUntil):" sans limite de durée")); // accordé avant la tenue du journal
   if(st&&(st.remises||[]).length&&!C.some(function(o){ return o.type==="remise"; })) T.push("remise « "+st.remises[0].nom+" »"+(st.remises[0].fin?" jusqu’au "+fmtD(st.remises[0].fin):""));
   return T;
@@ -6645,13 +6647,13 @@ async function gcCharger(id){
 function gcMaj(id){
   var s=gSalon(id), G=window._GC[id]||{}, z=document.getElementById("gcLog-"+id); if(!s||!z) return;
   var st=G.stripe||null, R=gcLire(s,G.log||[],st), T=gcEnCours(s,R,st), i=document.getElementById("gcInfo-"+id), rem=R.filter(function(o){ return o.type==="remise"&&o.etat==="cours"; })[0], reste=st?(st.remises||[]).length>0:!!rem;
-  if(i&&G.log) i.innerHTML='<div class="lx-info gc-i'+(T.length?' ok':'')+'">'+(T.length?'<b>'+lxPl(T.length,"geste")+' en cours :</b> '+saEsc(T.join(" ; "))+'. '+(reste?'Une nouvelle remise remplacerait l’actuelle ; un autre geste s’y ajouterait.':'Un nouveau geste s’y ajouterait.'):'Aucun geste en cours.')+'</div>';
+  if(i&&G.log) i.innerHTML='<div class="lx-info gc-i'+(T.length?' ok':'')+'">'+(T.length?'<b>'+lxPl(T.length,"geste")+' en cours :</b> '+saEsc(T.join(" ; "))+'. '+(reste?'Une nouvelle remise remplacerait l’actuelle ; un autre geste s’y ajouterait.':'Un nouveau geste s’y ajouterait.'):(s.stripeSub&&!st?'Aucun geste en cours au journal des actions.':'Aucun geste en cours.'))+'</div>';
   if(s.stripeSub){ var e=document.getElementById("gcRem-"+id), b=document.getElementById("gcRet-"+id);
     if(e) e.innerHTML=(reste?'<span class="badge badge-green">En cours</span> '+saEsc(rem?rem.valeur+(rem.fin?" jusqu’au "+fmtD(rem.fin):rem.finTxt==="Une facture"?" sur une facture":" sans limite de durée"):st.remises[0].nom+(st.remises[0].fin?" jusqu’au "+fmtD(st.remises[0].fin):"")):st?'<span class="lx-mini">Aucune remise en cours chez Stripe.</span>':'')+(st?'':'<div><button type="button" class="lx-lien" data-lx-click="saChargerSalon(\''+saJs(id)+'\')">Vérifier chez Stripe</button></div>');
     if(b) b.innerHTML=reste?'<button type="button" class="dp-btn" data-lx-click="lxSaAction(\''+saJs(id)+'\',\'retirer_coupon\',\'Retirer la remise de cet établissement ?\')">Retirer la remise</button>':''; }
   if(G.err){ z.innerHTML=lxErreurLecture("gestes déjà accordés à cet établissement","gcCharger('"+saJs(id)+"')",G.err); return; }
   z.innerHTML='<div class="gc-h"><b>Déjà accordé à cet établissement</b> <span class="lx-mini">'+(R.length?lxPl(R.length,"geste")+' au journal des actions':'')+'</span></div>'+(R.length?'<div class="table-wrap" style="margin:0"><table><tr><th>Accordé le</th><th>Geste</th><th>Détail</th><th>Prend fin le</th><th>Motif</th><th>État</th></tr>'
-    +R.map(function(o){ return '<tr><td>'+fmtD(o.le)+'</td><td><b>'+saEsc(o.geste)+'</b></td><td>'+saEsc(o.detail)+'</td><td>'+(o.fin?fmtD(o.fin):saEsc(o.finTxt||"—"))+'</td><td>'+saEsc(o.motif||"—")+'</td><td><span class="badge badge-'+({cours:"green",flou:"orange",fini:"gris"}[o.etat])+'">'+saEsc(o.etatTxt)+'</span></td></tr>'; }).join('')+'</table></div>':'<div class="lx-mini">Aucun geste noté au journal des actions.</div>');
+    +R.map(function(o){ return '<tr><td>'+(/^\d{4}-\d\d-\d\d$/.test(o.le)?fmtD(o.le):'—')+'</td><td><b>'+saEsc(o.geste)+'</b></td><td>'+saEsc(o.detail)+'</td><td>'+(/^\d{4}-\d\d-\d\d$/.test(o.fin||'')?fmtD(o.fin):saEsc(o.finTxt||"—"))+'</td><td>'+saEsc(o.motif||"—")+'</td><td><span class="badge badge-'+({cours:"green",flou:"orange",fini:"gris"}[o.etat])+'">'+saEsc(o.etatTxt)+'</span></td></tr>'; }).join('')+'</table></div>':'<div class="lx-mini">Aucun geste noté au journal des actions.</div>');
 }
 function saBlocSalon(s){
   if(!s.stripeSub&&!s.stripeCust&&!s.connectId) return '';
