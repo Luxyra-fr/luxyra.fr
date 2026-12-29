@@ -118,7 +118,6 @@ window.logAdminAction = logAdminAction;
 // ===== PUSH NOTIFICATIONS (Phase 3) =====
 var VAPID_PUBLIC_KEY="BAg80uDJxWmu1ltDdXbiQbAFEUXn4v5bfNRVbvT1jRh07y29Opxqksn8MeomA-3K-AhVwzxqVXM_UetPDpy2vaI";
 function _b64ToU8(b){b=(b+"=".repeat((4-b.length%4)%4)).replace(/-/g,"+").replace(/_/g,"/");var r=atob(b),a=new Uint8Array(r.length);for(var i=0;i<r.length;i++)a[i]=r.charCodeAt(i);return a;}
-function _abToB64(a){if(!a)return null;var b="",u=new Uint8Array(a);for(var i=0;i<u.length;i++)b+=String.fromCharCode(u[i]);return btoa(b).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");}
 async function lxPushSupported(){return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;}
 async function lxPushEnable(){
   if(window._lxPushEnCours) return false; // 31/10 : un double appui créait 2 abonnements en concurrence (lignes 57 et 58)
@@ -262,11 +261,6 @@ function lxPushNomAppareil(d){
   var e=String(d.endpoint||"");
   var t=/fcm\.googleapis\.com/.test(e)?"Chrome / Android":(/notify\.windows\.com/.test(e)?"Windows (Edge)":(/push\.apple\.com/.test(e)?"Apple (Safari / iPhone)":(/mozilla/.test(e)?"Firefox":"Appareil")));
   return saEsc(t)+' <span style="font-size:12px;color:var(--text3);font-family:var(--mono)">#'+saEsc(d.id)+'</span>';
-}
-async function lxPushNeedsBanner(){
-  if(!await lxPushSupported())return false;
-  if(Notification.permission!=="default")return false;
-  return true;
 }
 var curPage="tableau";window._currentTab="tableau";
 // Tarifs par défaut, écrasés au load par loadPlansFromConfig() qui lit app_config
@@ -1293,7 +1287,7 @@ function shortcutClick(url){
   if(p.filter==='unpaid'){ window._AF=Object.assign(asFiltresVides(), {statut:'past_due'}); }
   // 2026-10-15 : « non lus » filtre vraiment la boîte de réception (avant : variable _chatFiltre lue par personne)
   if(p.filter==='unread'){ window._chatNonLus=true; }
-  window._clotDate=(p.date==='today')?lxJourParis():null;
+  window._clotPer=(p.date==='today')?'jour':'tout';
   nav(p.tab||'tableau',p.sub||null);
 }
 
@@ -1636,7 +1630,6 @@ function rTableau(){
 // Posé par le raccourci « Support non lu » et la carte du tableau de bord. Le chat lui-même (CHAT_*, rChat,
 // loadChatConvs…) n'est pas modifié : on restreint seulement la liste qu'il affiche aux conversations qui avaient
 // des messages non lus au moment du clic (liste figée, pour ne pas perdre la conversation qu'on vient d'ouvrir).
-function lxChatAppliquerNonLus(){}  // 2026-10-15 : remplacé par le filtre « non lus » natif du nouveau chat
 function lxChatFiltreBandeau(){ if(window._chatNonLus){ window._chatNonLus=false; window.CHAT_FILTER='nonlus'; window.CHAT_VUE='boite'; } return ''; }
 
 // ===== LIVRAISON 2 — PAGES =====
@@ -1856,7 +1849,6 @@ function chatOuvrirTypes(){ var t=document.getElementById('chatInput'); if(!t) r
 function chatRenderHead(){ var el=document.getElementById('chatHead'); var c=chatConv(window.CHAT_ACTIVE); if(el&&c) el.innerHTML=chatHeadHtml(c); }
 function chatMode(note){ CHAT_NOTE_MODE=!!note; var i=document.getElementById('chatInput'); if(i) CHAT_DRAFT[window.CHAT_ACTIVE]=i.value; var col=document.getElementById('chatThreadCol'); if(col){ col.innerHTML=chatThreadColHtml(); loadChatThread(); var j=document.getElementById('chatInput'); if(j){ j.value=CHAT_DRAFT[window.CHAT_ACTIVE]||''; j.focus(); } chatRenderFichiers(); } }
 
-function selectSalonChat(sid){ window.CHAT_SALON_SEARCH=chatNomSalon(sid); render(); }
 async function chatMajConv(patch){
   var id=window.CHAT_ACTIVE; if(!id) return false;
   var r=await _sb.from('support_conversations').update(patch).eq('id',id).select('*');
@@ -1873,7 +1865,6 @@ async function chatChangerStatut(st){
   else chatRenderHead();
 }
 async function resolveChatConv(){ if(!window.CHAT_ACTIVE) return; await chatChangerStatut('resolved'); }
-async function reopenChatConv(){ if(!window.CHAT_ACTIVE) return; await chatChangerStatut('open'); }
 async function chatReactiverBot(){
   var c=chatConv(window.CHAT_ACTIVE); if(!c) return;
   if(!(await lxConfirm('L’assistant automatique répondra de nouveau aux prochains messages de cet établissement dans cette conversation.',{titre:'Réactiver l’assistant',ok:'Réactiver'}))) return;
@@ -2472,7 +2463,7 @@ async function emBasculer(on){
 }
 function emVueModeles(){
   var L=window._EM_MODELES||[];
-  var h='<div style="margin-bottom:10px"><button class="tb-btn primary" data-lx-click="emEditer(null)">+ Nouveau modèle</button> <span style="font-size:12px;color:var(--text3)">{nom} est remplacé par le nom de l’établissement, {prenom} par le prénom du gérant, dans « Envoyer un e-mail » (fiche ou sélection). L’e-mail part à la charte Luxyra : logo, objet en titre, signature « Alexandre » ajoutée. Mise en forme, une par ligne : « - » liste · « ! » encadré · « @ » pastille sous le titre · [Texte du bouton](https://…) · **gras**.</span></div>';
+  var h='<div style="margin-bottom:10px"><button class="tb-btn primary" data-lx-click="emEditer(null)">+ Nouveau modèle</button> <span style="font-size:12px;color:var(--text3)">{nom} est remplacé par le nom de l’établissement, {prenom} par le prénom du gérant, dans « Envoyer un e-mail » (fiche ou sélection). L’e-mail part à la charte Luxyra : logo, objet en titre, signature « Alexandre » ajoutée. Mise en forme, une par ligne : « - » liste · « ! » encadré · « @ » pastille sous le titre · [Texte du bouton](https://…) pour un bouton, repris dans les deux champs « Texte du bouton » et « Adresse du lien » · **gras**.</span></div>';
   L.forEach(function(m){ h+='<div class="card" style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+saEsc(m.nom)+'</b><span><button class="dp-btn" data-lx-click="emEditer('+saNum(m.id)+')">Modifier</button> <button class="dp-btn danger" data-lx-click="emSupprimer('+saNum(m.id)+')">🗑</button></span></div><div style="font-size:12px;color:var(--text2);margin-top:4px">Objet : '+saEsc(m.sujet)+'</div><div style="font-size:12px;color:var(--text3);white-space:pre-line;margin-top:4px;max-height:90px;overflow:hidden">'+saEsc(m.corps)+'</div></div>'; });
   return h||'<i>Aucun modèle</i>';
 }
@@ -2509,14 +2500,6 @@ function asBlocDemarrage(s){
   setTimeout(async function(){ var el=document.getElementById("asEmAuto-"+s.id); if(!el) return; var r=await _sb.from("salon_emails_auto").select("*").eq("salon_id",s.id).order("envoye_le"); el.innerHTML=(r.data||[]).length?'Relances reçues : '+(r.data||[]).map(function(x){return saEsc(EM_TYPES[x.type]||x.type)+' le '+new Date(x.envoye_le).toLocaleDateString("fr-FR")+(x.ouvert_le?' (ouvert)':' (non ouvert)');}).join(' · '):''; },20);
   return h;
 }
-async function emChoisirModele(){
-  var r=await _sb.from("admin_email_modeles").select("*").order("nom"); var L=r.data||[];
-  if(r.error&&!(await lxConfirm("Vos modèles d’e-mail n’ont pas pu être lus. Écrire le message librement ?",{titre:"Modèles non lus",ok:"Écrire librement"}))) return false;
-  if(!L.length) return null;
-  // 2026-10-31 (I8) : vrai choix au lieu d'un numéro à taper
-  var c=await lxChoix("Partir d'un modèle ?",[["__libre","Écrire librement"]].concat(L.map(function(m,i){return [i,m.nom];})),{titre:"Modèle d’e-mail"});
-  if(c===null) return false; if(c==="__libre") return null; return L[c]||null;
-}
 
 
 // ============================================================================
@@ -2533,16 +2516,10 @@ window._monitoringRefreshTimer = null;
 // Alexandre écrit depuis son téléphone ; la tâche automatique (toutes les 2 h, 6h-19h, PC allumé)
 // ou une session PC traite la file, répond ici et demande l'accord avant tout ce qui est sensible.
 function rClaude(){
-  var h='<div class="topbar"><h1>Claude <span>Demandes depuis le téléphone</span></h1></div>';
-  h+='<div style="max-width:820px">';
-  h+='<div style="background:var(--bg2);border:1px solid var(--border);padding:14px;margin-bottom:16px">';
-  h+='<div style="font-weight:700;color:var(--gold);margin-bottom:6px">Nouvelle demande</div>';
-  h+='<textarea id="lxCdTexte" rows="4" placeholder="Ex. : « Delphine dit que son ticket ne s\'imprime pas », « Il manque un bouton… », « Une erreur ce matin »…" style="width:100%"></textarea>';
-  h+='<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px">';
-  h+='<label style="min-height:44px;display:flex;gap:6px;align-items:center;font-size:14px"><input type="checkbox" id="lxCdUrg" style="width:auto"> Urgent</label>';
-  h+='<button class="btn gold" style="margin-left:auto" data-lx-click="lxCdEnvoyer()">Envoyer à Claude</button></div>';
-  h+='<div style="font-size:12px;color:var(--text3);margin-top:8px;line-height:1.5">Les demandes écrites ici sont reprises par Claude à sa prochaine session de travail. Pour une demande urgente, ouvrez une conversation avec Claude depuis votre téléphone. Tout ce qui touche la caisse, les données des établissements, les e-mails et SMS aux clients ou les paiements attend votre accord ici.</div>';
-  h+='</div>';
+  var h='<div class="topbar"><h1>Demandes à Claude <span>Signaler un problème ou demander une amélioration</span></h1></div><div style="max-width:820px"><div class="card"><h3>Nouvelle demande</h3>';
+  h+='<textarea id="lxCdTexte" rows="4" aria-label="Votre demande" placeholder="Ex. : « Delphine dit que son ticket ne s’imprime pas », « Il manque un bouton… », « Une erreur ce matin »…" style="width:100%"></textarea>';
+  h+='<div class="cl-b"><label><input type="checkbox" id="lxCdUrg"> Urgent</label><button type="button" class="btn gold" data-lx-click="lxCdEnvoyer()">Envoyer la demande</button></div>';
+  h+='<div class="lx-mini">Votre demande est traitée à la prochaine séance de travail. Si c’est urgent, écrivez directement à Claude depuis votre téléphone. Rien ne touche à la caisse, aux données des établissements, aux e-mails, aux SMS ou aux paiements sans votre accord ici.</div></div>';
   h+='<div id="lxCdListe" style="color:var(--text3)">Chargement…</div></div>';
   setTimeout(lxCdCharger,30);
   return h;
@@ -2555,40 +2532,34 @@ async function lxCdCharger(){
   var L=r.data||[]; try{ localStorage.setItem('lx_cd_vu', new Date().toISOString()); }catch(_){} lxCdBadge(L);
   if(!L.length){ box.innerHTML='<div style="padding:20px;text-align:center">Aucune demande pour l\'instant.</div>'; return; }
   window._lxCdOuvert=window._lxCdOuvert||{};
-  var lib={nouvelle:['En attente','var(--text2)'],en_cours:['En cours','var(--blue)'],attente_ok:['Attend votre accord','var(--orange)'],faite:['Fait','var(--green)'],refusee:['Non faisable','var(--red)'],annulee:['Annulée','var(--text2)']};
+  var lib={nouvelle:['En attente','var(--text2)'],en_cours:['En cours','var(--blue)'],attente_ok:['Attend votre accord','var(--orange)'],faite:['Fait','var(--green)'],refusee:['Refusée ou non réalisable','var(--red)'],annulee:['Annulée','var(--text2)']};
   var f=function(d){ return d? lxFmtParis(d,true) : ''; };
   var actives=L.filter(function(d){return ['nouvelle','en_cours','attente_ok'].indexOf(d.statut)>=0;});
+  actives.sort(function(a,b){ return (b.statut==='attente_ok')-(a.statut==='attente_ok'); }); // ce qui attend votre accord d'abord
   var finies=L.filter(function(d){return ['nouvelle','en_cours','attente_ok'].indexOf(d.statut)<0;});
-  var carte=function(d,plie){
-    var st=lib[d.statut]||[d.statut,'var(--text2)'];
-    var h='<div style="background:var(--bg2);border:1px solid var(--border);border-left:4px solid '+st[1]+';padding:'+(plie?'10px 12px':'12px')+';margin-bottom:8px">';
-    if(plie){
-      h+='<button type="button" class="lx-bloc-btn" style="display:flex;gap:8px;align-items:center;min-height:44px" data-lx-click="lxCdOuvrir('+saNum(d.id)+',true)"><span style="font-size:12px;font-weight:800;padding:2px 7px;background:var(--bg3);color:'+st[1]+';white-space:nowrap">'+saEsc(st[0])+'</span><span style="flex:1;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+_esc(d.texte)+'</span><span style="font-size:12px;color:var(--text3);white-space:nowrap">'+f(d.cree_le)+'</span></button></div>';
-      return h;
-    }
-    h+='<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><span style="font-size:12px;font-weight:800;padding:2px 8px;background:var(--bg3);color:'+st[1]+'">'+saEsc(st[0])+'</span>'+(d.urgence==='urgente'?'<span style="font-size:12px;color:var(--red);font-weight:700">Urgent</span>':'')+'<span style="font-size:12px;color:var(--text3);margin-left:auto">N° '+d.id+' · '+f(d.cree_le)+(window._lxCdOuvert[d.id]?' · <button type="button" class="lx-lien" data-lx-click="lxCdOuvrir('+saNum(d.id)+',false)">replier</button>':'')+'</span></div>';
-    h+='<div style="font-size:14px;white-space:pre-wrap;word-break:break-word">'+_esc(d.texte)+'</div>';
-    if(d.reponse){ h+='<div style="margin-top:10px;padding:10px;background:var(--bg3);font-size:14px;line-height:1.5;white-space:pre-wrap;word-break:break-word"><b style="color:var(--gold)">Claude</b> <span style="font-size:12px;color:var(--text3)">'+f(d.repondu_le)+(d.traite_par?' · '+_esc(d.traite_par):'')+'</span>\n'+_esc(d.reponse)+'</div>'; }
+  var carte=function(d,plie){ // mêmes informations qu'avant ; « traité par » reste au survol du nom
+    var st=lib[d.statut]||[d.statut,'var(--text2)'], etat='<span class="cl-s" style="color:'+st[1]+'">'+saEsc(st[0])+'</span>';
+    if(plie) return '<div class="cl-c cl-p" style="border-left-color:'+st[1]+'"><button type="button" class="lx-bloc-btn" data-lx-click="lxCdOuvrir('+saNum(d.id)+',true)">'+etat+'<span class="cl-x">'+_esc(d.texte)+'</span><span class="lx-mini">'+f(d.cree_le)+'</span></button></div>';
+    var h='<div class="cl-c" style="border-left-color:'+st[1]+'"><div class="cl-h">'+etat+(d.urgence==='urgente'?'<span style="font-size:12px;color:var(--red);font-weight:700">Urgent</span>':'')+'<span class="lx-mini" style="margin-left:auto">N° '+saNum(d.id)+' · '+f(d.cree_le)+'</span></div><div class="cl-m">'+_esc(d.texte)+'</div>';
+    if(d.reponse) h+='<div class="cl-r"><b style="color:var(--gold)"'+(d.traite_par?' title="Traité par : '+_esc(d.traite_par)+'"':'')+'>Claude</b> <span class="lx-mini">'+f(d.repondu_le)+'</span><div class="cl-m">'+_esc(d.reponse)+'</div></div>';
     if(d.statut==='attente_ok' && d.accord===null){
-      if(d.proposition) h+='<div style="margin-top:8px;padding:10px;border:1px dashed var(--orange);font-size:14px;white-space:pre-wrap;word-break:break-word"><b>Proposition :</b>\n'+_esc(d.proposition)+'</div>';
-      h+='<input id="lxCdCom'+d.id+'" placeholder="Commentaire (facultatif)" style="width:100%;margin-top:8px">';
-      h+='<div style="display:flex;gap:8px;margin-top:8px"><button class="btn gold" style="flex:1" data-lx-click="lxCdAccord('+saNum(d.id)+',true)">Donner mon accord</button><button class="btn ghost" style="flex:1" data-lx-click="lxCdAccord('+saNum(d.id)+',false)">Non</button></div>';
-    } else if(d.accord!==null && d.accord!==undefined){
-      h+='<div style="margin-top:6px;font-size:12px;color:var(--text3)">Votre réponse : '+(d.accord?'accord donné':'refus')+' · '+f(d.accord_le)+(d.commentaire_accord?' — '+_esc(d.commentaire_accord):'')+'</div>';
-    }
-    if(d.statut==='nouvelle') h+='<div style="margin-top:8px"><button class="btn ghost" data-lx-click="lxCdAnnuler('+saNum(d.id)+')">Annuler la demande</button></div>';
+      if(d.proposition) h+='<div class="cl-pr"><b>Ce que Claude propose</b><div class="cl-m">'+_esc(d.proposition)+'</div></div>';
+      h+='<input id="lxCdCom'+saNum(d.id)+'" aria-label="Commentaire" placeholder="Commentaire (facultatif)" style="width:100%;margin-top:8px"><div class="cl-d"><button type="button" class="btn gold" data-lx-click="lxCdAccord('+saNum(d.id)+',true)">Donner mon accord</button><button type="button" class="btn" data-lx-click="lxCdAccord('+saNum(d.id)+',false)">Refuser</button></div>';
+    } else if(d.accord!==null && d.accord!==undefined) h+='<div class="lx-mini" style="margin-top:6px">Votre réponse : '+(d.accord?'accord donné':'refus')+' · '+f(d.accord_le)+(d.commentaire_accord?' · '+_esc(d.commentaire_accord):'')+'</div>';
+    if(d.statut==='nouvelle') h+='<div style="margin-top:8px"><button type="button" class="btn" data-lx-click="lxCdAnnuler('+saNum(d.id)+')">Annuler la demande</button></div>';
+    if(window._lxCdOuvert[d.id]) h+='<div style="text-align:right"><button type="button" class="lx-lien" data-lx-click="lxCdOuvrir('+saNum(d.id)+',false)">Replier</button></div>';
     return h+'</div>';
   };
   var h='';
-  if(actives.length){ h+='<div style="font-size:12px;font-weight:700;color:var(--text2);margin:4px 0 8px">En cours ('+actives.length+')</div>'; actives.forEach(function(d){ h+=carte(d,false); }); }
+  if(actives.length){ h+='<div class="cl-g">En cours ('+actives.length+')</div>'; actives.forEach(function(d){ h+=carte(d,false); }); }
   if(finies.length){
-    h+='<div style="font-size:12px;font-weight:700;color:var(--text2);margin:14px 0 8px">Terminées ('+finies.length+') : touchez une ligne pour la lire</div>';
+    h+='<div class="cl-g">Terminées ('+finies.length+') <span class="lx-mini">Ouvrez une ligne pour la lire.</span></div>';
     var vu=lxCdVu();
     finies.slice(0,lim).forEach(function(d,i){
       var recente = i===0 && d.repondu_le && (Date.now()-new Date(d.repondu_le).getTime() < 86400000);
       h+=carte(d, !(window._lxCdOuvert[d.id] || recente));
     });
-    if(finies.length>lim) h+='<button class="btn ghost" style="width:100%;margin-top:4px" data-lx-click="lxCdPlus('+(lim+15)+')">Voir les plus anciennes ('+(finies.length-lim)+')</button>';
+    if(finies.length>lim) h+='<button type="button" class="btn" style="width:100%;margin-top:4px" data-lx-click="lxCdPlus('+(lim+15)+')">Voir les plus anciennes ('+(finies.length-lim)+')</button>';
   }
   box.innerHTML=h;
 }
@@ -2601,7 +2572,7 @@ async function lxCdEnvoyer(){
   if(r.error){ (await lxAlert('Envoi impossible : '+r.error.message)); return; }
   lxJournal('CLAUDE_DEMANDE',{cible:'claude_demandes',details:t.slice(0,300)});
   document.getElementById('lxCdTexte').value=''; document.getElementById('lxCdUrg').checked=false;
-  if(typeof toast==='function') toast('Demande envoyée à Claude'); lxCdCharger();
+  if(typeof toast==='function') toast('Demande envoyée'); lxCdCharger();
 }
 async function lxCdAccord(id,ok){
   var c=document.getElementById('lxCdCom'+id); var com=c?c.value.trim():'';
@@ -2623,11 +2594,10 @@ document.addEventListener('visibilitychange', function(){ if(!document.hidden) w
 function rMonitoring(){
   // 2026-10-31 (I6) : plus de notifications « locales » ici (doublon du push). Les alertes arrivent par les
   // notifications PUSH (Croissance & réglages › Réglages & notifications).
-  var h='<div class="topbar"><h1>Surveillance technique <span>Erreurs et état des services</span></h1><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="tb-btn" data-lx-click="rMonitoringRefresh()">'+lxIc('relire')+'Actualiser</button><button class="tb-btn" data-lx-click="nav(\'croissance\',\'reglages\')">Notifications</button></div></div>';
-  h+='<style>#monitoringContent td,#monitoringContent th{word-break:break-word}#monitoringContent pre,#monitoringContent code{white-space:pre-wrap;word-break:break-all}@media(max-width:700px){#monitoringContent{padding:8px 0!important}#monitoringContent [style*="grid-template-columns"]{grid-template-columns:1fr 1fr!important}}</style>';
+  var h='<div class="topbar"><h1>Surveillance technique <span>Ce qui fonctionne et ce qui demande votre attention</span></h1><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="tb-btn" data-lx-click="rMonitoringRefresh()">'+lxIc('relire')+'Actualiser</button><button class="tb-btn" data-lx-click="nav(\'croissance\',\'reglages\')">Notifications</button></div></div>';
   // 2026-10-15 : « À réparer » et NF525 ont chacun UNE page (Qualité & conformité) ; l'état des intégrations est
   // dans Croissance & réglages › Système (plus de doublons ici).
-  h+='<div style="font-size:12px;color:var(--text3)">Voir aussi : <button type="button" class="lx-lien" data-lx-click="nav(\'qualite\',\'areparer\')">À réparer</button> · <button type="button" class="lx-lien" data-lx-click="nav(\'qualite\',\'nf525\')">NF525</button> · <button type="button" class="lx-lien" data-lx-click="nav(\'croissance\',\'systeme\')">État des intégrations</button></div>';
+  h+='<div class="lx-mini">Voir aussi : <button type="button" class="lx-lien" data-lx-click="nav(\'qualite\',\'areparer\')">À réparer</button> · <button type="button" class="lx-lien" data-lx-click="nav(\'qualite\',\'nf525\')">NF525</button> · <button type="button" class="lx-lien" data-lx-click="nav(\'croissance\',\'systeme\')">État des services</button></div>';
   h+='<div id="monitoringContent" style="padding:12px 0"><div style="text-align:center;color:var(--text3);padding:40px">Chargement…</div></div>';
   setTimeout(rMonitoringRefresh, 50);
   // FIX 2026-05-18 : auto-open drilldown si ?open_signature=... dans l'URL
@@ -2686,7 +2656,7 @@ async function rMonitoringRefresh(){
   if(!container) return;
   try{ lxARCharger(true); }catch(_e){}
   try {
-    var [summary, recent, publicErrs, serverErrs, cronHealth, grouped, anomalies, quotas, slowQueries, topEndpoints, integrations, fixQueue] = await Promise.all([
+    var [summary, recent, publicErrs, serverErrs, cronHealth, grouped, anomalies, quotas, slowQueries, topEndpoints, fixQueue] = await Promise.all([
       _sb.rpc('admin_js_errors_summary'),
       _sb.rpc('admin_js_errors_recent', {p_limit: 100, p_salon_id: null}),
       _sb.from('js_errors_public').select('id, source, type, message, page, salon_slug, reported_at')
@@ -2699,12 +2669,11 @@ async function rMonitoringRefresh(){
       _sb.rpc('check_quotas'),
       _sb.rpc('admin_slow_queries', {p_min_ms: 200, p_limit: 15}),
       _sb.rpc('admin_top_failing_endpoints', {p_hours: 24, p_limit: 5}),
-      Promise.resolve({ data: [] }), // 2026-10-15 : intégrations affichées une seule fois (page Système)
       _sb.from('claude_fix_requests').select('id, signature, sample_message, salon_nom, requested_at, status, claude_notes, classification')
         .in('status', ['pending','in_progress']).order('requested_at', { ascending: false }).limit(20)
     ]);
-    if(summary.error) throw new Error('Résumé : '+summary.error.message);
-    if(recent.error) throw new Error('Erreurs récentes : '+recent.error.message);
+    if(summary.error) throw new Error('résumé : '+summary.error.message);
+    if(recent.error) throw new Error('problèmes récents : '+recent.error.message);
     var rowsS = summary.data || [];
     var rowsR = recent.data || [];
     var rowsP = publicErrs.error ? [] : (publicErrs.data || []);
@@ -2715,15 +2684,20 @@ async function rMonitoringRefresh(){
     var rowsQuotas = quotas.error ? [] : (quotas.data || []);
     var rowsSlowQ = slowQueries.error ? [] : (slowQueries.data || []);
     var rowsTopEp = (topEndpoints && !topEndpoints.error) ? (topEndpoints.data || []) : [];
-    var rowsIntegrations = (integrations && !integrations.error) ? (integrations.data || []) : [];
     var rowsFixQueue = (fixQueue && !fixQueue.error) ? (fixQueue.data || []) : [];
     // 26/12/2026 (revue, n° 14) : une lecture en échec est dite, jamais présentée comme « aucune erreur »
-    var lus = [[publicErrs,'pages publiques'],[serverErrs,'erreurs des services'],[cronHealth,'tâches automatiques'],[grouped,'erreurs regroupées'],[anomalies,'activité inhabituelle'],[quotas,'ressources surveillées'],[slowQueries,'requêtes lentes'],[topEndpoints,'adresses en erreur'],[fixQueue,'demandes de correction']];
+    var lus = [[publicErrs,'pages publiques'],[serverErrs,'problèmes des services'],[cronHealth,'tâches automatiques'],[grouped,'problèmes regroupés'],[anomalies,'activité inhabituelle'],[quotas,'ressources surveillées'],[slowQueries,'lenteurs'],[topEndpoints,'adresses touchées'],[fixQueue,'demandes de correction']];
     var echecs = {}; lus.forEach(function(x){ if(!x[0] || x[0].error) echecs[x[1]] = 1; });
-    container.innerHTML = _renderMonitoringHTML(rowsS, rowsR, rowsP, rowsServer, rowsCron, rowsGrouped, rowsAnomalies, rowsQuotas, rowsSlowQ, rowsTopEp, rowsIntegrations, rowsFixQueue, echecs);
+    if(!document.body.contains(container)) return;
+    // l'actualisation automatique garde ouverts les volets ouverts, et la place au clavier
+    var ouverts = {}, act = document.activeElement, foc = act && container.contains(act) ? [act.tagName, act.getAttribute('data-lx-click') || (act.parentNode.getAttribute && act.parentNode.getAttribute('data-k'))] : null;
+    container.querySelectorAll('details[open][data-k]').forEach(function(x){ ouverts[x.getAttribute('data-k')] = 1; });
+    container.innerHTML = _renderMonitoringHTML(rowsS, rowsR, rowsP, rowsServer, rowsCron, rowsGrouped, rowsAnomalies, rowsQuotas, rowsSlowQ, rowsTopEp, rowsFixQueue, echecs);
+    container.querySelectorAll('details[data-k]').forEach(function(x){ if(ouverts[x.getAttribute('data-k')]) x.open = true; });
+    if(foc && foc[1]){ var cible = [].slice.call(container.querySelectorAll(foc[0])).filter(function(x){ return (x.getAttribute('data-lx-click') || (x.parentNode.getAttribute && x.parentNode.getAttribute('data-k'))) === foc[1]; })[0]; if(cible) cible.focus({preventScroll:true}); }
   } catch(e){
     container.innerHTML = '<div style="padding:30px;background:var(--red-bg);border:1px solid var(--red);color:var(--red)">'
-      + '<div style="font-weight:800;margin-bottom:8px;font-size:16px">Erreur chargement</div>'
+      + '<div style="font-weight:800;margin-bottom:8px;font-size:16px">Lecture impossible</div>'
       + '<div style="font-size:14px">'+saEsc(lxPanne(e.message||e))+'</div>'
       + '</div>';
   }
@@ -2738,170 +2712,49 @@ window.lxSetGroupedPeriod = function(hours){
 window.lxSnoozeSignature = async function(signature, days){
   if(!signature) return;
   days = days || 7;
-  if(!(await lxConfirm('Ignorer cette erreur pendant '+days+' jours ?\n\n'+signature))) return;
+  if(!(await lxConfirm('Ignorer ce problème pendant '+days+' jours ?'))) return;
   try {
     var r = await _sb.rpc('snooze_error_signature', { p_signature: signature, p_days: days, p_reason: 'Manual via panel' });
     if(r.error) throw new Error(r.error.message);
     lxJournal('ERREUR_IGNOREE',{cible:'signature:'+signature,details:days+' jours'});
     rMonitoringRefresh();
-  } catch(e){ (await lxAlert('Erreur non ignorée : '+(e.message||e))); }
+  } catch(e){ (await lxAlert('Problème non ignoré : '+(e.message||e))); }
 };
 
-// === Drilldown : détail d'une signature d'erreur ===
+// === Détail d'un problème ===
 window.lxShowErrorDetail = async function(signature){
   if(!signature) return;
   var modal = document.getElementById('lxErrorDetailModal');
-  if(!modal){
-    modal = document.createElement('div');
-    modal.id = 'lxErrorDetailModal';
-    modal.style.cssText = 'position:fixed;inset:0;background:var(--voile);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(4px)';
-    modal.onclick = function(e){ if(e.target===modal) lxCloseErrorDetail(); };
-    document.body.appendChild(modal);
-  }
-  modal.style.display = 'flex';
-  modal.innerHTML = '<div style="background:var(--bg2);border:1px solid var(--border2);border-top:6px solid var(--gold2);max-width:920px;width:100%;max-height:90vh;overflow:auto;padding:22px">'
-    + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">'
-    + '<h2 style="margin:0;font:600 20px var(--titre)">Détail de l\'erreur</h2>'
-    + '<button class="tb-btn" data-lx-click="lxCloseErrorDetail()">Fermer</button>'
-    + '</div>'
-    + '<div style="font-family:var(--code);font-size:12px;color:var(--text3);margin-bottom:14px;padding:8px 12px;background:var(--bg2);word-break:break-all">'+_esc(signature)+'</div>'
-    + '<div id="lxErrorDetailBody" style="color:var(--text3)">Chargement…</div>'
-    + '</div>';
+  if(!modal){ modal=document.createElement('div'); modal.id='lxErrorDetailModal'; modal.className='mbg'; modal.style.zIndex='9999'; modal.onclick=function(e){ if(e.target===modal) lxCloseErrorDetail(); }; document.body.appendChild(modal); }
+  var tour=window._suTour=(window._suTour||0)+1, sig=saJs(signature); // 31/10 audit C1 : échappement JS + HTML complet (signature contrôlable par un tiers via report_server_error)
+  var brut='<details class="su-t2"><summary class="lx-mini">Référence technique du problème</summary><div class="lx-code">'+saEsc(signature)+'@@</div></details>';
+  modal.style.display='flex';
+  modal.innerHTML='<div class="mbox" style="max-width:920px"><div class="lx-fen-t"><h2 id="lxErrorDetailTitre">Détail du problème</h2><button type="button" class="tb-btn" data-lx-click="lxCloseErrorDetail()">Fermer</button></div><div id="lxErrorDetailBody">Chargement…</div></div>';
+  lxDlgOuvert(modal);
+  var poser=function(h){ var b=document.getElementById('lxErrorDetailBody'); if(b&&tour===window._suTour) b.innerHTML=h; };
   try {
-    var r = await _sb.rpc('admin_error_signature_detail', { p_signature: signature, p_hours: 168 });
-    if(r.error) throw new Error(r.error.message);
-    var rows = r.data || [];
-    var body = document.getElementById('lxErrorDetailBody');
-    if(rows.length === 0){
-      body.innerHTML = '<div style="color:var(--text3);padding:30px;text-align:center">Aucune occurrence trouvée sur 7 jours.</div>';
-      return;
-    }
-    // Statistiques agrégées
-    var distinctSalons = {};
-    var distinctPages = {};
-    var distinctOperators = {};
-    rows.forEach(function(o){
-      if(o.salon_nom) distinctSalons[o.salon_nom] = (distinctSalons[o.salon_nom]||0)+1;
-      if(o.page) distinctPages[o.page] = (distinctPages[o.page]||0)+1;
-      if(o.operator_name) distinctOperators[o.operator_name] = (distinctOperators[o.operator_name]||0)+1;
-    });
-    var firstSeen = rows[rows.length-1].occurred_at;
-    var lastSeen = rows[0].occurred_at;
-
-    // Classification automatique : utilise le message de la dernière occurrence
-    var sampleMsg = rows[0].message || '';
-    var html = '';
-    try {
-      var classifyRes = await _sb.rpc('classify_error', { p_msg: sampleMsg });
-      if(!classifyRes.error && classifyRes.data){
-        var cls = classifyRes.data;
-        var kindColors = {
-          schema_missing_column:'var(--red)', schema_missing_table:'var(--red)',
-          rls_denied:'var(--orange)', rpc_missing:'var(--red)', postgrest_cache:'var(--orange)',
-          network:'var(--text2)', js_type_error:'var(--orange)', stripe_api:'var(--red)',
-          email_send:'var(--orange)', rate_limit:'var(--orange)', cors:'var(--orange)',
-          resource_404:'var(--text2)', push_subscription:'var(--text2)', unknown:'var(--text2)'
-        };
-        var kColor = kindColors[cls.kind] || 'var(--text2)';
-        html += '<div style="margin-bottom:18px;padding:14px;background:var(--bg3);border:1px solid var(--border);border-left:4px solid '+kColor+';">';
-        html += '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px">';
-        html += '<div style="font-weight:700;color:'+kColor+';font-size:14px">'+_esc(cls.human_title||'')+'</div>';
-        html += '<span style="font-size:12px;padding:2px 8px;background:var(--bg3);color:'+kColor+';font-family:var(--code);font-weight:800">'+_esc(cls.kind||'')+'</span>';
-        html += '</div>';
-        if(cls.human_explain) html += '<div style="font-size:12px;color:var(--text2);margin-bottom:8px;line-height:1.5">'+_esc(cls.human_explain)+'</div>';
-        if(cls.fix_proposal){
-          html += '<div style="background:var(--bg);padding:10px 12px;margin-top:6px">';
-          html += '<div style="font-size:12px;color:var(--text3);margin-bottom:4px;font-weight:700">Proposition de correction</div>';
-          html += '<div style="font-size:12px;color:var(--text2);line-height:1.5">'+_esc(cls.fix_proposal)+'</div>';
-          html += '</div>';
-        }
-        if(cls.actionable === false){
-          html += '<div style="font-size:12px;color:var(--text3);margin-top:8px">Cette erreur ne nécessite probablement pas d\'action — comportement normal ou hors de votre contrôle.</div>';
-        }
-        // ===== BOUTONS D'ACTION DEPUIS LE TÉLÉPHONE =====
-        // Sans Cowork mobile, Alex peut quand même agir directement ici.
-        var sigJs = saJs(signature); // 31/10 audit C1 : échappement JS + HTML complet (signature contrôlable par un tiers via report_server_error)
-        html += '<div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">';
-        // Bouton "Demander à Claude" — toujours visible, queue le fix pour la prochaine session Cowork PC
-        html += '<button class="tb-btn primary" data-lx-click="lxRequestClaudeFix(\''+sigJs+'\')" style="flex:1">Demander à Claude de corriger</button>';
-        // Bouton auto-fix si la classif autorise
-        if(cls.autofix_safe && cls.kind==='postgrest_cache'){
-          html += '<button class="tb-btn" data-lx-click="lxAutoFixPgrst()" style="flex:1">Relire la structure de la base</button>';
-        }
-        // Bouton "Marquer résolu" — pour les cas où tu sais qu'un fix a été appliqué
-        html += '<button class="tb-btn" data-lx-click="lxMarkResolvedManual(\''+sigJs+'\')" style="flex:1">Marquer comme résolue</button>';
-        // Bouton "Pas un bug" (snooze 30j)
-        if(cls.actionable === false){
-          html += '<button class="tb-btn" data-lx-click="lxSnoozeSignature(\''+sigJs+'\', 30)" style="flex:1">Ignorer 30 jours</button>';
-        }
-        html += '</div>';
-        html += '</div>';
-      }
-    } catch(_) {}
-
-    html += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:18px">';
-    html += '<div style="padding:10px 14px;background:var(--bg2);"><div style="font-size:12px;color:var(--text3)">Répétitions sur 7 jours</div><div style="font-size:20px;font-weight:800;color:var(--red)">'+rows.length+'</div></div>';
-    html += '<div style="padding:10px 14px;background:var(--bg2);"><div style="font-size:12px;color:var(--text3)">Établissements touchés</div><div style="font-size:20px;font-weight:800;color:var(--orange)">'+Object.keys(distinctSalons).length+'</div></div>';
-    if(Object.keys(distinctPages).length>0){
-      html += '<div style="padding:10px 14px;background:var(--bg2);"><div style="font-size:12px;color:var(--text3)">Pages distinctes</div><div style="font-size:20px;font-weight:800;color:var(--text2)">'+Object.keys(distinctPages).length+'</div></div>';
-    }
-    if(Object.keys(distinctOperators).length>0){
-      html += '<div style="padding:10px 14px;background:var(--bg2);"><div style="font-size:12px;color:var(--text3)">Opérateurs</div><div style="font-size:14px;color:var(--text2);margin-top:4px;word-break:break-word">'+_esc(Object.keys(distinctOperators).join(', '))+'</div></div>';
-    }
-    html += '</div>';
-    // Salons concernés
-    var salonList = Object.keys(distinctSalons).sort(function(a,b){return distinctSalons[b]-distinctSalons[a];});
-    if(salonList.length > 0){
-      html += '<div style="margin-bottom:18px"><div style="font-size:12px;color:var(--text3);margin-bottom:6px">Établissements concernés</div>';
-      html += '<div style="display:flex;flex-wrap:wrap;gap:6px">';
-      salonList.forEach(function(sn){
-        html += '<span style="padding:3px 10px;background:var(--bg2);border:1px solid var(--border);font-size:12px;color:var(--text2)">'+_esc(sn)+' <span style="color:var(--text3)">×'+distinctSalons[sn]+'</span></span>';
-      });
-      html += '</div></div>';
-    }
-    // Liste des occurrences
-    html += '<div style="font-size:12px;color:var(--text3);margin-bottom:8px">Dernières occurrences ('+Math.min(rows.length, 20)+')</div>';
-    html += '<div style="display:flex;flex-direction:column;gap:8px;max-height:50vh;overflow-y:auto">';
-    rows.forEach(function(o, idx){
-      var ago = lxFmtParis(o.occurred_at,true);
-      html += '<div style="background:var(--bg2);border:1px solid var(--border);padding:10px 12px">';
-      html += '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:6px">';
-      html += '<div style="font-size:12px;color:var(--text3)"><strong style="color:var(--text2)">#'+(idx+1)+'</strong> · '+_esc(ago)+' · '+_esc(o.salon_nom||'—')+(o.operator_name?' · '+_esc(o.operator_name):'')+'</div>';
-      if(o.severity){
-        var sevC = o.severity==='critical'?'var(--red)':(o.severity==='error'?'var(--orange)':'var(--orange)');
-        html += '<span style="padding:2px 8px;background:var(--bg3);color:'+sevC+';font-size:12px;font-weight:800">'+_esc(o.severity)+'</span>';
-      }
-      html += '</div>';
-      html += '<div style="font-family:var(--code);font-size:12px;color:var(--red);word-break:break-word;margin-bottom:6px">'+_esc((o.message||'').slice(0,500))+'</div>';
-      var metaBits = [];
-      if(o.page) metaBits.push(''+_esc(o.page));
-      if(o.url) metaBits.push(''+_esc((o.url||'').slice(0,80)));
-      if(o.http_path) metaBits.push(''+_esc(o.http_path)+(o.http_status?' ('+o.http_status+')':''));
-      if(o.ua){
-        var uaS = o.ua.indexOf('Android')>=0?'Android':o.ua.indexOf('iPhone')>=0?'iPhone':o.ua.indexOf('iPad')>=0?'iPad':o.ua.indexOf('Windows')>=0?'Windows':o.ua.indexOf('Macintosh')>=0?'Mac':'Autre';
-        metaBits.push(''+uaS);
-      }
-      if(metaBits.length) html += '<div style="font-size:12px;color:var(--text3);margin-bottom:6px">'+metaBits.join(' · ')+'</div>';
-      if(o.stack){
-        html += '<details style="margin-top:6px"><summary style="cursor:pointer;font-size:12px;color:var(--text3)">Trace de l’erreur</summary>';
-        html += '<pre style="margin:6px 0 0;padding:8px;background:var(--bg);font-size:12px;color:var(--text2);overflow-x:auto;white-space:pre-wrap;word-break:break-all">'+_esc(o.stack)+'</pre>';
-        html += '</details>';
-      }
-      html += '</div>';
-    });
-    html += '</div>';
-    body.innerHTML = html;
-  } catch(e){
-    var body2 = document.getElementById('lxErrorDetailBody');
-    if(body2) body2.innerHTML = '<div style="color:var(--red);padding:30px;text-align:center">Erreur : '+_esc(e.message||String(e))+'</div>';
-  }
+    var r=await _sb.rpc('admin_error_signature_detail',{ p_signature: signature, p_hours: 168 }); if(r.error) throw new Error(r.error.message);
+    var rows=r.data||[]; if(!rows.length){ poser('<div style="padding:30px 0;text-align:center">Ce problème n’est pas apparu sur 7 jours.</div>'+brut.replace('@@','')); return; }
+    var S={}, P={}, O={}; rows.forEach(function(o){ if(o.salon_nom) S[o.salon_nom]=(S[o.salon_nom]||0)+1; if(o.page) P[o.page]=1; if(o.operator_name) O[o.operator_name]=1; });
+    var E=_lxExpliquerErreur(rows[0].message,'',rows[0].occurred_at), cls=null, coul={grave:'red',surveiller:'orange',info:'text2'}[E.niveau];
+    try{ var c=await _sb.rpc('classify_error',{ p_msg: rows[0].message||'' }); if(!c.error) cls=c.data||null; }catch(_){}
+    if(tour!==window._suTour) return; document.getElementById('lxErrorDetailTitre').textContent=E.titre;
+    var b=function(cl,act,t){ return '<button type="button" class="tb-btn'+cl+'" data-lx-click="'+act+'">'+t+'</button>'; }, k=function(l,v){ return '<div class="kpi"><div class="kpi-label">'+l+'</div><div class="kpi-value">'+v+'</div></div>'; };
+    var h='<div class="cl-c" style="border-left-color:var(--'+coul+')">'+saEsc(E.explication)+(cls&&cls.fix_proposal?'<div class="cl-r"><b>Correction proposée</b><br>'+saEsc(cls.fix_proposal)+'</div>':'')
+      +(cls&&cls.actionable===false?'<div class="lx-mini" style="margin-top:8px">Ce problème ne demande sans doute aucune action : il est normal ou ne dépend pas de vous.</div>':'')
+      +'<div class="cl-d">'+b(' primary','lxRequestClaudeFix(\''+sig+'\')','Demander à Claude de corriger')+b('','lxMarkResolvedManual(\''+sig+'\')','Marquer comme résolu')
+      +(cls&&cls.actionable===false?b('','lxSnoozeSignature(\''+sig+'\', 30)','Ignorer 30 jours'):'')+(cls&&cls.autofix_safe&&cls.kind==='postgrest_cache'?b('','lxAutoFixPgrst()','Rafraîchir après une mise à jour'):'')+'</div></div>';
+    var LS=Object.keys(S).sort(function(x,y){ return S[y]-S[x]; }), LO=Object.keys(O);
+    h+='<div class="kpi-row">'+k('Répétitions sur 7 jours',lxNb(rows.length))+k('Établissements touchés',lxNb(LS.length))+(Object.keys(P).length?k('Pages concernées',lxNb(Object.keys(P).length)):'')+(LO.length?k(lxMot(LO.length,'Utilisateur'),saEsc(LO.join(', '))):'')+'</div>';
+    if(LS.length) h+='<div class="lx-mini">'+lxMot(LS.length,'Établissement concerné')+' : '+LS.map(function(n){ return saEsc(n)+' ('+lxNb(S[n])+' fois)'; }).join(', ')+'</div>';
+    h+='<div class="lx-t2">Dernières fois</div>'+rows.map(function(o,i){ return '<div class="cl-c" style="border-left-color:var(--border2)"><div class="cl-h"><b>'+saEsc(lxFmtParis(o.occurred_at,true))+'</b><span class="lx-mini">'+saEsc([o.salon_nom||'—',o.operator_name,suAppareil(o.ua),o.page?'page '+o.page:''].filter(Boolean).join(' · '))+'</span>'+(o.severity?suGravite(o.severity):'')+'</div>'
+      +suTech('d|'+i,[['Message',o.message],['Adresse',o.url],['Appel',o.http_path?o.http_path+(o.http_status?' ('+o.http_status+')':''):''],['Appareil',o.ua]],o.stack).replace('Détail à transmettre','Détail technique à transmettre')+'</div>'; }).join('');
+    poser(h+brut.replace('@@',cls?saEsc([cls.kind,cls.human_title,cls.human_explain].filter(Boolean).map(function(x){ return '\n'+x; }).join('')).replace(/\n/g,'<br>'):''));
+  } catch(e){ poser('<div style="color:var(--red);padding:30px 0;text-align:center">'+saEsc(lxPanne('Lecture impossible : '+(e.message||e)))+'</div>'); }
 };
-window.lxCloseErrorDetail = function(){
-  var modal = document.getElementById('lxErrorDetailModal');
-  if(modal) modal.style.display = 'none';
-};
+window.lxCloseErrorDetail = function(){ var modal=document.getElementById('lxErrorDetailModal'); if(modal){ window._suTour=(window._suTour||0)+1; modal.remove(); lxDlgFerme(modal); } };
 
-// === Actions depuis le tel (sans Cowork mobile) ===
+// === Actions sur un problème ===
 window.lxRequestClaudeFix = async function(signature){
   if(!signature) return;
   var note = (await lxSaisie('Note pour Claude (facultative) : décrivez ce que vous voyez, le contexte et ce que vous attendiez.'));
@@ -2911,30 +2764,30 @@ window.lxRequestClaudeFix = async function(signature){
     var r = await _sb.rpc('admin_request_claude_fix', { p_signature: signature, p_user_notes: note || null });
     if(r.error) throw new Error(r.error.message);
     var msg = r.data && r.data.was_existing
-      ? 'Demande existante mise à jour (n° '+r.data.id+'). Claude traitera à la prochaine ouverture Cowork.'
-      : 'Demande envoyée à Claude (n° '+r.data.id+'). Elle sera traitée à la prochaine ouverture Cowork sur PC.';
+      ? 'Demande existante mise à jour (n° '+r.data.id+'). Elle sera traitée à la prochaine séance de travail.'
+      : 'Demande envoyée à Claude (n° '+r.data.id+'). Elle sera traitée à la prochaine séance de travail.';
     (await lxAlert(msg));
   } catch(e){ (await lxAlert('Erreur : '+(e.message||e))); }
 };
 
 window.lxAutoFixPgrst = async function(){
-  if(!(await lxConfirm('Relire la structure de la base ?\n\nCette action est sans danger. Elle sert après une mise à jour, si une page signale une table introuvable.'))) return;
+  if(!(await lxConfirm('Rafraîchir après une mise à jour ?\n\nCette action est sans danger. Elle sert après une mise à jour, si une page signale un élément introuvable.'))) return;
   try {
     var r = await _sb.rpc('admin_autofix_postgrest_reload');
     if(r.error) throw new Error(r.error.message);
     lxJournal('POSTGREST_RECHARGE',{cible:'postgrest'});
-    (await lxAlert('Structure relue. Patientez 10 secondes, puis actualisez la page.'));
+    (await lxAlert('C’est fait. Patientez 10 secondes, puis actualisez la page.'));
   } catch(e){ (await lxAlert('Erreur : '+(e.message||e))); }
 };
 
 window.lxMarkResolvedManual = async function(signature){
   if(!signature) return;
-  if(!(await lxConfirm('Marquer cette erreur comme résolue ?\n\nElle disparaîtra de la liste. Si elle revient, elle sera signalée « Réapparue ».'))) return;
+  if(!(await lxConfirm('Marquer ce problème comme résolu ?\n\nIl disparaîtra de la liste. S’il revient, il sera signalé « Réapparu ».'))) return;
   try {
     var r = await _sb.rpc('mark_error_resolved', { p_signature_hash: signature, p_commit_sha: null, p_notes: 'Marqué manuel depuis panel' });
     if(r.error) throw new Error(r.error.message);
     lxJournal('ERREUR_RESOLUE',{cible:'signature:'+signature});
-    (await lxAlert('Erreur marquée comme résolue. La ligne disparaîtra à la prochaine actualisation.'));
+    (await lxAlert('Problème marqué comme résolu. La ligne disparaîtra à la prochaine actualisation.'));
     lxCloseErrorDetail();
     if(typeof rMonitoringRefresh==='function') rMonitoringRefresh();
   } catch(e){ (await lxAlert('Erreur : '+(e.message||e))); }
@@ -3050,7 +2903,11 @@ function _lxNfHtml(){
   if(!nf){ return h + '<div style="color:var(--text3);font-size:14px">Vérification en cours…</div></div>'; }
   h += '<div style="font-size:12px;font-weight:700;color:var(--text2);margin-bottom:2px">Contrôles généraux</div>';
   (nf.global || []).forEach(function(l){ h += ligne(l); });
-  (nf.salons || []).forEach(function(s){
+  // 29/12/2026 (lot 4, n° 64) : par pages ; au-delà d'une page, les établissements à contrôler passent d'abord (un problème n'est jamais caché en page 2)
+  var _S = (nf.salons || []).slice(), _B = lxPgBornes('nf', _S.length, ''), _ko = function(s){ return (s.lignes || []).some(function(l){ return l.verdict !== 'ok'; }) ? 0 : 1; };
+  if(_B.n > 1) _S = _S.map(function(s, i){ return [_ko(s), i, s]; }).sort(function(a, b){ return a[0] - b[0] || a[1] - b[1]; }).map(function(x){ return x[2]; });
+  h += '<div id="pgT-nf"></div>';
+  _S.slice(_B.a, _B.b).forEach(function(s){
     var lignes = s.lignes || [], ko = lignes.filter(function(l){ return l.verdict !== 'ok'; }), ok = lignes.filter(function(l){ return l.verdict === 'ok'; });
     h += '<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border)">';
     h += '<div style="font-weight:700;font-size:14px">' + saEsc(s.nom) + ' <span style="font-weight:400;font-size:12px;color:var(--text3)">· caisse ' + (s.mode_caisse === 'reel' ? 'réelle' : 'en mode test') + (s.ferme ? ' · fermé' : '') + '</span></div>';
@@ -3058,6 +2915,7 @@ function _lxNfHtml(){
     if(ok.length) h += '<details style="margin-top:2px"><summary style="cursor:pointer;font-size:12px;color:var(--text3)">' + (ko.length ? lxPl(ok.length,'autre contrôle conforme') : lxPl(ok.length,'contrôle conforme')) + '</summary>' + ok.map(ligne).join('') + '</details>';
     h += '</div>';
   });
+  h += '<div data-pg-zone="nf">' + lxPager('nf', _S.length, 'établissements') + '</div>';
   // 2026-10-16 (incident Z n°128) : annotations correctives signées (Z jamais modifiée, montants exacts = journal des tickets)
   if(c.annot && c.annot.length){
     h += '<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border)"><div style="font-weight:700;font-size:14px">Annotations correctives de clôtures Z</div>';
@@ -3098,11 +2956,11 @@ function _lxExpliquerErreur(msg, source, t){
   if(/stripe/i.test(m)) return R('grave','Problème avec les paiements en ligne (Stripe)','Un paiement, un acompte ou un abonnement a pu échouer.','Regardez le détail ou prévenez Claude.');
   if(/permission denied|row-level security|RLS/i.test(m)) return R('surveiller','Accès aux données refusé','Une page a tenté de lire ou d\'écrire une donnée sans autorisation.','Prévenez Claude si cela se répète.');
   if(/does not exist|column|relation|function .* not exist|PGRST/i.test(m)) return R('grave','Élément manquant dans la base','Une fonction de l\'appli appelle un élément qui n\'existe pas : une fonctionnalité peut être en panne.','Prévenez Claude.');
-  if(/email|brevo|smtp/i.test(m)) return R('surveiller','Envoi d\'e-mail en échec','Un e-mail (confirmation, rappel…) n\'est peut-être pas parti.','Prévenez Claude si cela se répète.');
-  if(/sms/i.test(m)) return R('surveiller','Envoi de SMS en échec','Un SMS n\'est peut-être pas parti.','Prévenez Claude si cela se répète.');
+  if(/email|brevo|smtp/i.test(m)) return R('surveiller','Un e-mail n’est peut-être pas parti','L’envoi d’un e-mail (confirmation, rappel…) a échoué.','Prévenez Claude si cela se répète.');
+  if(/sms/i.test(m)) return R('surveiller','Un SMS n’est peut-être pas parti','L’envoi d’un SMS a échoué.','Prévenez Claude si cela se répète.');
   if(/^\s*\{?.{0,12}\[ALERT\]/.test(m) && !/TypeError|ReferenceError|is not a function/i.test(m)) return R('info','Message affiché à un utilisateur','Simple avertissement montré dans l\'appli (pas une panne).','Rien à faire.');
-  if(/TypeError|ReferenceError|is not a function|undefined|null/i.test(m)) return R('surveiller','Erreur dans une page de l\'appli','Un bouton ou un écran a rencontré un problème technique.','Prévenez Claude si cela se répète ou si quelqu\'un s\'en plaint.');
-  return R('surveiller','Erreur technique','Message d\'origine : '+m.slice(0,140),'Prévenez Claude si cela se répète.');
+  if(/TypeError|ReferenceError|is not a function|undefined|null/i.test(m)) return R('surveiller','Un bouton n’a pas répondu','Un bouton ou un écran a rencontré un problème.','Prévenez Claude si cela se répète ou si quelqu\'un s\'en plaint.');
+  return R('surveiller','Un problème technique','Ce message n’est pas encore traduit. Le texte d’origine est dans le détail à transmettre.','Prévenez Claude si cela se répète.');
 }
 function _lxMonitoringEnClair(serverErrs, publicErrs, recent, incomplet){
   var since=Date.now()-86400000, items=[];
@@ -3114,456 +2972,76 @@ function _lxMonitoringEnClair(serverErrs, publicErrs, recent, incomplet){
   items.forEach(function(it){ var x=_lxExpliquerErreur(it.msg,it.src,it.t); var k=x.niveau+'|'+x.titre; if(!groups[k]) groups[k]={x:x,n:0,salons:{},last:it.t}; var g=groups[k]; g.n++; if(it.salon) g.salons[it.salon]=1; if(new Date(it.t)>new Date(g.last)) g.last=it.t; });
   var ordre={grave:0,surveiller:1,info:2}, arr=Object.keys(groups).map(function(k){return groups[k];}).sort(function(a,b){return ordre[a.x.niveau]-ordre[b.x.niveau]||b.n-a.n;});
   var nbG=arr.filter(function(g){return g.x.niveau==='grave';}).length, nbS=arr.filter(function(g){return g.x.niveau==='surveiller';}).length;
-  var etat = nbG? ['var(--red)','À traiter maintenant'] : nbS? ['var(--orange)','À surveiller'] : incomplet? ['var(--orange)','État inconnu : une partie des erreurs n’a pas pu être lue'] : ['var(--green)','Tout va bien'];
-  var h='<div class="lx-clair" style="margin-bottom:18px;padding:14px;background:var(--bg2);border:1px solid var(--border);border-left:4px solid '+etat[0]+'">';
-  h+='<div style="font-weight:800;font-size:16px;color:'+etat[0]+';margin-bottom:4px">'+etat[1]+'</div>';
-  h+='<div style="font-size:12px;color:var(--text3);margin-bottom:10px">Résumé en clair des dernières 24 h'+(arr.length?'':(incomplet?' : lecture impossible, réessayez.':' : aucune erreur.'))+'</div>';
-  var coul={grave:'var(--red)',surveiller:'var(--orange)',info:'var(--text2)'}, lib={grave:'Grave',surveiller:'À surveiller',info:'Sans gravité'};
-  // 2026-10-15 : seuls les points utiles (grave / à surveiller) sont listés ; le « sans gravité » est replié
+  var etat = nbG? ['var(--red)','À traiter maintenant'] : nbS? ['var(--orange)','À surveiller'] : incomplet? ['var(--orange)','État inconnu : une partie des problèmes n’a pas pu être lue'] : ['var(--green)','Tout va bien'];
+  var h='<div class="su-e" style="border-left-color:'+etat[0]+'"><div class="su-t" style="color:'+etat[0]+'">'+etat[1]+'</div>';
   var _info=arr.filter(function(g){return g.x.niveau==='info';}); arr=arr.filter(function(g){return g.x.niveau!=='info';});
-  if(_info.length) h+='<div style="font-size:12px;color:var(--text3);margin-bottom:6px">'+lxPl(_info.reduce(function(n,g){return n+g.n;},0),'message sans gravité masqué','messages sans gravité masqués')+' <button type="button" class="lx-lien" data-lx-click="lxBasculerSuivant(this)">afficher</button></div><div style="display:none;font-size:12px;color:var(--text3);margin-bottom:8px">'+_info.map(function(g){return '• '+_esc(g.x.titre)+(g.n>1?' ×'+g.n:'');}).join('<br>')+'</div>';
+  // 2026-10-15 : seuls les points utiles (grave / à surveiller) sont listés ; le « sans gravité » est replié
+  h+='<details class="su-i" data-k="info"><summary class="lx-mini">Dernières 24 heures'+(arr.length||_info.length?'':(incomplet?' : lecture impossible, réessayez.':' : aucun problème.'))+(_info.length?'. '+lxPl(_info.reduce(function(n,g){return n+g.n;},0),'message sans gravité masqué','messages sans gravité masqués')+' <span class="lx-lien"></span>':'.')+'</summary>'+_info.map(function(g){return '<div class="lx-mini">'+_esc(g.x.titre)+(g.n>1?' ('+lxNb(g.n)+' fois)':'')+'</div>';}).join('')+'</details>';
+  if(!_info.length) h=h.replace('<details class="su-i" data-k="info"><summary class="lx-mini">','<div class="lx-mini" style="margin-bottom:8px">').replace('</summary></details>','</div>');
   arr.forEach(function(g){
-    var hh=new Date(g.last).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
-    var sal=Object.keys(g.salons);
-    h+='<div style="padding:10px 0;border-top:1px solid var(--border)">';
-    h+='<div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap"><span style="font-size:12px;font-weight:800;padding:2px 7px;background:var(--bg3);color:'+coul[g.x.niveau]+';white-space:nowrap">'+lib[g.x.niveau]+'</span>';
-    h+='<span style="font-weight:700;font-size:14px;flex:1;min-width:180px;word-break:break-word">'+_esc(g.x.titre)+(g.n>1?' <span style="color:var(--text3);font-weight:400">×'+g.n+'</span>':'')+'</span></div>';
-    h+='<div style="font-size:12px;color:var(--text2);margin-top:4px;line-height:1.45;word-break:break-word">'+_esc(g.x.explication)+'</div>';
-    h+='<div style="font-size:12px;color:var(--text3);margin-top:4px">Dernière fois : '+hh+(sal.length?' · '+_esc(sal.join(', ')):'')+(g.x.action?' · <b style="color:var(--text2)">'+_esc(g.x.action)+'</b>':'')+'</div>';
-    h+='</div>';
+    var hh=new Date(g.last).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}), sal=Object.keys(g.salons);
+    h+='<div class="su-l"><div><span class="badge badge-'+(g.x.niveau==='grave'?'red">Grave':'orange">À surveiller')+'</span> <b>'+_esc(g.x.titre)+'</b>'+(g.n>1?' <span class="lx-mini">'+lxNb(g.n)+' fois</span>':'')+'</div><div>'+_esc(g.x.explication)+'</div><div class="lx-mini">Dernière fois à '+hh+(sal.length?' · '+_esc(sal.join(', ')):'')+(g.x.action?' · <b>'+_esc(g.x.action)+'</b>':'')+'</div></div>';
   });
-  h+='<div style="font-size:12px;color:var(--text3);margin-top:8px">Le détail technique complet est plus bas.</div></div>';
-  return h;
+  return h+'</div>';
 }
-function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHealth, grouped, anomalies, quotas, slowQueries, topEndpoints, integrations, fixQueue, echecs){
-  echecs = echecs || {};
-  var _illisibles = Object.keys(echecs);
-  var _nonLu = function(t){ return '<div style="margin-top:24px;padding:16px;background:var(--orange-bg);border:1px solid var(--orange);font-size:14px;color:var(--orange)"><strong>'+t+'</strong> · Lecture impossible pour le moment : état inconnu.</div>'; };
-  publicErrs = publicErrs || [];
-  serverErrs = serverErrs || [];
-  // === Stats globales (KPI cards) ===
-  var total1h=0, total24h=0, total7j=0, nbSalonsAffected=summary.length;
-  summary.forEach(function(s){
-    total1h += Number(s.nb_erreurs_1h)||0;
-    total24h += Number(s.nb_erreurs_24h)||0;
-    total7j += Number(s.nb_erreurs_7j)||0;
-  });
-  // FIX : inclure aussi les erreurs SERVEUR (server_errors) dans les compteurs (sinon "0 erreur" faux)
-  (function(){
-    var _now=Date.now();
-    (serverErrs||[]).forEach(function(e){
-      if(!e||!e.reported_at) return;
-      var _age=_now-new Date(e.reported_at).getTime();
-      if(_age<=3600000) total1h++;
-      if(_age<=86400000) total24h++;
-      if(_age<=604800000) total7j++;
-    });
-  })();
-  var ok = total24h===0 && !_illisibles.length;
-  var color1h = total1h>0 ? 'var(--red)' : 'var(--text2)';
-  var color24h = total24h>0 ? 'var(--orange)' : 'var(--text2)';
-  var h='';
-  try{ h+=_lxMonitoringEnClair(serverErrs, publicErrs, recent, !!(echecs['pages publiques']||echecs['erreurs des services'])); }catch(_e){}
-  // Queue des demandes envoyées à Claude (visible depuis tel)
-  fixQueue = fixQueue || [];
-  if(fixQueue.length > 0){
-    h+='<div style="margin-bottom:20px;padding:14px 16px;background:var(--gold-bg);border:1px solid var(--gold2);">';
-    h+='<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px">';
-    h+='<h2 style="margin:0;font-size:16px;color:var(--gold)">Demandes envoyées à Claude ('+fixQueue.length+')</h2>';
-    h+='<span style="font-size:12px;color:var(--text3)">Sera traité à la prochaine session de travail</span>';
-    h+='</div>';
-    fixQueue.forEach(function(fq){
-      var clsTitle = (fq.classification && fq.classification.human_title) || 'Erreur';
-      var since = fq.requested_at ? lxFmtParis(fq.requested_at,true) : '—';
-      var statusBadge = fq.status==='in_progress'
-        ? '<span style="padding:2px 8px;background:var(--orange-bg);color:var(--orange);font-size:12px;font-weight:800">En cours</span>'
-        : '<span style="padding:2px 8px;background:var(--gold-bg);color:var(--gold);font-size:12px;font-weight:800">En attente</span>';
-      h+='<div style="padding:10px 12px;background:var(--bg2);margin-bottom:6px">';
-      h+='<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">';
-      h+='<div style="font-weight:700;font-size:14px;color:var(--text2)">'+_esc(clsTitle)+'</div>';
-      h+='<div>'+statusBadge+'</div>';
-      h+='</div>';
-      h+='<div style="font-size:12px;color:var(--text3);margin-top:2px">'+_esc(fq.salon_nom||'—')+' · demandé le '+since+'</div>';
-      if(fq.claude_notes){
-        h+='<div style="font-size:12px;color:var(--text2);margin-top:6px">'+_esc(fq.claude_notes)+'</div>';
-      }
-      h+='</div>';
-    });
-    h+='</div>';
-  }
-  if(_illisibles.length) h+='<div role="alert" style="padding:16px;background:var(--orange-bg);border:1px solid var(--orange);margin-bottom:20px;font-size:14px;color:var(--orange)"><strong>Lecture impossible</strong> : '+saEsc(_illisibles.join(', '))+'. Les chiffres ci-dessous sont incomplets.</div>';
-  // Bandeau "tout va bien" si zéro erreur 24h
-  if(ok){
-    h+='<div style="padding:20px;background:var(--green-bg);border:1px solid var(--green);margin-bottom:20px;display:flex;align-items:center;gap:14px">';
-    h+='<div style="font-size:26px">✅</div>';
-    h+='<div><div style="font-weight:800;color:var(--green);font-size:16px">Aucune erreur sur 24 heures</div><div style="font-size:12px;color:var(--text3);margin-top:2px">Tous les établissements fonctionnent normalement</div></div>';
-    h+='</div>';
-  }
-  // KPI cards
-  h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:24px">';
-  h+=_kpi('Dernière heure', total1h, color1h, '⏱️');
-  h+=_kpi('Dernières 24 heures', total24h, color24h, '📅');
-  h+=_kpi('7 derniers jours', total7j, 'var(--purple)', '📊');
-  h+=_kpi('Établissements concernés', nbSalonsAffected, nbSalonsAffected>0?'var(--orange)':'var(--text2)', '🏠');
-  h+='</div>';
-  // === Tableau résumé par salon ===
-  if(summary.length > 0){
-    h+='<div style="margin-bottom:24px"><h2 style="font-size:16px;margin:0 0 12px;color:var(--gold)">Résumé par établissement (7 derniers jours)</h2>';
-    h+='<div class="table-wrap">';
-    h+='<table style="width:100%;border-collapse:collapse;font-size:14px">';
-    h+='<thead><tr>'
-      +'<th style="text-align:left;padding:10px 12px;color:var(--text3);font-size:12px">Établissement</th>'
-      +'<th style="text-align:center;padding:10px 12px;color:var(--text3);font-size:12px">1 heure</th>'
-      +'<th style="text-align:center;padding:10px 12px;color:var(--text3);font-size:12px">24 heures</th>'
-      +'<th style="text-align:center;padding:10px 12px;color:var(--text3);font-size:12px">7 jours</th>'
-      +'<th style="text-align:left;padding:10px 12px;color:var(--text3);font-size:12px">Message fréquent</th>'
-      +'<th style="text-align:right;padding:10px 12px;color:var(--text3);font-size:12px">Dernière</th>'
-      +'</tr></thead><tbody>';
-    summary.forEach(function(s){
-      var c1 = (s.nb_erreurs_1h>0?'var(--red)':'var(--text3)');
-      var c24 = (s.nb_erreurs_24h>0?'var(--orange)':'var(--text3)');
-      var msg = (s.message_le_plus_frequent||'').length>60 ? s.message_le_plus_frequent.slice(0,60)+'…' : (s.message_le_plus_frequent||'—');
-      h+='<tr style="border-top:1px solid var(--border)">'
-        +'<td style="padding:10px 12px"><strong>'+_esc(s.salon_nom)+'</strong> <span style="font-size:12px;color:var(--text3);background:var(--bg3);padding:2px 6px;margin-left:6px">'+_esc(s.salon_plan||'')+'</span></td>'
-        +'<td style="text-align:center;padding:10px 12px;color:'+c1+';font-weight:'+(s.nb_erreurs_1h>0?'800':'500')+'">'+_esc(s.nb_erreurs_1h)+'</td>'
-        +'<td style="text-align:center;padding:10px 12px;color:'+c24+';font-weight:'+(s.nb_erreurs_24h>0?'800':'500')+'">'+_esc(s.nb_erreurs_24h)+'</td>'
-        +'<td style="text-align:center;padding:10px 12px;color:var(--text2)">'+_esc(s.nb_erreurs_7j)+'</td>'
-        +'<td style="padding:10px 12px;color:var(--text2);font-family:var(--code);font-size:12px" title="'+_esc(s.message_le_plus_frequent||'')+'">'+_esc(msg)+'</td>'
-        +'<td style="text-align:right;padding:10px 12px;color:var(--text3);font-size:12px;white-space:nowrap">'+_esc(lxQuand(s.derniere_erreur_paris))+'</td>'
-      +'</tr>';
-    });
-    h+='</tbody></table></div></div>';
-  }
-  // === Intégrations externes : Stripe, Brevo, Supabase, Cloudflare worker ===
-  integrations = integrations || [];
-  if(integrations.length > 0){
-    h+='<div style="margin-bottom:24px"><h2 style="font-size:16px;margin:0 0 12px;color:var(--gold)">Intégrations externes</h2>';
-    h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">';
-    integrations.forEach(function(it){
-      var st = it.status||'no_data';
-      var stColor = st==='ok' ? 'var(--green)' : (st==='stale' ? 'var(--orange)' : (st==='down' ? 'var(--red)' : 'var(--text2)'));
-      var stBg = st==='ok' ? 'var(--green-bg)' : (st==='stale' ? 'var(--gold-bg)' : (st==='down' ? 'var(--red-bg)' : 'var(--bg3)'));
-      var stIcon = st==='ok' ? '✓' : (st==='stale' ? '⏱' : (st==='down' ? '✕' : '?'));
-      var stLabel = st==='ok' ? 'OK' : (st==='stale' ? 'Périmé' : (st==='down' ? 'En panne' : 'Pas de données'));
-      var svcLabels = { supabase_db:'Base de données', stripe_api:'Stripe', brevo_api:'Brevo', cloudflare_worker:'Routage du site' };
-      var svcName = svcLabels[it.service] || it.service;
-      var lastCheckTxt = it.last_check_at ? lxFmtParis(it.last_check_at,true) : '—';
-      h+='<div style="padding:14px;background:'+stBg+';border:1px solid var(--border);">';
-      h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">';
-      h+='<div style="font-weight:700;font-size:14px;color:var(--text2)">'+_esc(svcName)+'</div>';
-      h+='<div style="font-size:12px;font-weight:800;color:'+stColor+';padding:2px 8px;background:'+stColor+'22">'+stIcon+' '+stLabel+'</div>';
-      h+='</div>';
-      h+='<div style="font-size:12px;color:var(--text3);margin-bottom:4px">Dernier contrôle : '+lastCheckTxt+'</div>';
-      if(it.last_error){
-        h+='<div style="font-size:12px;color:'+stColor+';margin-top:6px;font-family:var(--code);word-break:break-word">'+_esc(String(it.last_error).slice(0,120))+'</div>';
-      } else {
-        h+='<div style="font-size:12px;color:var(--text3);margin-top:4px">'+_esc(it.details||'')+'</div>';
-      }
-      h+='</div>';
-    });
-    h+='</div>';
-    h+='<div style="font-size:12px;color:var(--text3);margin-top:8px">Vérification automatique toutes les 30 minutes. « Périmé » : pas de vérification récente. « En panne » : le service répond par une erreur.</div></div>';
-  }
+// 29/12/2026 (lot 4, n° 85) : l'essentiel en haut, en phrases claires ; tout le détail technique est gardé, replié dans « Pour le dépannage ».
+function suTitre(msg,src,t){ return _lxExpliquerErreur(msg,src,t).titre; }
+// Détail technique replié : L = [[nom, valeur], …] ; k garde le volet ouvert pendant l'actualisation automatique
+function suTech(k,L,trace){ L=L.filter(function(x){ return x[1]!==null&&x[1]!==undefined&&String(x[1])!==''; }); if(!L.length&&!trace) return ''; return '<details class="su-t2" data-k="'+saEsc(k)+'"><summary class="lx-mini">Détail à transmettre</summary><div class="lx-code">'+L.map(function(x){ return '<div><b>'+saEsc(x[0])+' :</b> '+saEsc(x[1])+'</div>'; }).join('')+(trace?'<pre>'+saEsc(trace)+'</pre>':'')+'</div></details>'; }
+function suTab(T,L){ return '<div class="table-wrap"><table><tr>'+T.map(function(t){ return '<th>'+t+'</th>'; }).join('')+'</tr>'+L.map(function(r){ return '<tr>'+r.map(function(c){ return '<td>'+c+'</td>'; }).join('')+'</tr>'; }).join('')+'</table></div>'; }
+function suAppareil(u){ u=String(u||''); return !u?'':/iPhone/.test(u)?'iPhone':/iPad/.test(u)?'iPad':/Android/.test(u)?'Android':/Windows/.test(u)?'Windows':/Macintosh/.test(u)?'Mac':'Autre'; }
+function suSec(ms){ return ms===null||ms===undefined||isNaN(Number(ms))?'—':lxNb(Number(ms)/1000,2)+'\u00a0s'; }
+var SU_GRAVITE={critical:['Grave','red'],error:['Erreur','orange'],warning:['À surveiller','orange'],info:['Information','gris']};
+function suGravite(v){ var g=SU_GRAVITE[v]||[v||'—','gris']; return '<span class="badge badge-'+g[1]+'">'+saEsc(g[0])+'</span>'; }
+function _renderMonitoringHTML(summary, recent, publicErrs, serverErrs, cronHealth, grouped, anomalies, quotas, slowQueries, topEndpoints, fixQueue, echecs){
+  echecs=echecs||{}; var illisibles=Object.keys(echecs), h='', esc=saEsc, quand=function(d){ return d?esc(lxFmtParis(d,true)):'—'; }, mini=function(t){ return '<div class="lx-mini su-n">'+t+'</div>'; };
+  // Compteurs : problèmes de l'application et des services
+  var t1=0, t24=0, t7=0; summary.forEach(function(s){ t1+=Number(s.nb_erreurs_1h)||0; t24+=Number(s.nb_erreurs_24h)||0; t7+=Number(s.nb_erreurs_7j)||0; });
+  serverErrs.forEach(function(e){ if(!e||!e.reported_at) return; var a=Date.now()-new Date(e.reported_at).getTime(); if(a<=36e5) t1++; if(a<=864e5) t24++; if(a<=6048e5) t7++; });
+  try{ h+=_lxMonitoringEnClair(serverErrs,publicErrs,recent,!!(echecs['pages publiques']||echecs['problèmes des services'])); }catch(_e){}
+  if(illisibles.length) h+='<div role="alert" class="lx-info"><b>Lecture impossible</b> : '+esc(illisibles.join(', '))+'. Les chiffres ci-dessous sont incomplets.</div>';
+  var k=function(l,v,c){ return '<div class="kpi"><div class="kpi-label">'+l+'</div><div class="kpi-value" style="color:var(--'+c+')">'+lxNb(v)+'</div></div>'; };
+  h+='<div class="kpi-row">'+k('Dernière heure',t1,t1?'red':'text2')+k('Dernières 24 heures',t24,t24?'orange':'text2')+k('7 derniers jours',t7,'purple')+k('Établissements concernés',summary.length,summary.length?'orange':'text2')+'</div>';
+  if(!summary.length&&!recent.length&&!t7&&!illisibles.length) h+='<div class="lx-info ok"><b>Aucun problème relevé sur 7 jours</b><div class="lx-mini">La surveillance est active sur chaque appareil des établissements.</div></div>';
 
-  // === Top endpoints qui échouent (server_errors groupé par http_path) ===
-  topEndpoints = topEndpoints || [];
-  if(topEndpoints.length > 0){
-    h+='<div style="margin-bottom:24px"><h2 style="font-size:16px;margin:0 0 12px;color:var(--gold)">Adresses les plus en erreur sur 24 heures</h2>';
-    h+='<div class="table-wrap">';
-    h+='<table style="width:100%;border-collapse:collapse;font-size:12px">';
-    h+='<thead><tr>'
-      +'<th style="text-align:left;padding:9px 12px;color:var(--text3);font-size:12px">Adresse</th>'
-      +'<th style="text-align:center;padding:9px 12px;color:var(--text3);font-size:12px">Erreurs</th>'
-      +'<th style="text-align:center;padding:9px 12px;color:var(--text3);font-size:12px">Réponse</th>'
-      +'<th style="text-align:center;padding:9px 12px;color:var(--text3);font-size:12px">Sévérité</th>'
-      +'<th style="text-align:left;padding:9px 12px;color:var(--text3);font-size:12px">Échantillon</th>'
-      +'<th style="text-align:right;padding:9px 12px;color:var(--text3);font-size:12px">Dernière</th>'
-      +'</tr></thead><tbody>';
-    topEndpoints.forEach(function(ep){
-      var sevColor = ep.worst_severity==='critical' ? 'var(--red)' : (ep.worst_severity==='error'?'var(--orange)':'var(--orange)');
-      var statusColor = (ep.last_status>=500) ? 'var(--red)' : ((ep.last_status>=400)?'var(--orange)':'var(--text3)');
-      var msgShort = (ep.sample_msg||'').length>80 ? ep.sample_msg.slice(0,80)+'…' : (ep.sample_msg||'—');
-      var lastShort = ep.last_seen ? lxFmtParis(ep.last_seen,true) : '—';
-      h+='<tr style="border-top:1px solid var(--border)">'
-        +'<td style="padding:8px 12px;color:var(--text2);font-family:var(--code);font-size:12px;max-width:280px;overflow:hidden;text-overflow:ellipsis" title="'+_esc(ep.http_path||'')+'">'+_esc(ep.http_path||'—')+'</td>'
-        +'<td style="text-align:center;padding:8px 12px;color:'+sevColor+';font-weight:800">'+_esc(ep.nb_errors)+'</td>'
-        +'<td style="text-align:center;padding:8px 12px;color:'+statusColor+';font-weight:700">'+_esc(ep.last_status||'—')+'</td>'
-        +'<td style="text-align:center;padding:8px 12px"><span style="padding:2px 8px;background:var(--bg3);color:'+sevColor+';font-size:12px;font-weight:800">'+_esc(ep.worst_severity||'?')+'</span></td>'
-        +'<td style="padding:8px 12px;color:var(--text2);font-family:var(--code);font-size:12px;max-width:350px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+_esc(ep.sample_msg||'')+'">'+_esc(msgShort)+'</td>'
-        +'<td style="text-align:right;padding:8px 12px;color:var(--text3);font-size:12px;white-space:nowrap">'+_esc(lastShort)+'</td>'
-        +'</tr>';
-    });
-    h+='</tbody></table></div>';
-    h+='<div style="font-size:12px;color:var(--text3);margin-top:8px">Adresses internes qui ont produit le plus d’erreurs en 24 heures.</div></div>';
-  }
+  // Problèmes relevés (regroupés)
+  var per=window._lxGroupHours||24;
+  h+='<div class="su-h"><div class="lx-t2">Problèmes relevés</div><div class="lx-li">'+[[24,'24 heures'],[168,'7 jours'],[720,'30 jours']].map(function(p){ return '<button type="button" class="tb-btn'+(per===p[0]?' primary':'')+'" aria-pressed="'+(per===p[0])+'" data-lx-click="lxSetGroupedPeriod('+p[0]+')">'+p[1]+'</button>'; }).join('')+'</div></div>';
+  if(echecs['problèmes regroupés']) h+=mini('Lecture impossible pour le moment : état inconnu.');
+  else if(!grouped.length) h+=mini('Aucun problème sur cette période.');
+  else h+=suTab(['Ce qui se passe','Où','Répétitions','Établissements','Première fois','Dernière fois',''],grouped.map(function(g){
+      var sig=saJs(g.signature||''), ou=g.source_type==='audit_log'?'Application':(g.source_type==='server_errors'?'Services':'Pages ouvertes au public');
+      return ['<button type="button" class="lx-lien" title="Voir le détail et demander la correction" data-lx-click="lxShowErrorDetail(\''+sig+'\')">'+esc(suTitre(g.msg,g.source_type,g.last_seen))+'</button>'+(g.severity_max==='critical'?' '+suGravite('critical'):'')+(g.reopened?' <span class="badge badge-red" title="Ce problème avait été marqué comme résolu, mais il est réapparu.">Réapparu</span>':'')+suTech('g|'+g.signature,[['Type',lxCodeLib(g.category)],['Message',g.msg]]),
+        ou,esc(g.nb_occurrences),esc(g.salons_count||0),quand(g.first_seen),quand(g.last_seen),'<button type="button" class="tb-btn" data-lx-click="lxSnoozeSignature(\''+sig+'\', 7)">Ignorer 7 jours</button>']; }))
+    +mini('Ouvrez une ligne pour voir le détail et demander la correction. Les problèmes résolus sont masqués, sauf s’ils réapparaissent.');
 
-  // === FIX 2026-05-17 nuit : Activité inhabituelle (silence = bug) ===
-  anomalies = anomalies || [];
-  if(anomalies.length > 0){
-    h+='<div style="margin-bottom:24px;padding:18px;background:var(--orange-bg);border:1px solid var(--orange)">';
-    h+='<h2 style="font-size:16px;margin:0 0 12px;color:var(--orange)">Activité inhabituelle détectées ('+anomalies.length+')</h2>';
-    h+='<div style="font-size:12px;color:var(--text3);margin-bottom:12px">Un silence inhabituel est aussi un signe : l’activité du jour est comparée à la moyenne de 14 jours.</div>';
-    anomalies.forEach(function(a){
-      var ratio = a.ratio != null ? lxPct(Math.round(a.ratio * 100)) : '—';
-      h+='<div style="padding:10px 12px;background:var(--bg2);border-left:3px solid var(--orange);margin-bottom:8px">';
-      h+='<div style="font-weight:700;color:var(--orange);font-size:14px">'+_esc(a.anomaly_kind||'')+' — '+_esc(a.salon_nom||'')+'</div>';
-      h+='<div style="font-size:12px;color:var(--text2);margin-top:4px">'+_esc(a.message||'')+'</div>';
-      h+='<div style="font-size:12px;color:var(--text3);margin-top:4px">Attendu : '+_esc(a.expected_today||0)+' • Réel : <strong style="color:var(--orange)">'+_esc(a.actual_today||0)+'</strong> • Ratio : '+ratio+'</div>';
-      h+='</div>';
-    });
-    h+='</div>';
-  }
+  if(summary.length) h+='<div class="lx-t2">Par établissement, sur 7 jours</div>'+suTab(['Établissement','1 heure','24 heures','7 jours','Problème le plus fréquent','Dernière fois'],summary.map(function(s){
+    return ['<b>'+esc(s.salon_nom)+'</b> <span class="badge badge-gris">'+esc({pro:'Pro',essential:'Essentiel'}[s.salon_plan]||s.salon_plan||'')+'</span>','<span style="color:var(--'+(s.nb_erreurs_1h>0?'red':'text3')+')">'+esc(s.nb_erreurs_1h)+'</span>','<span style="color:var(--'+(s.nb_erreurs_24h>0?'orange':'text3')+')">'+esc(s.nb_erreurs_24h)+'</span>',esc(s.nb_erreurs_7j),s.message_le_plus_frequent?esc(suTitre(s.message_le_plus_frequent,'appli'))+suTech('s|'+s.salon_nom,[['Message',s.message_le_plus_frequent]]):'—',esc(lxQuand(s.derniere_erreur_paris))]; }));
 
-  // === FIX 2026-05-17 nuit : Quotas / coûts ===
-  quotas = quotas || [];
-  if(quotas.length > 0){
-    h+='<div style="margin-bottom:24px;padding:18px;background:var(--gold-bg);border:1px solid var(--gold2)">';
-    h+='<h2 style="font-size:16px;margin:0 0 12px;color:var(--orange)">Limites et ressources surveillées ('+quotas.length+')</h2>';
-    quotas.forEach(function(q){
-      var sevColor = q.severity==='critical' ? 'var(--red)' : (q.severity==='error'?'var(--orange)':'var(--orange)');
-      h+='<div style="padding:10px 12px;background:var(--bg2);border-left:3px solid '+sevColor+';margin-bottom:8px">';
-      h+='<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">';
-      h+='<div style="font-weight:700;color:'+sevColor+';font-size:14px">'+_esc(lxTacheLib(q.resource))+'</div>';
-      if(q.usage_pct != null) h+='<div style="font-size:14px;font-weight:800;color:'+sevColor+'">'+lxPct(q.usage_pct,1)+'</div>';
-      h+='</div>';
-      h+='<div style="font-size:12px;color:var(--text2);margin-top:4px">'+_esc(q.message||'')+'</div>';
-      if(q.usage_label || q.threshold_label) h+='<div style="font-size:12px;color:var(--text3);margin-top:4px">'+_esc(q.usage_label||'')+(q.threshold_label?' / '+_esc(q.threshold_label):'')+'</div>';
-      h+='</div>';
-    });
-    h+='</div>';
-  }
+  if(fixQueue.length) h+='<div class="lx-t2">Demandes envoyées à Claude ('+fixQueue.length+')</div>'+fixQueue.map(function(f){ var c=f.status==='in_progress', d=f.sample_message||f.signature;
+    return '<div class="cl-c" style="border-left-color:var(--'+(c?'orange':'gold')+')"><div class="cl-h"><span class="badge badge-'+(c?'orange':'gold')+'">'+(c?'En cours':'En attente')+'</span><b>'+esc(f.sample_message?suTitre(f.sample_message,''):(f.classification&&f.classification.human_title)||'Problème technique')+'</b></div><div class="lx-mini">'+esc(f.salon_nom||'—')+' · demandé le '+quand(f.requested_at)+'. Traitée à la prochaine séance de travail.</div>'+(f.claude_notes?'<div style="margin-top:6px">'+esc(f.claude_notes)+'</div>':'')+suTech('f|'+f.id,[['Nature',f.classification&&f.classification.human_title],['Message',d]])+'</div>'; }).join('');
 
-  // === FIX 2026-05-17 nuit : Vue groupée par signature (24h) ===
-  // Évite que 100 occurrences du même bug polluent le panel.
-  grouped = grouped || [];
-  var curHours = window._lxGroupHours || 24;
-  var periodLabel = curHours <= 24 ? '24 heures' : (curHours <= 168 ? '7 jours' : '30 jours');
-  function periodBtn(h, label, active){
-    return '<button type="button" class="tb-btn'+(active?' primary':'')+'" data-lx-click="lxSetGroupedPeriod('+saNum(h)+')">'+label+'</button>';
-  }
-  if(grouped.length > 0){
-    h+='<div style="margin-bottom:24px"><h2 style="font-size:16px;margin:0 0 12px;color:var(--gold);display:flex;align-items:center;flex-wrap:wrap">Erreurs regroupées : '+lxPl(grouped.length,'erreur différente')+' ('+periodLabel+')'
-      +'<span class="lx-li" style="margin-left:auto">'+periodBtn(24,'24 heures',curHours===24)+periodBtn(168,'7 jours',curHours===168)+periodBtn(720,'30 jours',curHours===720)+'</span></h2>';
-    h+='<div class="table-wrap">';
-    h+='<table style="width:100%;border-collapse:collapse;font-size:12px">';
-    h+='<thead><tr>'
-      +'<th style="text-align:left;padding:10px 12px;color:var(--text3);font-size:12px">Origine</th>'
-      +'<th style="text-align:left;padding:10px 12px;color:var(--text3);font-size:12px">Type</th>'
-      +'<th style="text-align:center;padding:10px 12px;color:var(--text3);font-size:12px">Répétitions</th>'
-      +'<th style="text-align:center;padding:10px 12px;color:var(--text3);font-size:12px">Établissements</th>'
-      +'<th style="text-align:left;padding:10px 12px;color:var(--text3);font-size:12px">Message</th>'
-      +'<th style="text-align:right;padding:10px 12px;color:var(--text3);font-size:12px">Première</th>'
-      +'<th style="text-align:right;padding:10px 12px;color:var(--text3);font-size:12px">Dernière</th>'
-      +'<th style="text-align:center;padding:10px 12px;color:var(--text3);font-size:12px">Action</th>'
-      +'</tr></thead><tbody>';
-    grouped.forEach(function(g){
-      var sevColor = g.severity_max==='critical' ? 'var(--red)' : (g.severity_max==='error'?'var(--orange)':(g.severity_max==='warning'?'var(--orange)':'var(--text2)'));
-      var sevBg = g.severity_max==='critical' ? 'var(--red-bg)' : (g.severity_max==='error'?'var(--orange-bg)':(g.severity_max==='warning'?'var(--gold-bg)':'var(--bg3)'));
-      var srcLabel = g.source_type==='audit_log'?'Application':(g.source_type==='server_errors'?'Services':'Pages publiques');
-      var msgShort = (g.msg||'').length>80 ? g.msg.slice(0,80)+'…' : (g.msg||'—');
-      var firstShort = g.first_seen ? lxFmtParis(g.first_seen,true) : '—';
-      var lastShort = g.last_seen ? lxFmtParis(g.last_seen,true) : '—';
-      var sigEscaped = saJs(g.signature||''); // 2026-10-14 : barres obliques inverses, guillemets, < et retours ligne aussi
-      // Badge réouverte (priorité visuelle max)
-      var statusBadge = '';
-      var rowBg = '';
-      if(g.reopened){
-        statusBadge = '<span style="display:inline-block;margin-left:6px;padding:2px 6px;background:var(--red-bg);color:var(--red);font-size:12px;font-weight:800" title="Cette erreur avait été marquée résolue, mais elle est réapparue.">Réapparue</span>';
-        rowBg = 'background:var(--red-bg);';
-      }
-      h+='<tr style="'+rowBg+'">'
-        +'<td><button type="button" class="lx-lien" title="Voir le détail de cette erreur" data-lx-click="lxShowErrorDetail(\''+sigEscaped+'\')">'+_esc(srcLabel)+'</button></td>'
-        +'<td style="padding:8px 12px"><span style="padding:2px 8px;background:'+sevBg+';color:'+sevColor+';font-size:12px;font-weight:800">'+_esc(lxCodeLib(g.category))+'</span>'+statusBadge+'</td>'
-        +'<td style="text-align:center;padding:8px 12px;color:'+sevColor+';font-weight:800">'+_esc(g.nb_occurrences)+'</td>'
-        +'<td style="text-align:center;padding:8px 12px;color:var(--text3)">'+_esc(g.salons_count||0)+'</td>'
-        +'<td style="padding:8px 12px;color:var(--text2);font-family:var(--code);font-size:12px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+_esc(g.msg||'')+'">'+_esc(msgShort)+'</td>'
-        +'<td style="text-align:right;padding:8px 12px;color:var(--text3);font-size:12px;white-space:nowrap">'+_esc(firstShort)+'</td>'
-        +'<td style="text-align:right;padding:8px 12px;color:var(--text3);font-size:12px;white-space:nowrap">'+_esc(lastShort)+'</td>'
-        +'<td style="text-align:center;padding:8px 12px;white-space:nowrap" data-lx-click="event.stopPropagation()"><button class="tb-btn" data-lx-click="lxSnoozeSignature(\''+sigEscaped+'\', 7)" title="Ignorer cette erreur pendant 7 jours">Ignorer</button></td>'
-        +'</tr>';
-    });
-    h+='</tbody></table></div>';
-    h+='<div style="font-size:12px;color:var(--text3);margin-top:8px">Ouvrez une ligne pour voir le détail. Les erreurs résolues sont masquées, sauf si elles réapparaissent.</div></div>';
-  }
-
-  // === Détail des erreurs récentes ===
-  if(recent.length > 0){
-    h+='<h2 style="font-size:16px;margin:0 0 12px;color:var(--gold)">Détail des erreurs récentes ('+recent.length+' au plus)</h2>';
-    h+='<div style="display:flex;flex-direction:column;gap:10px">';
-    recent.slice(0, 30).forEach(function(r){
-      // FIX 2026-05-15 : badge type d'erreur (JS_ERROR rouge / DB_ERROR orange / JS_CONSOLE_ERROR jaune)
-      var typeColor = 'var(--red)'; var typeLabel = 'Page'; var typeBg = 'var(--red-bg)';
-      if(r.action_type === 'DB_ERROR'){ typeColor='var(--orange)'; typeLabel='Base'; typeBg='var(--orange-bg)'; }
-      else if(r.action_type === 'JS_CONSOLE_ERROR'){ typeColor='var(--orange)'; typeLabel='Navigateur'; typeBg='var(--gold-bg)'; }
-      h+='<div style="background:var(--bg2);border:1px solid var(--border);border-left:3px solid '+typeColor+';padding:12px 14px">';
-      h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:12px;flex-wrap:wrap;gap:8px">';
-      h+='<div><span style="display:inline-block;padding:2px 8px;background:'+typeBg+';color:'+typeColor+';font-size:12px;font-weight:800;margin-right:8px">'+typeLabel+'</span><strong style="color:var(--text)">'+_esc(r.salon_nom)+'</strong> <span style="color:var(--text3);margin-left:6px">'+_esc(r.operator_name||'?')+'</span></div>';
-      h+='<div style="color:var(--text3)">'+_esc(lxQuand(r.quand_paris))+'</div>';
-      h+='</div>';
-      h+='<div style="font-family:var(--code);font-size:12px;color:var(--red);margin-bottom:6px;word-break:break-word">'+_esc(r.msg||'')+'</div>';
-      var meta='';
-      if(r.file) meta+='<span style="color:var(--text3);margin-right:10px">'+_esc((r.file||'').split('/').pop().split('?')[0])+(r.line?':'+_esc(r.line):'')+'</span>';
-      if(r.url) meta+='<span style="color:var(--text3);margin-right:10px">'+_esc(r.url)+'</span>';
-      if(r.user_agent){
-        var uaShort = r.user_agent.indexOf('Android')>=0?'Android':r.user_agent.indexOf('iPhone')>=0?'iPhone':r.user_agent.indexOf('iPad')>=0?'iPad':r.user_agent.indexOf('Windows')>=0?'Windows':r.user_agent.indexOf('Macintosh')>=0?'Mac':'Autre';
-        meta+='<span style="color:var(--text3)">'+uaShort+'</span>';
-      }
-      if(meta) h+='<div style="font-size:12px;margin-top:4px">'+meta+'</div>';
-      if(r.stack){
-        h+='<details style="margin-top:8px"><summary style="cursor:pointer;font-size:12px;color:var(--text3)">Trace de l’erreur</summary>';
-        h+='<pre style="margin:8px 0 0;padding:10px;background:var(--bg);font-size:12px;color:var(--text2);overflow-x:auto;white-space:pre-wrap;word-break:break-all">'+_esc(r.stack)+'</pre>';
-        h+='</details>';
-      }
-      h+='</div>';
-    });
-    h+='</div>';
-  } else {
-    if(summary.length===0){
-      h+='<div style="text-align:center;padding:60px 20px;color:var(--text3)">'
-        +'<div style="font-size:26px;margin-bottom:12px">🎉</div>'
-        +'<div style="font-weight:700;font-size:16px;color:var(--text2)">Pas une seule erreur JavaScript détectée sur 7 jours</div>'
-        +'<div style="font-size:12px;margin-top:6px">La surveillance est active sur chaque appareil des établissements.</div>'
-        +'</div>';
-    }
-  }
-  // === Section "Pages publiques anonymes" — index, tarifs, pro, inscription, etc. ===
-  if(publicErrs && publicErrs.length > 0){
-    h+='<div style="margin:30px 0 12px;display:flex;align-items:center;gap:10px"><h2 style="font-size:16px;margin:0;color:var(--gold)">Erreurs sur pages publiques</h2><span style="font-size:12px;color:var(--text3)">'+lxPl(publicErrs.length,'erreur')+'</span></div>';
-    h+='<div class="table-wrap">';
-    h+='<table style="width:100%;border-collapse:collapse;font-size:12px">';
-    h+='<thead><tr>'
-      +'<th style="text-align:left;padding:9px 12px;color:var(--text3);font-size:12px">Source</th>'
-      +'<th style="text-align:left;padding:9px 12px;color:var(--text3);font-size:12px">Type</th>'
-      +'<th style="text-align:left;padding:9px 12px;color:var(--text3);font-size:12px">Message</th>'
-      +'<th style="text-align:left;padding:9px 12px;color:var(--text3);font-size:12px">Page</th>'
-      +'<th style="text-align:right;padding:9px 12px;color:var(--text3);font-size:12px">Quand</th>'
-      +'</tr></thead><tbody>';
-    var LX_PAGES_PUB={index:'Accueil',tarifs:'Tarifs',pro:'Page Pro',inscription:'Inscription',compte:'Compte client',bons_cadeaux:'Bons cadeaux',recherche:'Recherche',site_salon:'Page d’un établissement',other:'Autre'};
-    var sourceColors = {
-      index:'var(--cat1)', tarifs:'var(--cat2)', pro:'var(--cat3)', inscription:'var(--cat4)',
-      compte:'var(--cat5)', bons_cadeaux:'var(--cat6)', recherche:'var(--cat7)', site_salon:'var(--cat8)', other:'var(--cat9)'
-    };
-    for(var pi=0; pi<Math.min(publicErrs.length, 20); pi++){
-      var pe = publicErrs[pi];
-      var col = sourceColors[pe.source] || 'var(--text2)';
-      var ago = lxFmtParis(pe.reported_at,true);
-      var msg = saEsc(pe.message || ''); // 2026-10-14 : guillemets aussi (attribut title)
-      h+='<tr style="border-top:1px solid var(--border)">'
-        +'<td style="padding:8px 12px"><span style="display:inline-block;padding:3px 8px;font-size:12px;font-weight:700;background:var(--bg3);border-left:3px solid '+col+'">'+saEsc(LX_PAGES_PUB[pe.source]||pe.source)+'</span></td>'
-        +'<td style="padding:8px 12px;color:var(--text3);font-size:12px">'+saEsc(pe.type)+'</td>'
-        +'<td style="padding:8px 12px;color:var(--red);max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+msg+'">'+msg+'</td>'
-        +'<td style="padding:8px 12px;color:var(--text3);font-size:12px;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+saEsc(pe.page||'')+(pe.salon_slug ? ' <span style="color:var(--gold)">['+saEsc(pe.salon_slug)+']</span>' : '')+'</td>'
-        +'<td style="padding:8px 12px;color:var(--text3);font-size:12px;text-align:right;white-space:nowrap">'+ago+'</td>'
-        +'</tr>';
-    }
-    h+='</tbody></table></div>';
-    h+='<div style="font-size:12px;color:var(--text3);margin-top:8px">Erreurs relevées sur les pages publiques (accueil, tarifs, inscription…), sans lien avec un établissement.</div>';
-  } else if(echecs['pages publiques']){ h+=_nonLu('Pages publiques');
-  } else {
-    h+='<div style="margin-top:24px;padding:16px;background:var(--green-bg);border:1px solid var(--green);font-size:14px;color:var(--green)"><strong>Pages publiques</strong> · Aucune erreur récente sur l’accueil, les tarifs, l’inscription, le compte, les bons cadeaux et la recherche.</div>';
-  }
-  // === Section "Erreurs serveur" — Worker Cloudflare, Edge functions Supabase, Cron ===
-  if(serverErrs && serverErrs.length > 0){
-    var nbCritical = serverErrs.filter(function(s){return s.severity==='critical';}).length;
-    h+='<div style="margin:30px 0 12px;display:flex;align-items:center;gap:10px">'
-      +'<h2 style="font-size:16px;margin:0;color:'+(nbCritical>0?'var(--red)':'var(--gold)')+'">Erreurs des services</h2>'
-      +'<span style="font-size:12px;color:var(--text3)">'+lxPl(serverErrs.length,'erreur')+(nbCritical>0?' · '+lxPl(nbCritical,'critique'):'')+'</span>'
-      +'</div>';
-    h+='<div class="table-wrap">';
-    h+='<table style="width:100%;border-collapse:collapse;font-size:12px">';
-    h+='<thead><tr>'
-      +'<th style="text-align:left;padding:9px 12px;color:var(--text3);font-size:12px">Sévérité</th>'
-      +'<th style="text-align:left;padding:9px 12px;color:var(--text3);font-size:12px">Source</th>'
-      +'<th style="text-align:left;padding:9px 12px;color:var(--text3);font-size:12px">Message</th>'
-      +'<th style="text-align:left;padding:9px 12px;color:var(--text3);font-size:12px">Adresse</th>'
-      +'<th style="text-align:right;padding:9px 12px;color:var(--text3);font-size:12px">Quand</th>'
-      +'</tr></thead><tbody>';
-    var sevColors = { critical:'var(--red)', error:'var(--orange)', warning:'var(--orange)' };
-    for(var si=0; si<Math.min(serverErrs.length, 20); si++){
-      var se = serverErrs[si];
-      var sevCol = sevColors[se.severity] || 'var(--text2)';
-      var ago = lxFmtParis(se.reported_at,true);
-      var msg = saEsc(se.message || ''); // 2026-10-14 : guillemets aussi (attribut title)
-      h+='<tr style="border-top:1px solid var(--border)">'
-        +'<td style="padding:8px 12px"><span style="display:inline-block;padding:3px 8px;font-size:12px;font-weight:800;background:var(--bg3);color:'+sevCol+'">'+saEsc({critical:'Grave',error:'Erreur',warning:'À surveiller',info:'Information'}[se.severity]||se.severity)+'</span></td>'
-        +'<td style="padding:8px 12px;color:var(--text3);font-size:12px;font-family:var(--code)">'+saEsc(String(se.source||'').replace(/^edge_fn:/,'Traitement ').replace(/^worker\b:?/i,'Routage du site ').replace(/^cron:/,'Tâche '))+'</td>'
-        +'<td style="padding:8px 12px;color:var(--red);max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+msg+'">'+msg+'</td>'
-        +'<td style="padding:8px 12px;color:var(--text3);font-size:12px;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+saEsc(se.http_path||'')+(se.http_status?' <span style="color:var(--red)">'+saEsc(se.http_status)+'</span>':'')+'</td>'
-        +'<td style="padding:8px 12px;color:var(--text3);font-size:12px;text-align:right;white-space:nowrap">'+ago+'</td>'
-        +'</tr>';
-    }
-    h+='</tbody></table></div>';
-    h+='<div style="font-size:12px;color:var(--text3);margin-top:8px">Routage du site, traitements et tâches automatiques. Les erreurs graves déclenchent un e-mail d’alerte.</div>';
-  } else if(echecs['erreurs des services']){ h+=_nonLu('Services');
-  } else {
-    h+='<div style="margin-top:24px;padding:16px;background:var(--green-bg);border:1px solid var(--green);font-size:14px;color:var(--green)"><strong>Services</strong> · Aucune erreur récente sur le routage du site, les traitements et les tâches automatiques.</div>';
-  }
-  // === FIX 2026-05-17 nuit : Opérations lentes de la base (pg_stat_statements) ===
-  slowQueries = slowQueries || [];
-  if(slowQueries.length > 0){
-    h+='<div style="margin-top:24px"><h2 style="font-size:16px;margin:0 0 12px;color:var(--gold)">Opérations lentes de la base ('+slowQueries.length+', moyenne de 200 ms ou plus)</h2>';
-    h+='<div class="table-wrap">';
-    h+='<table style="width:100%;border-collapse:collapse;font-size:12px">';
-    h+='<thead><tr>'
-      +'<th style="text-align:left;padding:8px 12px;color:var(--text3);font-size:12px">Opération</th>'
-      +'<th style="text-align:center;padding:8px 12px;color:var(--text3);font-size:12px">Appels</th>'
-      +'<th style="text-align:right;padding:8px 12px;color:var(--text3);font-size:12px">Moyenne (ms)</th>'
-      +'<th style="text-align:right;padding:8px 12px;color:var(--text3);font-size:12px">Maximum (ms)</th>'
-      +'<th style="text-align:right;padding:8px 12px;color:var(--text3);font-size:12px">Total (ms)</th>'
-      +'<th style="text-align:right;padding:8px 12px;color:var(--text3);font-size:12px">Part du temps</th>'
-      +'</tr></thead><tbody>';
-    slowQueries.forEach(function(q){
-      var meanColor = q.mean_ms > 1000 ? 'var(--red)' : (q.mean_ms > 500 ? 'var(--orange)' : 'var(--orange)');
-      var pctColor = q.pct_total > 20 ? 'var(--red)' : (q.pct_total > 10 ? 'var(--orange)' : 'var(--text3)');
-      var qShort = (q.query_short||'').length > 100 ? q.query_short.slice(0,100)+'…' : (q.query_short||'');
-      h+='<tr style="border-top:1px solid var(--border)" title="'+_esc(q.query_short||'')+'">'
-        +'<td style="padding:8px 12px;color:var(--text2);font-family:var(--code);max-width:500px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+_esc(qShort)+'</td>'
-        +'<td style="text-align:center;padding:8px 12px;color:var(--text2)">'+_esc(q.calls||0)+'</td>'
-        +'<td style="text-align:right;padding:8px 12px;color:'+meanColor+';font-weight:700">'+_esc(q.mean_ms||0)+'</td>'
-        +'<td style="text-align:right;padding:8px 12px;color:var(--text3)">'+_esc(q.max_ms||0)+'</td>'
-        +'<td style="text-align:right;padding:8px 12px;color:var(--text3)">'+_esc(q.total_ms||0)+'</td>'
-        +'<td style="text-align:right;padding:8px 12px;color:'+pctColor+';font-weight:700">'+lxPct(q.pct_total||0,1)+'</td>'
-        +'</tr>';
-    });
-    h+='</tbody></table></div>';
-    h+='<div style="font-size:12px;color:var(--text3);margin-top:8px">Vous êtes alerté si une opération dépasse 1 seconde en moyenne. Dernière colonne : part du temps total de la base.</div></div>';
-  }
-
-  // === Section Cron health (FIX 2026-05-16 nuit : visibilité 100% sur les jobs planifiés) ===
-  cronHealth = cronHealth || [];
-  if(cronHealth.length > 0){
-    var anyFail = cronHealth.some(function(c){ return Number(c.ko_7j||0) > 0; });
-    h+='<div style="margin-top:24px"><h2 style="font-size:16px;margin:0 0 12px;color:'+(anyFail?'var(--orange)':'var(--gold)')+'">Tâches automatiques sur 7 jours '
-      +'<span style="font-size:12px;color:var(--text3);font-weight:400">'+cronHealth.length+' tâche'+(cronHealth.length>1?'s':'')+'</span></h2>';
-    h+='<div class="table-wrap"><table style="width:100%;border-collapse:collapse;font-size:12px">';
-    h+='<thead><tr>'
-      +'<th style="text-align:left;padding:8px 12px;color:var(--text3);font-size:12px">Tâche</th>'
-      +'<th style="text-align:left;padding:8px 12px;color:var(--text3);font-size:12px">Horaire</th>'
-      +'<th style="text-align:center;padding:8px 12px;color:var(--text3);font-size:12px">Réussites</th>'
-      +'<th style="text-align:center;padding:8px 12px;color:var(--text3);font-size:12px">Échecs</th>'
-      +'<th style="text-align:right;padding:8px 12px;color:var(--text3);font-size:12px">Dernier succès</th>'
-      +'<th style="text-align:right;padding:8px 12px;color:var(--text3);font-size:12px">Dernier échec</th>'
-      +'</tr></thead><tbody>';
-    cronHealth.forEach(function(c){
-      var ko = Number(c.ko_7j||0);
-      var ok = Number(c.ok_7j||0);
-      h+='<tr style="border-top:1px solid var(--border)">'
-        +'<td style="padding:8px 12px;font-weight:600;color:var(--text)">'+_esc(lxTacheLib(c.jobname))+'</td>'
-        +'<td style="padding:8px 12px;color:var(--text3);font-family:var(--code);font-size:12px">'+_esc(lxHoraire(c.schedule))+'</td>'
-        +'<td style="text-align:center;padding:8px 12px;color:'+(ok>0?'var(--green)':'var(--text3)')+';font-weight:'+(ok>0?'700':'500')+'">'+ok+'</td>'
-        +'<td style="text-align:center;padding:8px 12px;color:'+(ko>0?'var(--red)':'var(--text3)')+';font-weight:'+(ko>0?'800':'500')+'">'+ko+'</td>'
-        +'<td style="text-align:right;padding:8px 12px;color:var(--text3);font-size:12px;white-space:nowrap">'+(c.dernier_succes?lxFmtParis(c.dernier_succes,true):'—')+'</td>'
-        +'<td style="text-align:right;padding:8px 12px;color:'+(c.dernier_echec?'var(--red)':'var(--text3)')+';font-size:12px;white-space:nowrap" title="'+_esc(c.dernier_msg_echec||'')+'">'+(c.dernier_echec?lxFmtParis(c.dernier_echec,true):'—')+'</td>'
-        +'</tr>';
-    });
-    h+='</tbody></table></div>';
-    h+='<div style="font-size:12px;color:var(--text3);margin-top:8px">Tout échec d’une tâche apparaît aussi dans les erreurs des services.</div></div>';
-  }
-  h+='<div style="text-align:center;color:var(--text3);font-size:12px;margin-top:24px">Actualisé toutes les 60 secondes quand la page est affichée — dernière mise à jour : '+new Date().toLocaleTimeString('fr-FR')+'</div>';
-  return h;
-}
-function _kpi(label, value, color){
-  return '<div class="kpi"><div class="kpi-label">'+label+'</div><div class="kpi-value" style="color:'+color+'">'+value+'</div></div>';
+  // ===== Pour le dépannage : replié, rien n'est retiré =====
+  var sec=function(cle,titre,n,un,des,corps,note,ko){ return '<details class="su-d" data-k="'+cle+'"><summary><b>'+titre+'</b><span class="lx-mini'+(ko?' at':'')+'">'+(ko?'lecture impossible, état inconnu':n?lxPl(n,un,des):'rien à signaler')+'</span>'+lxIc('bas')+'</summary>'+(ko?mini('Lecture impossible pour le moment : état inconnu.'):n?corps():'')+(note?mini(note):'')+'</details>'; };
+  h+='<div class="lx-t2">Pour le dépannage</div><div class="lx-mini" style="margin-bottom:8px">Ces détails servent à Claude pour corriger. Vous n’avez rien à y faire.</div><div class="su-ds">';
+  var nR=Math.min(recent.length,30), nP=Math.min(publicErrs.length,20), nS=Math.min(serverErrs.length,20), sur=function(a,b,t){ return a<b?'Les '+a+' plus récents sur '+b+(t?'. ':'.')+(t||''):t||''; };
+  h+=sec('recents','Derniers problèmes, un par un',recent.length,'problème','',function(){ return suTab(['Établissement','Utilisateur','Appareil','Ce qui se passe','Quand'],recent.slice(0,30).map(function(r,i){
+      return [esc(r.salon_nom||'—'),esc(r.operator_name||'—'),esc(suAppareil(r.user_agent)||'—'),esc(suTitre(r.msg,'appli'))+suTech('r|'+(r.quand_paris||i)+'|'+(r.salon_nom||''),[['Type',lxCodeLib(r.action_type)],['Message',r.msg],['Fichier',r.file?String(r.file).split('/').pop().split('?')[0]+(r.line?', ligne '+r.line:''):''],['Adresse',r.url]],r.stack),esc(lxQuand(r.quand_paris))]; })); },sur(nR,recent.length));
+  var LIB={index:'Accueil',tarifs:'Tarifs',pro:'Page Pro',inscription:'Inscription',compte:'Compte client',bons_cadeaux:'Bons cadeaux',recherche:'Recherche',site_salon:'Page d’un établissement',other:'Autre'};
+  h+=sec('publics','Pages ouvertes au public',publicErrs.length,'problème','',function(){ return suTab(['Page','Ce qui se passe','Adresse','Quand'],publicErrs.slice(0,20).map(function(p){
+      return [esc(LIB[p.source]||p.source),esc(suTitre(p.message,'site public',p.reported_at))+suTech('p|'+p.id,[['Nature',p.type],['Message',p.message]]),esc(p.page||'—')+(p.salon_slug?' <span style="color:var(--gold)">'+esc(p.salon_slug)+'</span>':''),quand(p.reported_at)]; })); },sur(nP,publicErrs.length,'Accueil, tarifs, inscription, compte, bons cadeaux et recherche.'),echecs['pages publiques']);
+  var nG=serverErrs.filter(function(s){ return s.severity==='critical'; }).length;
+  h+=sec('services','Services',serverErrs.length,'problème','',function(){ return suTab(['Gravité','Service','Ce qui se passe','Adresse','Quand'],serverErrs.slice(0,20).map(function(s){
+      var src=String(s.source||''), nom=lxTacheLib(src.replace(/^edge_fn:/,'').replace(/^worker\b:?/i,'').replace(/^cron:/,'')||'accès au site');
+      return [suGravite(s.severity),esc((/^worker/i.test(src)?'Accès au site : ':/^cron:/.test(src)?'Tâche : ':/^edge_fn:/.test(src)?'Traitement : ':'')+nom),esc(suTitre(s.message,s.source,s.reported_at))+suTech('v|'+s.id,[['Origine',s.source],['Message',s.message]]),esc(s.http_path||'—')+(s.http_status?' <span style="color:var(--red)">'+esc(s.http_status)+'</span>':''),quand(s.reported_at)]; })); },(nG?lxPl(nG,'problème grave','problèmes graves')+'. ':'')+sur(nS,serverErrs.length,'Accès au site, traitements et tâches automatiques. Un problème grave déclenche un e-mail d’alerte.'),echecs['problèmes des services']);
+  h+=sec('adresses','Adresses les plus touchées sur 24 heures',topEndpoints.length,'adresse','',function(){ return suTab(['Adresse','Problèmes','Réponse','Gravité','Exemple','Dernière fois'],topEndpoints.map(function(e){ return [esc(e.http_path||'—'),esc(e.nb_errors),esc(e.last_status||'—'),suGravite(e.worst_severity),e.sample_msg?esc(suTitre(e.sample_msg,''))+suTech('a|'+e.http_path,[['Message',e.sample_msg]]):'—',quand(e.last_seen)]; })); },'',echecs['adresses touchées']);
+  h+=sec('activite','Activité inhabituelle',anomalies.length,'point','',function(){ return suTab(['Établissement','Ce qui change','Attendu','Constaté','Proportion'],anomalies.map(function(a,i){ return [esc(a.salon_nom||'—'),esc(lxPhrase(a.message||lxTacheLib(a.anomaly_kind)))+suTech('i|'+i+(a.salon_nom||''),[['Nature',a.anomaly_kind]]),esc(a.expected_today||0),esc(a.actual_today||0),a.ratio!=null?lxPct(Math.round(a.ratio*100)):'—']; })); },'L’activité du jour est comparée à la moyenne de 14 jours : un silence inhabituel est aussi un signe.',echecs['activité inhabituelle']);
+  h+=sec('limites','Limites et ressources',quotas.length,'point','',function(){ return suTab(['Ressource','Utilisation','Limite','Part utilisée','Gravité'],quotas.map(function(q){ return [esc(lxTacheLib(q.resource))+(q.message?'<div class="lx-mini">'+esc(lxPhrase(q.message))+'</div>':''),esc(q.usage_label||'—'),esc(q.threshold_label||'—'),q.usage_pct!=null?lxPct(q.usage_pct,1):'—',suGravite(q.severity)]; })); },'',echecs['ressources surveillées']);
+  h+=sec('lenteurs','Lenteurs',slowQueries.length,'opération','',function(){ return suTab(['Opération','Nombre de fois','Durée moyenne','Durée la plus longue','Durée totale','Part du temps'],slowQueries.map(function(q,i){ var x=String(q.query_short||''), t=(/\b(?:from|into|update)\s+"?(?:public"?\.)?"?([a-z_0-9]+)/i.exec(x)||[])[1], v=/^\s*insert/i.test(x)?'Ajout : ':/^\s*update/i.test(x)?'Modification : ':/^\s*(select|with)/i.test(x)?'Lecture : ':'';
+      return [esc(v&&t?v+(LX_TABLES[t]||lxTacheLib(t)).toLowerCase():'Opération n° '+(i+1))+suTech('l|'+x.slice(0,60),[['Texte',x]]),lxNb(q.calls||0),'<b style="color:var(--'+(q.mean_ms>1000?'red':'orange')+')">'+suSec(q.mean_ms||0)+'</b>',suSec(q.max_ms||0),suSec(q.total_ms||0),lxPct(q.pct_total||0,1)]; })); },'Opérations dont la durée moyenne atteint 0,2 seconde. Vous êtes alerté si une opération dépasse 1 seconde en moyenne. Dernière colonne : part du temps total de la base.',echecs['lenteurs']);
+  h+=sec('taches','Tâches automatiques sur 7 jours',cronHealth.length,'tâche','',function(){ return suTab(['Tâche','Horaire','Réussites','Échecs','Dernière réussite','Dernier échec'],cronHealth.map(function(c){ var ko=Number(c.ko_7j||0), ok=Number(c.ok_7j||0);
+      return ['<b>'+esc(lxTacheLib(c.jobname))+'</b>',esc(lxHoraire(c.schedule)),'<span style="color:var(--'+(ok?'green':'text3')+')">'+ok+'</span>','<span style="color:var(--'+(ko?'red':'text3')+')">'+ko+'</span>',quand(c.dernier_succes),quand(c.dernier_echec)+(c.dernier_msg_echec?suTech('c|'+c.jobname,[['Message',c.dernier_msg_echec]]):'')]; })); },'Tout échec d’une tâche apparaît aussi dans « Services ».',echecs['tâches automatiques']);
+  return h+'</div><div class="lx-mini" style="text-align:center;margin-top:24px">Page actualisée toutes les 60 secondes. Dernière mise à jour à '+new Date().toLocaleTimeString('fr-FR')+'.</div>';
 }
 function _esc(s){ return saEsc(s); } // 31/10 audit : échappement unique (apostrophe comprise)
 
@@ -3630,82 +3108,127 @@ function lxCohortesHtml(o){
   return h+'<div style="font-size:12px;color:var(--text3);margin-top:8px;padding:0 4px">Compté sur les relevés faits le 1er de chaque mois : « 1 mois » = abonné payant à la fin du mois suivant l’inscription. Un tiret : période pas encore atteinte, ou mois sans relevé (avant mai 2026). Le total ne porte que sur les mois mesurés. Comptes de test exclus.</div>';
 }
 
-async function loadClotures(){
-  // FIX 2026-07-13 : la table 'z_closures' N'EXISTE PAS (table fantome). L'appel echouait,
-  // le catch retombait sur [] => la vue "Clotures Z" du panel etait TOUJOURS VIDE.
-  // La vraie table est 'clotures' (date_cloture, num, total_ca, nb_tickets, hash...).
-  // RLS : la policy salon_clotures_select autorise is_admin() => lecture cross-salons OK.
-  // 2026-10-31 (lot A, F1) : filtres établissement / jour appliqués PAR LE SERVEUR, lecture par pages (« charger plus »),
-  // total exact affiché : plus aucune troncature silencieuse. Lecture seule (aucune donnée de caisse modifiée).
-  var lim=window._clotLimite||200;
-  window._clotCle=(window._clotSalon||'')+'|'+(window._clotDate||'')+'|'+lim;
-  try{
-    var q=_sb.from('clotures')
-      .select('id,salon_id,date_cloture,num,total_ca,total_ht,nb_tickets,nb_annulations,ecart_caisse,hash,timestamp_cloture,mode_caisse',{count:'exact'});
-    if(window._clotSalon) q=q.eq('salon_id',window._clotSalon);
-    if(window._clotDate) q=q.eq('date_cloture',window._clotDate);
-    var r=await q.order('date_cloture',{ascending:false}).order('num',{ascending:false}).range(0,lim-1);
-    if(r.error) throw r.error; window.Z_ERREUR=null;
-    window.Z_CLOSURES=r.data||[]; window.Z_TOTAL=(r.count==null?window.Z_CLOSURES.length:r.count);
-  }catch(e){ window.Z_CLOSURES=[]; window.Z_TOTAL=0; window.Z_ERREUR=lxPanne((e&&e.message)||String(e)); }
-  // 28/12/2026 (lot 2, n° 56) : totaux de TOUTES les clôtures, calculés par la base (lecture seule) ; à défaut « — », jamais un total partiel
-  window.Z_TOTAUX=null;
-  if(!window.Z_ERREUR) try{ var t=await _sb.rpc('admin_clotures_totaux',{p_salon:window._clotSalon||null,p_jour:window._clotDate||null}); if(!t.error&&t.data&&Array.isArray(t.data.lignes)) window.Z_TOTAUX=t.data.lignes; else console.warn('[clôtures] totaux',t.error&&t.error.message); }catch(e){}
+// ===== PAGES NUMÉROTÉES (29/12/2026, lot 4, n° 64) : un seul mécanisme pour toutes les longues listes =====
+// lxPgBornes(liste, total, filtres) : tranche à afficher ; un changement de filtre ramène à la page 1. lxPager : la barre de pages.
+window._PG={};
+function lxPgEtat(k){ return window._PG[k]||(window._PG[k]={p:1,par:window.innerWidth<=900?10:25,cle:null}); }
+function lxPgBornes(k,total,cle){ var E=lxPgEtat(k); if(E.cle!==null&&E.cle!==cle) E.p=1; E.cle=cle; var n=Math.max(1,Math.ceil(total/E.par)); E.p=Math.min(Math.max(1,E.p),n); return {a:(E.p-1)*E.par,b:E.p*E.par,n:n}; }
+function lxPager(k,total,quoi){
+  if(!(total>10)) return ''; // une seule page, même au plus petit réglage
+  var E=lxPgEtat(k), n=Math.max(1,Math.ceil(total/E.par)), tel=window.innerWidth<=900, L=[], a=(E.p-1)*E.par, nom=quoi.charAt(0).toUpperCase()+quoi.slice(1);
+  for(var i=1;i<=n;i++) if(i===1||i===n||Math.abs(i-E.p)<=(tel?0:1)||(!tel&&E.p<3&&i<4)) L.push(i);
+  var b=function(p,txt,aide,off,ici){ return '<button type="button" class="tb-btn ic'+(ici?' primary':'')+'" data-lx-click="lxPgAller(\''+saJs(k)+'\','+Number(p)+')"'+(aide?' aria-label="'+aide+'" title="'+aide+'"':'')+(ici?' aria-current="page"':'')+(off?' disabled':'')+'>'+txt+'</button>'; };
+  return '<div class="pg" role="navigation" aria-label="Pages : '+saEsc(quoi)+'"><span class="lx-mini">'+saEsc(nom)+' '+lxNb(a+1)+' à '+lxNb(Math.min(a+E.par,total))+' sur '+lxNb(total)+'</span><div class="pg-n">'+b(E.p-1,lxIc('gauche'),'Page précédente',E.p===1)
+    +L.map(function(i,j){ return (j&&i-L[j-1]>1?'<span class="pg-e">…</span>':'')+b(i,lxNb(i),'',false,i===E.p); }).join('')+b(E.p+1,'<span class="pg-d">'+lxIc('gauche')+'</span>','Page suivante',E.p===n)
+    +'</div><label class="pg-p lx-mini">Lignes par page <select data-lx-change="lxPgPar(\''+saJs(k)+'\',this.value)">'+[10,25,50,100].map(function(x){ return '<option value="'+x+'"'+(x===E.par?' selected':'')+'>'+x+'</option>'; }).join('')+'</select></label></div>';
 }
-function lxClotRelire(){ window.Z_CLOSURES=null; render(); }
-function rClotures(){
-  var _cleZ=(window._clotSalon||'')+'|'+(window._clotDate||'')+'|'+(window._clotLimite||200);
-  if(!window.Z_CLOSURES||window._clotCle!==_cleZ){loadClotures().then(function(){ if(window._currentTab==='qualite'&&window._currentSub==='clotures') render(); });return '<div style="padding:20px;color:var(--text3)">Chargement…</div>';}
-  if(window.Z_ERREUR) return '<div class="topbar"><h1>Clôtures Z</h1></div>'+lxErreurLecture('clôtures','lxClotRelire()',window.Z_ERREUR);
-  var zs=window.Z_CLOSURES;
-  // 2026-10-31 : clôtures de TEST et RÉELLES séparées (lecture seule, colonne mode_caisse de la clôture)
-  var _cm=window._clotMode||'reel';
-  // mode_caisse vide (clôtures antérieures au champ) : déduit de l'établissement (caisse en test, Salon/Luxyra Démo)
-  var _estTestZ=function(z){ if(z.mode_caisse) return z.mode_caisse==='test'; var sa=gSalon(z.salon_id); return !!(sa&&(sa.modeCaisse==='test'||/^\s*(salon|luxyra)\s+d[eé]mo/i.test(sa.nom||''))); };
-  var TZ=window.Z_TOTAUX, somme=function(L,k){ return L.reduce(function(a,x){ return a+(Number(x[k])||0); },0); }, deMode=function(m){ return !TZ?null:TZ.filter(function(x){ return m==='all'||(m==='test')===!!x.test; }); };
-  var TC=deMode(_cm), nTestZ=TZ?somme(deMode('test'),'nb'):'—', nReelZ=TZ?somme(deMode('reel'),'nb'):'—';
-  if(_cm==='reel') zs=zs.filter(function(z){return !_estTestZ(z);}); else if(_cm==='test') zs=zs.filter(_estTestZ);
-  // FIX 2026-07-13 : colonnes reelles de 'clotures' (date_cloture / total_ca), pas 'z_closures'.
-  var h='<div class="topbar"><h1>Clôtures Z <span>'+lxPl(TC?somme(TC,'nb'):'—','clôture')+' '+({reel:'réelles',test:'de test',all:'au total'}[_cm])+', '+lxPl(zs.length,'affichée')+' ci-dessous</span></h1></div><div class="lx-puces">'
-    +'<button class="tb-btn'+(_cm==='reel'?' primary':'')+'" data-lx-click="lxPoserRendre(\'_clotMode\',\'reel\')">Réelles ('+lxNb(nReelZ)+')</button>'
-    +'<button class="tb-btn'+(_cm==='test'?' primary':'')+'" data-lx-click="lxPoserRendre(\'_clotMode\',\'test\')">Test ('+lxNb(nTestZ)+')</button>'
-    +'<button class="tb-btn'+(_cm==='all'?' primary':'')+'" data-lx-click="lxPoserRendre(\'_clotMode\',\'all\')">Toutes</button>'
-    +'<select aria-label="Établissement" style="flex:1 1 220px;max-width:320px" data-lx-change="lxClotSalon(this.value)"><option value="">Tous les établissements</option>'+SALONS.map(function(x){return '<option value="'+x.id+'"'+(window._clotSalon===x.id?' selected':'')+'>'+saEsc(x.nom)+'</option>';}).join('')+'</select><button class="tb-btn'+(window._clotDate?' primary':'')+'" data-lx-click="lxClotJour()">'+(window._clotDate?'Aujourd\'hui':'Aujourd\'hui seulement')+'</button><button class="tb-btn" data-lx-click="lxClotRelire()">'+lxIc('relire')+'Actualiser</button></div>';
-  h+='<div class="kpi-row">';
-  h+='<div class="kpi"><div class="kpi-label">Clôtures d\'aujourd\'hui</div><div class="kpi-value" style="color:var(--gold)">'+(TC?somme(TC,'jour'):'—')+'</div></div>';
-  h+='<div class="kpi"><div class="kpi-label">Clôtures</div><div class="kpi-value" style="color:var(--blue)">'+lxNb(TC?somme(TC,'nb'):null)+'</div></div>';
-  h+='<div class="kpi"><div class="kpi-label">Chiffre d’affaires cumulé ('+({reel:'caisse réelle',test:'caisse de test',all:'réelle et test'}[_cm])+')</div><div class="kpi-value" style="color:var(--gold)">'+(TC?fmtM(somme(TC,'ca')):'—')+'</div>'+(TC?'':'<div class="kpi-sub">total non calculé</div>')+'</div>';
-  h+='<div class="kpi"><div class="kpi-label">Écarts de caisse</div><div class="kpi-value" style="color:'+(!TC?'var(--text2)':somme(TC,'ecarts')?'var(--red)':'var(--green)')+'">'+(TC?somme(TC,'ecarts'):'—')+'</div></div>';
-  h+='</div>';
-  if(!zs.length){
-    h+='<div class="card" style="padding:20px;color:var(--text3);font-size:14px">Aucune clôture Z trouvée.</div>';
-    return h;
+function lxPgRendre(k,cible){
+  var f={clot:clotMaj,liste:asRafraichir,insc:inscMaj,nf:lxARRendu}[k]; if(!f) return;
+  return Promise.resolve(f()).then(function(){ // la place au clavier est gardée, et le haut de la liste revient à l'écran
+    var t=document.getElementById('pgT-'+k), b=document.querySelector('[data-pg-zone="'+k+'"] '+cible); if(b) try{ b.focus({preventScroll:true}); }catch(e){}
+    if(t&&t.getBoundingClientRect().top<(window.innerWidth<=900?61:112)) t.scrollIntoView({block:'start'}); });
+}
+function lxPgAller(k,p){ lxPgEtat(k).p=Math.max(1,Number(p)||1); return lxPgRendre(k,'[aria-current=page]'); }
+function lxPgPar(k,v){ var E=lxPgEtat(k), a=(E.p-1)*E.par; E.par=[10,25,50,100].indexOf(Number(v))>=0?Number(v):25; E.p=Math.floor(a/E.par)+1; return lxPgRendre(k,'select'); }
+
+// ===== CLÔTURES Z : consultation seulement (29/12/2026, lot 4 : pages, période, écarts seulement) =====
+// La liste est lue PAGE PAR PAGE avec les filtres appliqués par la base. Les totaux suivent les mêmes filtres : sans période ni écart, ils
+// viennent de admin_clotures_totaux (calcul de la base) ; sinon, toutes les lignes concernées sont lues (colonnes utiles seulement) et
+// additionnées. Une lecture en échec donne « — », jamais un total partiel.
+var CLOT_PERIODES=[['tout','Toutes les dates'],['jour','Aujourd’hui'],['7j','7 derniers jours'],['mois','Ce mois-ci'],['prec','Mois dernier'],['dates','Dates précises…']];
+function lxJourPlus(j,n){ var d=new Date(j+'T12:00:00Z'); d.setUTCDate(d.getUTCDate()+n); return d.toISOString().slice(0,10); }
+function clotBornes(){
+  var p=window._clotPer||'tout', j=lxJourParis(), m=j.slice(0,8)+'01', ok=function(x){ return /^\d{4}-\d{2}-\d{2}$/.test(x||'')?x:null; };
+  if(p==='jour') return [j,j]; if(p==='7j') return [lxJourPlus(j,-6),j]; if(p==='mois') return [m,j];
+  if(p==='prec'){ var f=lxJourPlus(m,-1); return [f.slice(0,8)+'01',f]; }
+  return p==='dates'?[ok(window._clotDu),ok(window._clotAu)]:[null,null];
+}
+// clôture ancienne sans mode : déduit de l'établissement (caisse en test, Salon ou Luxyra Démo), même règle que admin_clotures_totaux
+function clotSalonTest(sa){ return !!(sa&&(sa.modeCaisse==='test'||/^\s*(salon|luxyra)\s+d[eé]mo/i.test(sa.nom||''))); }
+function clotEstTest(z){ return z.mode_caisse?z.mode_caisse==='test':clotSalonTest(gSalon(z.salon_id)); }
+function clotFiltrer(q,mode){
+  var B=clotBornes(); if(window._clotSalon) q=q.eq('salon_id',window._clotSalon); if(B[0]) q=q.gte('date_cloture',B[0]); if(B[1]) q=q.lt('date_cloture',lxJourPlus(B[1],1)); if(window._clotEc) q=q.neq('ecart_caisse',0);
+  if(mode&&mode!=='all'){ var T=SALONS.filter(clotSalonTest).map(function(s){ return s.id; }).join(','), t=mode==='test';
+    q=q.or('mode_caisse.eq.'+mode+(T?',and(mode_caisse.is.null,salon_id.'+(t?'':'not.')+'in.('+T+'))':(t?'':',mode_caisse.is.null'))); }
+  return q;
+}
+function clotCle(){ var B=clotBornes(); return [window._clotMode||'reel',window._clotSalon||'',B[0]||'',B[1]||'',window._clotEc?1:0].join('|'); }
+function clotActifs(){ return (window._clotSalon?1:0)+((window._clotPer||'tout')!=='tout'?1:0)+(window._clotEc?1:0); }
+async function clotTotaux(){
+  if(!clotBornes().some(Boolean)&&!window._clotEc){
+    if(!window.Z_TOUT){ var t=await lxLireBorne(_sb.rpc('admin_clotures_totaux',{p_salon:null,p_jour:null})); if(t.error||!t.data||!Array.isArray(t.data.lignes)){ console.warn('[clôtures] totaux',t.error&&t.error.message); return null; } window.Z_TOUT=t.data.lignes; }
+    return window.Z_TOUT.filter(function(x){ return !window._clotSalon||x.salon_id===window._clotSalon; });
   }
-  // Synthèse par établissement
-  var parE={}; (TC||[]).forEach(function(z){ var k=z.salon_id; var o=parE[k]||(parE[k]={n:0,ca:0,der:null,ec:0}); o.n+=Number(z.nb)||0; o.ca+=Number(z.ca)||0; if(!o.der||String(z.derniere)>String(o.der)) o.der=z.derniere; o.ec+=Number(z.ecarts)||0; });
-  if(TC) h+='<div class="card"><h3>Par établissement</h3><div style="overflow-x:auto"><table><tr><th>Établissement</th><th>Clôtures</th><th>Chiffre d’affaires TTC</th><th>Dernière</th><th>Écarts</th></tr>';
-  Object.keys(parE).sort(function(a,b){return parE[b].ca-parE[a].ca;}).forEach(function(k){ var o=parE[k], sa=gSalon(k);
-    h+='<tr><td><button type="button" class="lx-lien nom" title="Voir les clôtures de cet établissement" data-lx-click="lxPoserRendre(\'_clotSalon\',\''+saJs(k)+'\')">'+saEsc(sa?sa.nom:'?')+'</button></td><td>'+o.n+'</td><td style="font-family:var(--mono);color:var(--gold)">'+fmtM(o.ca)+'</td><td>'+fmtD(o.der)+'</td><td style="color:'+(o.ec?'var(--red)':'var(--text3)')+'">'+(o.ec||'—')+'</td></tr>'; });
-  if(TC) h+='</table></div></div>';
-  h+='<div class="table-wrap"><div style="overflow-x:auto"><table><tr><th>Date</th><th>N°</th><th>Établissement</th><th>Caisse</th><th>Chiffre d’affaires TTC</th><th>Dont HT</th><th>Tickets</th><th>Annulations</th><th>Écart de caisse</th><th>Empreinte</th></tr><tbody>';
-  zs.forEach(function(z){
-    var sa=gSalon(z.salon_id);
-    var ec=Number(z.ecart_caisse||0);
-    h+='<tr><td>'+fmtD(z.date_cloture)+'</td>'
-      +'<td>'+saEsc(z.num||'?')+'</td>'
-      +'<td>'+saEsc(sa?sa.nom:'?')+'</td>'
-      +'<td>'+(_estTestZ(z)?'<span class="badge" style="background:var(--orange-bg);color:var(--orange)">test</span>':'<span class="badge badge-green">réelle</span>')+(z.mode_caisse?'':'<div style="font-size:12px;color:var(--text3)">déduit</div>')+'</td>'
-      +'<td style="font-family:var(--mono);color:var(--gold)">'+fmtM(z.total_ca||0)+'</td>'
-      +'<td style="font-family:var(--mono);color:var(--text3)">'+fmtM(z.total_ht||0)+'</td>'
-      +'<td>'+saEsc(z.nb_tickets||0)+'</td>'
-      +'<td>'+saEsc(z.nb_annulations||0)+'</td>'
-      +'<td style="font-family:var(--mono);color:'+(ec!==0?'var(--red)':'var(--text3)')+'">'+(ec!==0?fmtM(ec):'—')+'</td>'
-      +'<td style="font-family:var(--code);font-size:12px;color:var(--text2)">'+(z.hash?String(z.hash).slice(0,12)+'…':'—')+'</td></tr>';
-  });
-  h+='</tbody></table></div></div>';
-  if(window.Z_CLOSURES.length<(window.Z_TOTAL||0)) h+='<div style="text-align:center;margin:12px 0"><button class="tb-btn" data-lx-click="lxClotPlus()">Charger plus ('+lxPl(window.Z_TOTAL-window.Z_CLOSURES.length,'restante')+')</button></div>';
-  return h;
+  var r=await saToutLire(function(a,b){ return clotFiltrer(_sb.from('clotures').select('id,salon_id,date_cloture,total_ca,ecart_caisse,mode_caisse'),null).order('id').range(a,b); });
+  if(r.error){ console.warn('[clôtures] totaux',r.error.message); return null; }
+  var G={}, auj=lxJourParis();
+  (r.data||[]).forEach(function(z){ var t=clotEstTest(z), o=G[z.salon_id+t]||(G[z.salon_id+t]={salon_id:z.salon_id,test:t,nb:0,cts:0,derniere:null,ecarts:0,jour:0}); o.nb++; o.cts+=Math.round((Number(z.total_ca)||0)*100); if(Number(z.ecart_caisse)) o.ecarts++; if(String(z.date_cloture).slice(0,10)===auj) o.jour++; if(!o.derniere||String(z.date_cloture)>String(o.derniere)) o.derniere=z.date_cloture; });
+  return Object.keys(G).map(function(k){ G[k].ca=G[k].cts/100; return G[k]; });
 }
+async function loadClotures(){
+  var cle=clotCle(), n=window._clotTour=(window._clotTour||0)+1, E=lxPgEtat('clot'); if(E.cle!==null&&E.cle!==cle) E.p=1; E.cle=cle;
+  var lire=function(){ var a=(E.p-1)*E.par; return lxLireBorne(clotFiltrer(_sb.from('clotures').select('id,salon_id,date_cloture,num,total_ca,total_ht,nb_tickets,nb_annulations,ecart_caisse,hash,mode_caisse',{count:'exact'}),window._clotMode||'reel').order('date_cloture',{ascending:false}).order('num',{ascending:false}).order('id').range(a,a+E.par-1)); };
+  var R={cle:cle,p:E.p,par:E.par,lignes:[],total:0,err:null,tot:null};
+  try{
+    var x=await Promise.all([lire(),clotTotaux().catch(function(){ return null; })]), r=x[0]; R.tot=x[1];
+    if(r.error&&E.p>1){ E.p=R.p=1; r=await lire(); } // page devenue trop lointaine
+    if(r.error) throw r.error; R.lignes=r.data||[]; R.total=r.count==null?R.lignes.length:r.count;
+  }catch(e){ R.err=(e&&e.message)||String(e); }
+  if(n!==window._clotTour) return false; window.Z_PAGE=R; return true; // une lecture plus récente est en cours : celle-ci est ignorée
+}
+function lxClotRelire(){ window.Z_PAGE=null; window.Z_TOUT=null; return clotMaj(); }
+function clotAJour(){ var Z=window.Z_PAGE, E=lxPgEtat('clot'); return !!(Z&&Z.cle===clotCle()&&Z.p===E.p&&Z.par===E.par); }
+// Met à jour les résultats sans toucher aux filtres : une saisie de date n'est jamais interrompue
+async function clotMaj(){
+  var z=document.getElementById('clotRes'); if(!z) return;
+  if(!clotAJour()){ if(E0(z)) z.setAttribute('aria-busy','true'); else z.innerHTML='<div style="padding:20px;color:var(--text3)">Chargement…</div>'; if(!(await loadClotures())) return; }
+  if(!(z=document.getElementById('clotRes'))) return; z.removeAttribute('aria-busy'); z.innerHTML=clotResultats(); clotEntete();
+  function E0(x){ return !!x.querySelector('.kpi-row'); }
+}
+function clotDuMode(m){ var T=(window.Z_PAGE||{}).tot; return !T?null:T.filter(function(x){ return m==='all'||(m==='test')===!!x.test; }); }
+function clotSomme(L,k){ return L?L.reduce(function(a,x){ return a+(Number(x[k])||0); },0):null; }
+function clotEntete(){
+  var Z=window.Z_PAGE||{}, m=window._clotMode||'reel', n=clotActifs(), t=document.getElementById('clotTitre'), p=document.getElementById('clotPuces'), b=document.getElementById('clotNbF'), e=document.getElementById('clotRaz'), s=document.getElementById('clotSal'), per=document.getElementById('clotPer');
+  if(t) t.textContent=Z.err||Z.total==null?'':lxPl(Z.total,'clôture')+' '+lxMot(Z.total,{reel:'réelle',test:'de test',all:'au total'}[m],{reel:'réelles',test:'de test',all:'au total'}[m])+(n?', selon vos filtres':'');
+  if(p) p.innerHTML=[['reel','Réelles ('+lxNb(clotSomme(clotDuMode('reel'),'nb'))+')'],['test','Test ('+lxNb(clotSomme(clotDuMode('test'),'nb'))+')'],['all','Toutes']].map(function(x){ return '<button type="button" class="tb-btn'+(m===x[0]?' primary':'')+'" aria-pressed="'+(m===x[0])+'" data-lx-click="lxClotMode(\''+x[0]+'\')">'+x[1]+'</button>'; }).join('')
+    +'<button type="button" class="tb-btn'+(window._clotPer==='jour'?' primary':'')+'" aria-pressed="'+(window._clotPer==='jour')+'" data-lx-click="lxClotJour()">Aujourd’hui seulement</button><button type="button" class="tb-btn" data-lx-click="lxClotRelire()">'+lxIc('relire')+'Actualiser</button>';
+  if(b){ b.textContent=lxPl(n,'filtre actif'); b.hidden=!n; } if(e) e.hidden=!n; if(s&&s.value!==(window._clotSalon||'')) s.value=window._clotSalon||''; if(per) per.value=window._clotPer||'tout';
+  ['clotDuL','clotAuL'].forEach(function(i){ var x=document.getElementById(i); if(x) x.hidden=window._clotPer!=='dates'; }); var ec=document.getElementById('clotEc'); if(ec) ec.checked=!!window._clotEc;
+}
+function rClotures(){
+  setTimeout(function(){ clotEntete(); clotMaj(); },0);
+  return '<div class="topbar"><h1>Clôtures Z <span id="clotTitre"></span></h1></div><div class="lx-puces" id="clotPuces"></div>'
+    +'<details class="lx-filtres"'+(window.innerWidth>900||clotActifs()?' open':'')+'><summary>'+lxIc('reglage')+'Filtres <span class="badge badge-gold" id="clotNbF" hidden></span>'+lxIc('bas')+'</summary><div class="z-f">'
+    +'<label class="lx-ch">Établissement<select id="clotSal" data-lx-change="lxClotSalon(this.value)"><option value="">Tous les établissements</option>'+SALONS.map(function(x){ return '<option value="'+saEsc(x.id)+'"'+(window._clotSalon===x.id?' selected':'')+'>'+saEsc(x.nom)+'</option>'; }).join('')+'</select></label>'
+    +'<label class="lx-ch">Période<select id="clotPer" data-lx-change="lxClotPeriode(this.value)">'+CLOT_PERIODES.map(function(p){ return '<option value="'+p[0]+'"'+((window._clotPer||'tout')===p[0]?' selected':'')+'>'+p[1]+'</option>'; }).join('')+'</select></label>'
+    +'<label class="lx-ch" id="clotDuL" hidden>Du<input type="date" value="'+saEsc(window._clotDu||'')+'" data-lx-change="lxClotDate(\'du\',this.value)"></label><label class="lx-ch" id="clotAuL" hidden>Au<input type="date" value="'+saEsc(window._clotAu||'')+'" data-lx-change="lxClotDate(\'au\',this.value)"></label>'
+    +'<label class="z-ec"><input type="checkbox" id="clotEc"'+(window._clotEc?' checked':'')+' data-lx-change="lxClotEcarts(this.checked)"> Écarts de caisse seulement</label><button type="button" class="lx-lien" id="clotRaz" data-lx-click="lxClotEffacer()" hidden>Effacer les filtres</button></div></details>'
+    +'<div id="clotRes" data-pg-zone="clot">'+(clotAJour()?clotResultats():'<div style="padding:20px;color:var(--text3)">Chargement…</div>')+'</div>';
+}
+function clotResultats(){
+  var Z=window.Z_PAGE, B=clotBornes(), m=window._clotMode||'reel'; if(Z.err) return lxErreurLecture('clôtures','lxClotRelire()',Z.err);
+  var T=clotDuMode(m), ec=clotSomme(T,'ecarts'), k=function(l,v,c,s){ return '<div class="kpi"><div class="kpi-label">'+l+'</div><div class="kpi-value" style="color:var(--'+c+')">'+v+'</div>'+(s||'')+'</div>'; };
+  var h='<div class="kpi-row">'+k('Clôtures d’aujourd’hui',lxNb(clotSomme(T,'jour')),'gold')+k('Clôtures',lxNb(clotSomme(T,'nb')),'blue')
+    +k('Chiffre d’affaires cumulé ('+{reel:'caisse réelle',test:'caisse de test',all:'réelle et test'}[m]+')',T?fmtM(clotSomme(T,'ca')):'—','gold',T?'':'<div class="kpi-sub">total non calculé</div>')+k('Écarts de caisse',lxNb(ec),!T?'text2':ec?'red':'green')+'</div>';
+  if(B[0]&&B[1]&&B[0]>B[1]) return h+lxVide('La date de début est après la date de fin.');
+  if(!Z.lignes.length) return h+lxVide(clotActifs()?'Aucune clôture ne correspond à ces filtres.':'Aucune clôture Z trouvée.');
+  if(T){ var P={}; T.forEach(function(z){ var o=P[z.salon_id]||(P[z.salon_id]={n:0,ca:0,der:null,ec:0}); o.n+=Number(z.nb)||0; o.ca+=Number(z.ca)||0; if(!o.der||String(z.derniere)>String(o.der)) o.der=z.derniere; o.ec+=Number(z.ecarts)||0; });
+    h+='<div class="card"><h3>Par établissement</h3><div style="overflow-x:auto"><table><tr><th>Établissement</th><th>Clôtures</th><th>Chiffre d’affaires TTC</th><th>Dernière</th><th>Écarts</th></tr>'
+      +Object.keys(P).sort(function(a,b){ return P[b].ca-P[a].ca; }).map(function(i){ var o=P[i], sa=gSalon(i); return '<tr><td><button type="button" class="lx-lien nom" title="Voir les clôtures de cet établissement" data-lx-click="lxClotSalon(\''+saJs(i)+'\')">'+saEsc(sa?sa.nom:'?')+'</button></td><td>'+lxNb(o.n)+'</td><td style="color:var(--gold)">'+fmtM(o.ca)+'</td><td>'+fmtD(o.der)+'</td><td style="color:var(--'+(o.ec?'red':'text3')+')">'+(o.ec||'—')+'</td></tr>'; }).join('')+'</table></div></div>'; }
+  h+='<div class="lx-t2" id="pgT-clot">Toutes les clôtures</div><div class="table-wrap"><table><tr><th>Date</th><th>N°</th><th>Établissement</th><th>Caisse</th><th>Chiffre d’affaires TTC</th><th>Dont HT</th><th>Tickets</th><th>Annulations</th><th>Écart de caisse</th><th>Empreinte</th></tr><tbody>';
+  Z.lignes.forEach(function(z){ var sa=gSalon(z.salon_id), e=Number(z.ecart_caisse||0);
+    h+='<tr><td>'+fmtD(z.date_cloture)+'</td><td>'+saEsc(z.num||'?')+'</td><td>'+saEsc(sa?sa.nom:'?')+'</td><td>'+(clotEstTest(z)?'<span class="badge badge-orange">test</span>':'<span class="badge badge-green">réelle</span>')+(z.mode_caisse?'':'<div class="lx-mini">déduit</div>')+'</td>'
+      +'<td style="color:var(--gold)">'+fmtM(z.total_ca||0)+'</td><td style="color:var(--text3)">'+fmtM(z.total_ht||0)+'</td><td>'+saEsc(z.nb_tickets||0)+'</td><td>'+saEsc(z.nb_annulations||0)+'</td>'
+      +'<td style="color:var(--'+(e?'red':'text3')+')">'+(e?fmtM(e):'—')+'</td><td style="font-family:var(--code);font-size:12px;color:var(--text2)">'+(z.hash?saEsc(String(z.hash).slice(0,12))+'…':'—')+'</td></tr>'; });
+  return h+'</tbody></table></div>'+lxPager('clot',Z.total,'clôtures');
+}
+function lxClotMode(m){ window._clotMode=m; clotEntete(); return clotMaj(); }
+function lxClotSalon(v){ window._clotSalon=v||null; clotEntete(); return clotMaj(); }
+function lxClotPeriode(v){ window._clotPer=CLOT_PERIODES.some(function(p){ return p[0]===v; })?v:'tout'; clotEntete(); return clotMaj(); }
+function lxClotDate(k,v){ window[k==='du'?'_clotDu':'_clotAu']=v||null; clotEntete(); return clotMaj(); }
+function lxClotEcarts(v){ window._clotEc=!!v; clotEntete(); return clotMaj(); }
+function lxClotJour(){ return lxClotPeriode(window._clotPer==='jour'?'tout':'jour'); }
+function lxClotEffacer(){ window._clotSalon=null; window._clotPer='tout'; window._clotDu=window._clotAu=null; window._clotEc=false; document.querySelectorAll('#clotDuL input,#clotAuL input').forEach(function(x){ x.value=''; }); clotEntete(); return clotMaj(); }
 
 // Paramètres / Légal & Système
 function rLegalPage(){
@@ -3873,10 +3396,11 @@ function asToutesEtiquettes(){ var t={}; Object.keys(window._SUIVI).forEach(func
 function asSel(id,v){ if(v) window._ASEL[id]=1; else delete window._ASEL[id]; asMajBarre(); }
 function asSelTout(v){ asFiltrer().forEach(function(s){ if(v) window._ASEL[s.id]=1; else delete window._ASEL[s.id]; }); asRafraichir(); }
 function asSelection(){ return SALONS.filter(function(s){return window._ASEL[s.id];}); }
-function asMajBarre(){ var n=asSelection().length, b=document.getElementById("asBarre"); if(!b) return; b.style.display=n?"flex":"none"; var c=document.getElementById("asNb"); if(c) c.textContent=lxPl(n,"établissement sélectionné"); document.querySelectorAll('[data-lx-change="asSelTout(this.checked)"]').forEach(function(x){ x.checked=n>0&&asFiltrer().every(function(s){ return window._ASEL[s.id]; }); }); }
+function asMajBarre(){ var n=asSelection().length, b=document.getElementById("asBarre"); if(!b) return; b.style.display=n?"flex":"none"; var c=document.getElementById("asNb"); if(c) c.textContent=lxPl(n,"établissement sélectionné")+(n>lxPgEtat("liste").par?", toutes pages comprises":""); document.querySelectorAll('[data-lx-change="asSelTout(this.checked)"]').forEach(function(x){ x.checked=n>0&&asFiltrer().every(function(s){ return window._ASEL[s.id]; }); }); }
 function asCompteTexte(n){ return lxPl(n,"établissement")+" sur "+lxNb(SALONS.filter(function(x){return !x.fermeLe;}).length); }
 function asSet(k,v){ window._AF[k]=v; asRafraichir(); }
-function asRafraichir(){ var tb=document.getElementById("sTbody"); var L=asFiltrer(); if(tb) tb.innerHTML=asLignes(L); var c=document.getElementById("asCompte"); if(c) c.textContent=asCompteTexte(L.length); asMajBarre(); }
+function asPage(L){ return lxPgBornes("liste",L.length,JSON.stringify(window._AF||{})); }
+function asRafraichir(){ var tb=document.getElementById("sTbody"); var L=asFiltrer(), B=asPage(L), pg=document.getElementById("asPages"); if(tb) tb.innerHTML=asLignes(L.slice(B.a,B.b)); if(pg) pg.innerHTML=lxPager("liste",L.length,"établissements"); var c=document.getElementById("asCompte"); if(c) c.textContent=asCompteTexte(L.length); asMajBarre(); }
 var LX_FILTRES_NOMS={statut:'Statut',forfait:'Forfait',etape:'Étape',etiquette:'Étiquette',metier:'Métier',essai:'Fin d’essai',inactif:'Activité',rappel:'Rappels',tri:'Tri'};
 function asSelect(k,opts){ var v=window._AF[k]; return '<select aria-label="'+saEsc(LX_FILTRES_NOMS[k]||k)+'" data-lx-change="asSet(\''+saJs(k)+'\',this.value)">'+opts.map(function(o){return '<option value="'+saEsc(o[0])+'"'+(String(v)===String(o[0])?' selected':'')+'>'+saEsc(o[1])+'</option>';}).join("")+'</select>'; }
 function rSalons(){
@@ -3901,7 +3425,8 @@ function rSalons(){
   h+='<label class="lx-toutsel"><span class="lx-coche"><input type="checkbox" data-lx-change="asSelTout(this.checked)"></span>Tout sélectionner</label>';
   h+='<div id="asBarre" class="lx-sel" style="display:none"><b id="asNb"></b>';
   h+=[["asGroupe(\'email\')","mail","Envoyer un e-mail"],["asGroupe(\'sms\')","sms","Ajouter des SMS"],["asGroupe(\'essai\')","horloge","Prolonger l’essai"],["asGroupe(\'etape\')","etape","Changer l’étape"],["asGroupe(\'etiquette\')","etiquette","Ajouter une étiquette"],["asExport(true)","telecharger","Exporter"],["lxAsSelVider()","fermer","Désélectionner"]].map(function(x){ return '<button class="tb-btn" data-lx-click="'+x[0]+'">'+lxIc(x[1])+x[2]+'</button>'; }).join('')+'</div>';
-  h+='<div class="table-wrap"><table class="lx-cartes"><tr><th><label class="lx-coche" style="margin:-10px 0"><input type="checkbox" aria-label="Tout sélectionner" data-lx-change="asSelTout(this.checked)"></label></th><th>Établissement</th><th>Forfait</th><th>Statut</th><th>Étape et rappel</th><th>Santé</th><th>Clients et démarrage</th><th>Activité</th><th></th></tr><tbody id="sTbody">'+asLignes(asFiltrer())+'</tbody></table></div>';
+  var _L=asFiltrer(), _B=asPage(_L);
+  h+='<div class="table-wrap" id="pgT-liste"><table class="lx-cartes"><tr><th><label class="lx-coche" style="margin:-10px 0"><input type="checkbox" aria-label="Tout sélectionner" data-lx-change="asSelTout(this.checked)"></label></th><th>Établissement</th><th>Forfait</th><th>Statut</th><th>Étape et rappel</th><th>Santé</th><th>Clients et démarrage</th><th>Activité</th><th></th></tr><tbody id="sTbody">'+asLignes(_L.slice(_B.a,_B.b))+'</tbody></table></div><div id="asPages" data-pg-zone="liste">'+lxPager("liste",_L.length,"établissements")+'</div>';
   return h;
 }
 function lxMetier(m){ return LX_AUD_METIERS[m]||String(m||'—'); }
@@ -3942,7 +3467,8 @@ function lxCsv(v){ v=(v==null?"":String(v)); if(/^\s*[=+\-@\t\r]/.test(v)&&!/^-?
 //   « - » liste à puces · « ! » encadré · « @ » pastille sous le titre · « [Texte du bouton](https://…) » bouton. **gras** partout.
 // Tout le texte saisi est échappé ; aucune balise n'est acceptée.
 function saMailGras(t){ return saEsc(t).replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>"); }
-function saMailLuxyra(sujet, texte){
+// lien (message commercial seulement) : adresse de désinscription, ajoutée au pied
+function saMailLuxyra(sujet, texte, lien){
   var L=String(texte==null?"":texte).replace(/\r/g,"").split("\n"), corps="", pastilles="", para=[], puces=[];
   while(L.length&&!L[L.length-1].trim()) L.pop();
   if(L.length&&/^alexandre\.?$/i.test(L[L.length-1].trim())) L.pop(); // la signature est ajoutée par le gabarit
@@ -3969,87 +3495,181 @@ function saMailLuxyra(sujet, texte){
     +'<div style="color:#d4a843;font-family:Georgia,\'Times New Roman\',serif;font-size:22px;letter-spacing:6px">LUXYRA</div>'
     +'<div style="color:#8c8270;font-size:11px;letter-spacing:1px;margin-top:4px">GESTION &amp; CAISSE POUR LES PROFESSIONNELS DE LA BEAUTÉ ET DU BIEN-ÊTRE</div></div>'
     +'<div style="padding:28px 26px 8px"><h1 style="margin:0 0 16px;font-family:Georgia,\'Times New Roman\',serif;font-size:22px;font-weight:400;color:#1a1a1a;line-height:1.3">'+saEsc(sujet)+'</h1>'+pastilles+corps+'</div>'
-    +'<div style="padding:16px 26px 22px;font-size:11px;color:#8a8a8a;border-top:1px solid #eee;margin-top:18px;line-height:1.5">Luxyra — Alexandre JENSEN, entrepreneur individuel — SIRET 910 928 464 00023<br>29 rue de l\'Abbé Alexandre Pax, 57200 Sarreguemines — <a href="mailto:contact@luxyra.fr" style="color:#b8922e">contact@luxyra.fr</a> — <a href="https://luxyra.fr" style="color:#b8922e">luxyra.fr</a></div>'
+    +'<div style="padding:16px 26px 22px;font-size:11px;color:#8a8a8a;border-top:1px solid #eee;margin-top:18px;line-height:1.5">Luxyra — Alexandre JENSEN, entrepreneur individuel — SIRET 910 928 464 00023<br>29 rue de l\'Abbé Alexandre Pax, 57200 Sarreguemines — <a href="mailto:contact@luxyra.fr" style="color:#b8922e">contact@luxyra.fr</a> — <a href="https://luxyra.fr" style="color:#b8922e">luxyra.fr</a>'+(lien?'<div style="margin-top:8px;font-size:12px;color:#666">Vous recevez ce message car vous utilisez Luxyra. <a href="'+saEsc(lien)+'" style="color:#6b4f0e;text-decoration:underline">Ne plus recevoir nos messages commerciaux</a></div>':'')+'</div>'
     +'</div></div>';
 }
 // version texte du même e-mail (messageries sans mise en forme)
-function saMailTexte(texte){
+function saMailTexte(texte, lien){
   var L=String(texte==null?"":texte).replace(/\r/g,"").split("\n");
   while(L.length&&!L[L.length-1].trim()) L.pop();
   if(L.length&&/^alexandre\.?$/i.test(L[L.length-1].trim())) L.pop();
-  return L.map(function(l){ var t=l.trim(); return t.replace(/^[@!]\s+/,"").replace(/^\[([^\]]{1,80})\]\((https:\/\/[^\s()<>"']{1,300})\)$/,"$1 : $2").replace(/\*\*([^*]+)\*\*/g,"$1"); }).join("\n")+"\n\nAlexandre\nFondateur de Luxyra";
-}
-// aperçu de l'e-mail tel qu'il partira, puis « Envoyer » ou « Annuler » (Échap et clic sur le fond = Annuler)
-function emApercuConfirmer(html, n){
-  return new Promise(function(resolve){
-    var f=document.createElement("div");
-    f.className="mbg"; f.style.zIndex="10050";
-    f.setAttribute("role","dialog"); f.setAttribute("aria-modal","true"); f.setAttribute("aria-label","Aperçu de l’e-mail");
-    f.innerHTML='<div class="mbox large" style="padding:0;display:flex;flex-direction:column;overflow:hidden">'
-      +'<div style="padding:16px 18px 10px"><div class="lx-fen-t" style="margin:0"><h2>Aperçu de l’e-mail</h2></div><div style="font-size:12px;color:var(--text2);margin-top:2px">Tel qu’il sera reçu. {nom} et {prenom} sont remplacés par ceux du premier établissement de la sélection.</div></div>'
-      +'<div data-r="vue" style="overflow:auto;flex:1;border-top:1px solid var(--border);border-bottom:1px solid var(--border)"></div>'
-      +'<div style="display:flex;gap:10px;padding:12px 18px"><button type="button" data-r="non" class="dp-btn" style="flex:1">Annuler</button><button type="button" data-r="oui" class="tb-btn primary" style="flex:2">Envoyer à '+lxPl(n,'établissement')+'</button></div></div>';
-    f.querySelector('[data-r="vue"]').innerHTML=html;
-    var finir=function(v){ document.removeEventListener("keydown",touche,true); f.remove(); resolve(v); };
-    var touche=function(e){ if(e.key==="Escape"){ e.preventDefault(); e.stopPropagation(); finir(false); } };
-    f.addEventListener("click",function(e){ if(e.target===f) finir(false); });
-    f.querySelector('[data-r="non"]').addEventListener("click",function(){ finir(false); });
-    f.querySelector('[data-r="oui"]').addEventListener("click",function(){ finir(true); });
-    f.querySelectorAll('[data-r="vue"] a').forEach(function(a){ a.addEventListener("click",function(e){ e.preventDefault(); }); }); // l'aperçu ne navigue pas
-    document.addEventListener("keydown",touche,true);
-    document.body.appendChild(f); f.querySelector('[data-r="non"]').focus();
-  });
+  return L.map(function(l){ var t=l.trim(); return t.replace(/^[@!]\s+/,"").replace(/^\[([^\]]{1,80})\]\((https:\/\/[^\s()<>"']{1,300})\)$/,"$1 : $2").replace(/\*\*([^*]+)\*\*/g,"$1"); }).join("\n")+"\n\nAlexandre\nFondateur de Luxyra"+(lien&&lien!=="#"?"\n\nVous recevez ce message car vous utilisez Luxyra. Ne plus recevoir nos messages commerciaux : "+lien:"");
 }
 // 26/12/2026 (revue, n° 9) : un envoi, avec nouvel essai quand le serveur demande d'attendre (20 envois par minute et par adresse).
 // Seul un refus « trop de requêtes » est réessayé : après une coupure, l'e-mail a pu partir, on ne le renvoie pas.
-async function emEnvoyerUn(charge){
+async function emEnvoyerUn(charge,route){
   for(var k=0;;k++){
-    var r; try{ r=await fetch("/api/email/custom",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+(await lxAdminJeton())},body:JSON.stringify(charge)}); }catch(e){ return {ok:false,raison:"réponse non reçue, à vérifier"}; }
+    var r; try{ r=await fetch(route||"/api/email/custom",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+(await lxAdminJeton())},body:JSON.stringify(charge)}); }catch(e){ return {ok:false,raison:"réponse non reçue, à vérifier"}; }
     var j=await r.json().catch(function(){return null;});
-    if(r.ok&&j&&j.success===true) return {ok:true}; // 27/12/2026 (M2) : le serveur répond 200 avec success:false quand l'envoi est refusé
+    if(r.ok&&j&&j.success===true) return {ok:true,doublon:!!j.deduplique}; // 27/12/2026 (M2) : le serveur répond 200 avec success:false quand l'envoi est refusé
     if(r.status!==429||k>=4) return {ok:false,raison:String((j&&j.error)||(r.ok?"envoi non confirmé, à vérifier":"erreur "+r.status)).slice(0,120)};
     await new Promise(function(f){ setTimeout(f,21000); });
   }
 }
 // 28/12/2026 (lot 2, n° 30) : avancement visible, un seul traitement groupé à la fois, arrêt possible, compte rendu et journal même partiels
-window._GRP=null; // {titre, fait, total, arret}
-function asGroupeAvance(fait){
+window._GRP=null; // {titre, fait, total, arret, centre}
+function asGroupeAvance(fait){ // G.centre : fenêtre au milieu de l'écran (e-mails) ; sinon encart en bas
   var G=window._GRP, el=document.getElementById("lxGrp"); if(!G){ if(el) el.remove(); return; } G.fait=fait;
-  if(!el){ el=document.createElement("div"); el.id="lxGrp"; el.setAttribute("role","status"); el.style.cssText="position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:10040;width:min(440px,calc(100vw - 24px));box-sizing:border-box;background:var(--bg2);border:1px solid var(--gold);padding:14px 16px;box-shadow:0 8px 30px var(--ombre)"; document.body.appendChild(el); }
-  var pc=Math.round(fait*100/Math.max(1,G.total));
-  el.innerHTML='<div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><b style="font-size:14px">'+saEsc(G.titre)+' : '+saNum(fait)+' sur '+saNum(G.total)+'</b><button type="button" class="tb-btn" data-lx-click="asGroupeArreter()"'+(G.arret?' disabled':'')+'>'+(G.arret?'Arrêt en cours…':'Arrêter')+'</button></div><div role="progressbar" aria-label="'+saEsc(G.titre)+'" aria-valuemin="0" aria-valuemax="'+saNum(G.total)+'" aria-valuenow="'+saNum(fait)+'" style="height:8px;background:var(--bg4);overflow:hidden;margin:8px 0 6px"><i style="display:block;height:100%;width:'+pc+'%;background:var(--barre)"></i></div><div style="font-size:12px;color:var(--text2)">Gardez cette page ouverte jusqu’à la fin.</div>';
+  if(!el){ el=document.createElement("div"); el.id="lxGrp"; el.setAttribute("role","status"); if(G.centre){ el.className="mbg"; el.style.zIndex="10040"; } else el.style.cssText="position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:10040;width:min(440px,calc(100vw - 24px));box-sizing:border-box;background:var(--bg2);border:1px solid var(--gold);padding:14px 16px;box-shadow:0 8px 30px var(--ombre)"; document.body.appendChild(el); }
+  var pc=Math.round(fait*100/Math.max(1,G.total)), t=saEsc(G.titre)+' : '+saNum(fait)+' sur '+saNum(G.total), stop='<button type="button" class="tb-btn" data-lx-click="asGroupeArreter()"'+(G.arret?' disabled':'')+'>'+(G.arret?'Arrêt en cours…':'Arrêter')+'</button>';
+  var h=(G.centre?'<div class="lx-fen-t"><h2>'+t+'</h2>'+stop+'</div>':'<div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><b style="font-size:14px">'+t+'</b>'+stop+'</div>')+'<div role="progressbar" aria-label="'+saEsc(G.titre)+'" aria-valuemin="0" aria-valuemax="'+saNum(G.total)+'" aria-valuenow="'+saNum(fait)+'" style="height:8px;background:var(--bg4);overflow:hidden;margin:8px 0 6px"><i style="display:block;height:100%;width:'+pc+'%;background:var(--barre)"></i></div><div style="font-size:12px;color:var(--text2)">Gardez cette page ouverte jusqu’à la fin.</div>';
+  el.innerHTML=G.centre?'<div class="mbox">'+h+'</div>':h;
 }
 function asGroupeArreter(){ if(window._GRP){ window._GRP.arret=true; asGroupeAvance(window._GRP.fait); } }
 window.addEventListener("beforeunload",function(e){ if(window._GRP){ e.preventDefault(); e.returnValue=""; } });
 async function asGroupeBilan(n,ko){ if(ko.length) (await lxAlert((n-ko.length)+" sur "+n+" enregistrés.\n\nNon enregistrés : "+ko.slice(0,30).join(", ")+(ko.length>30?"…":""),{titre:"Suivi enregistré en partie"})); }
+// ===== E-MAIL À UN OU PLUSIEURS ÉTABLISSEMENTS (29/12/2026, lot 4, n° 39 et 83) : une seule fenêtre =====
+// Destinataires, message modifiable et aperçu réel ensemble. Message d'information : route /api/email/custom, comme avant.
+// Message commercial : route /api/admin/email-etablissement, SEULE capable de poser le vrai lien de désinscription et de refuser un établissement
+// désinscrit. Tant qu'elle n'est pas en service, le choix « commercial » est bloqué : aucun message commercial ne peut partir sans lien.
+var MG=null, MG_LIEN='{{LIEN_DESINSCRIPTION}}', MG_ROUTE='/api/admin/email-etablissement';
+var MG_GROUPES=[['sel','Ma sélection'],['actifs','Tous les actifs'],['payant','Abonnés payants seulement'],['offert','Offerts'],['essai','En essai']];
+function mgBase(g){ return g==='sel'?MG.sel.map(gSalon).filter(Boolean):SALONS.filter(function(s){ var c=lxCategorie(s); return !s.fermeLe&&(g==='actifs'?c==='payant'||c==='offert':c===g); }); }
+function mgListe(){ var b=mgBase(MG.g).map(function(s){ return s.id; }).concat(MG.plus); return SALONS.filter(function(s){ return b.indexOf(s.id)>=0&&!MG.ote[s.id]; }); }
+function mgAdresse(s){ return /^[^\s@<>,;]{1,64}@[^\s@<>,;]{1,190}\.[A-Za-z0-9-]{2,63}$/.test(String(s.email||'').trim()); }
+function mgExclu(s){ return !mgAdresse(s)?'sans':MG.com&&MG.desins[s.id]?'desins':''; }
+function mgOk(){ return mgListe().filter(function(s){ return !mgExclu(s); }); }
+// {nom} et {prenom} ; sans prénom : « Bonjour {prenom}, » devient « Bonjour, », et « {prenom}, votre… » devient « Votre… »
+function mgPerso(t,s){
+  var p=String(s.gerantPrenom||'').trim(), n=String(s.nom||''); t=String(t==null?'':t);
+  t=p?t.replace(/\{prenom\}/g,function(){ return p; }):t.replace(/^([ \t]*(?:[-!@][ \t]+)?)\{prenom\}[ \t]*,?[ \t]*(\S?)/gm,function(m,a,c){ return a+c.toUpperCase(); }).replace(/[ \t]*\{prenom\}/g,'');
+  return t.replace(/\{nom\}/g,function(){ return n; });
+}
+function mgBouton(){ var t=MG.bt.trim(), u=MG.bu.trim(); return t&&u?{t:t.replace(/\[/g,'(').replace(/\]/g,')').slice(0,80),u:u}:null; }
+// Texte complet au format des modèles : la signature, ajoutée par le gabarit, est retirée ; le bouton vient après le message
+function mgTexte(s){ var L=mgPerso(MG.corps,s).replace(/\r/g,'').split('\n'), b=mgBouton(); while(L.length&&!L[L.length-1].trim()) L.pop(); if(L.length&&/^alexandre\.?$/i.test(L[L.length-1].trim())) L.pop(); return L.join('\n')+(b?'\n\n['+b.t+']('+b.u+')':''); }
+function mgProbleme(){
+  var t=MG.bt.trim(), u=MG.bu.trim();
+  if(!mgOk().length) return 'Choisissez au moins un destinataire.'; if(!MG.sujet.trim()) return 'Écrivez l’objet de l’e-mail.'; if(!MG.corps.trim()) return 'Écrivez le message.';
+  if(t&&!u) return 'Indiquez l’adresse du lien, ou effacez le texte du bouton.'; if(u&&!t) return 'Indiquez le texte du bouton, ou effacez l’adresse du lien.';
+  if(u&&!/^https:\/\/[^\s()<>"']{1,300}$/.test(u)) return 'L’adresse du lien doit commencer par https:// et ne contenir ni espace ni parenthèse.';
+  return '';
+}
+async function mgOuvrir(ids){
+  if(window._GRP){ await lxAlert("Un traitement est déjà en cours ("+window._GRP.titre+"). Attendez la fin ou arrêtez-le.",{titre:"Déjà en cours"}); return; }
+  if(document.getElementById('lxMg')) return;
+  MG={g:'sel',sel:(ids||asSelection().map(function(s){ return s.id; })).slice(),plus:[],ote:{},modeles:null,mod:'',sujet:'',corps:'',bt:'',bu:'',com:false,comChoisi:false,pret:null,desins:{},ap:null,sale:false,occupe:false,moi:''};
+  var d=document.createElement('div'); d.id='lxMg'; d.className='mbg'; d.style.zIndex='9990';
+  d.innerHTML='<div class="mbox em" data-vue="ecrire"><div class="em-h"><div class="lx-fen-t" style="margin:0"><h2>Envoyer un e-mail</h2><button type="button" class="btn ic" aria-label="Fermer" title="Fermer" data-lx-click="mgFermer()">'+lxIc('fermer')+'</button></div></div>'
+    +'<div class="em-corps"><div class="lx-onglets em-vues" role="group" aria-label="Partie affichée"><button type="button" class="active" data-v="ecrire" data-lx-click="mgVue(\'ecrire\')">Rédaction</button><button type="button" data-v="ap" data-lx-click="mgVue(\'ap\')">Aperçu</button></div>'
+    +'<div class="em-g"><div class="em-r"><div class="em-t">Destinataires</div><div id="mgDest"></div><div class="em-t">Message</div>'
+    +'<label class="lx-ch">Partir d’un modèle<select id="mgMod" data-lx-change="mgModele(this.value)"><option value="">Message libre</option></select></label><div id="mgModErr"></div>'
+    +'<label class="lx-ch">Objet de l’e-mail<input id="mgSujet" maxlength="200" data-lx-input="mgSaisie(\'sujet\',this.value)"></label>'
+    +'<label class="lx-ch">Message, modifiable avant l’envoi<textarea id="mgCorps" rows="11" data-lx-input="mgSaisie(\'corps\',this.value)"></textarea></label>'
+    +'<div class="em-ins"><span class="lx-mini">Insérer :</span><button type="button" class="lx-lien" data-lx-click="mgInserer(\'{prenom}\')">prénom du gérant</button><button type="button" class="lx-lien" data-lx-click="mgInserer(\'{nom}\')">nom de l’établissement</button></div>'
+    +'<div class="em-2"><label class="lx-ch">Texte du bouton (facultatif)<input id="mgBt" maxlength="80" data-lx-input="mgSaisie(\'bt\',this.value)"></label><label class="lx-ch">Adresse du lien<input id="mgBu" type="url" inputmode="url" placeholder="https://luxyra.fr/…" maxlength="300" data-lx-input="mgSaisie(\'bu\',this.value)"></label></div>'
+    +'<details class="em-aide"><summary>Aide à la mise en forme</summary><div class="lx-mini">Au début d’une ligne : « - » pour une liste, « ! » pour un encadré, « @ » pour une pastille sous le titre. Un mot entre **deux étoiles** est en gras. Le bouton est placé après le message, puis la signature « Alexandre, fondateur de Luxyra » est ajoutée.</div></details>'
+    +'<div id="mgCom"></div></div>'
+    +'<div class="em-v"><div class="em-at"><b>Aperçu</b><label class="lx-mini">Tel que le recevra <select id="mgAp" data-lx-change="mgApercuDe(this.value)"></select></label></div><div class="em-ap" id="mgVueMail"></div><div class="lx-mini em-pr" id="mgNote"></div></div></div></div>'
+    +'<div class="em-p"><div class="em-rec" id="mgRecap" role="status"></div><div class="em-b"><button type="button" class="dp-btn" data-lx-click="mgFermer()">Annuler</button><button type="button" class="dp-btn" id="mgEssai" data-lx-click="mgEssai()">'+lxIc('mail')+'M’envoyer un essai</button><button type="button" class="tb-btn primary" id="mgEnv" data-lx-click="mgEnvoyer()"></button></div></div></div>';
+  document.body.appendChild(d); mgDest(); mgCommercial(); mgMaj(); lxDlgOuvert(d); mgEtat(); mgModeles();
+  try{ var s=await _sb.auth.getSession(); if(MG) MG.moi=(s&&s.data&&s.data.session&&s.data.session.user&&s.data.session.user.email)||''; }catch(e){}
+}
+async function mgFermer(){
+  if(!MG||MG.occupe) return; if(MG.sale&&!(await lxConfirm("Fermer sans envoyer ? Votre message ne sera pas gardé.",{titre:"Fermer la fenêtre",ok:"Fermer sans envoyer"}))) return; mgRetirer(); }
+function mgRetirer(){ var d=document.getElementById('lxMg'); if(d){ d.remove(); lxDlgFerme(d); } MG=null; }
+function mgVue(v){ var b=document.querySelector('#lxMg .mbox'); if(!b) return; b.setAttribute('data-vue',v); b.querySelectorAll('.em-vues button').forEach(function(x){ x.classList.toggle('active',x.getAttribute('data-v')===v); }); lxOngletVisible(b.querySelector('.em-vues')); b.querySelector('.em-corps').scrollTop=0; }
+async function mgModeles(){
+  var r=await lxLireBorne(_sb.from("admin_email_modeles").select("*").order("nom")); if(!MG) return; MG.modeles=r.data||[]; var e=document.getElementById('mgMod'), z=document.getElementById('mgModErr'); if(!e) return;
+  if(r.error){ console.warn('[modèles]',r.error.message); z.innerHTML='<div class="lx-mini at">Vos modèles n’ont pas pu être lus. Vous pouvez écrire librement. <button type="button" class="lx-lien" data-lx-click="mgModeles()">Réessayer</button></div>'; return; }
+  z.innerHTML=''; e.innerHTML='<option value="">Message libre</option>'+MG.modeles.map(function(m){ return '<option value="'+saNum(m.id)+'">'+saEsc(m.nom)+'</option>'; }).join(''); e.value=MG.mod;
+}
+async function mgModele(v){
+  if(MG.sale&&(MG.corps.trim()||MG.sujet.trim())&&!(await lxConfirm("Remplacer votre message par "+(v?"ce modèle":"un message vide")+" ?",{titre:"Changer de modèle",ok:"Remplacer"}))){ var e=document.getElementById('mgMod'); if(e) e.value=MG.mod; return; }
+  if(!MG) return; var m=(MG.modeles||[]).filter(function(x){ return String(x.id)===String(v); })[0]||{sujet:'',corps:''}, L=String(m.corps||'').replace(/\r/g,'').split('\n'), b=null;
+  for(var i=L.length-1;i>=0&&!b;i--){ b=/^\s*\[([^\]]{1,80})\]\((https:\/\/[^\s()<>"']{1,300})\)\s*$/.exec(L[i]); if(b) L.splice(i,1); } // le bouton du modèle va dans ses deux champs
+  MG.mod=v; MG.sujet=m.sujet||''; MG.corps=L.join('\n').replace(/\n{3,}/g,'\n\n').replace(/\s+$/,''); MG.bt=b?b[1]:''; MG.bu=b?b[2]:''; MG.sale=false;
+  [['mgMod','mod'],['mgSujet','sujet'],['mgCorps','corps'],['mgBt','bt'],['mgBu','bu']].forEach(function(x){ var e=document.getElementById(x[0]); if(e) e.value=MG[x[1]]; }); mgMaj();
+}
+function mgSaisie(k,v){ if(!MG||['sujet','corps','bt','bu'].indexOf(k)<0) return; MG[k]=v; MG.sale=true; mgMaj(); }
+function mgInserer(t){ var e=document.getElementById('mgCorps'), a=e.selectionStart, z=e.selectionEnd; e.value=e.value.slice(0,a)+t+e.value.slice(z); e.focus(); e.selectionStart=e.selectionEnd=a+t.length; mgSaisie('corps',e.value); }
+function mgGroupe(g){ MG.g=g; MG.ote={}; MG.plus=[]; mgDest(); mgMaj(); }
+function mgOter(id){ MG.ote[id]=1; MG.plus=MG.plus.filter(function(x){ return x!==id; }); mgDest(); mgMaj(); var e=document.getElementById('mgGrp'); if(e) e.focus(); }
+function mgAjouter(id){ if(!id) return; delete MG.ote[id]; if(MG.plus.indexOf(id)<0) MG.plus.push(id); mgDest(); mgMaj(); }
+function mgApercuDe(id){ MG.ap=id; mgMaj(); }
+function mgDest(){
+  var z=document.getElementById('mgDest'); if(!z) return; var L=mgListe(), hors=SALONS.filter(function(s){ return !s.fermeLe&&L.indexOf(s)<0; });
+  z.innerHTML='<label class="lx-ch">À qui ?<select id="mgGrp" data-lx-change="mgGroupe(this.value)">'+MG_GROUPES.map(function(g){ return '<option value="'+g[0]+'"'+(MG.g===g[0]?' selected':'')+'>'+g[1]+' ('+lxNb(mgBase(g[0]).length)+')</option>'; }).join('')+'</select></label>'
+    +'<div class="em-l">'+(L.map(function(s){ var x=mgExclu(s); return '<div class="em-d"><span><b>'+saEsc(s.nom)+'</b><span class="lx-mini'+(x?' at':'')+'">'+(x==='sans'?(String(s.email||'').trim()?'Adresse e-mail non valable : ne recevra rien':'Pas d’adresse e-mail : ne recevra rien'):x==='desins'?'Désinscrit des messages commerciaux : ne recevra rien':String(s.gerantPrenom||'').trim()?saEsc((s.gerantPrenom+' '+(s.gerantNom||'')).trim()):'Prénom non renseigné')+'</span></span><button type="button" class="btn ic" data-lx-click="mgOter(\''+saJs(s.id)+'\')" aria-label="Retirer '+saEsc(s.nom)+'" title="Retirer">'+lxIc('fermer')+'</button></div>'; }).join('')||'<div class="lx-mini" style="padding:10px 0">Aucun destinataire pour le moment.</div>')+'</div>'
+    +(hors.length?'<label class="lx-ch" style="margin-top:8px">Ajouter un établissement<select data-lx-change="mgAjouter(this.value)"><option value="">Choisir…</option>'+hors.map(function(s){ return '<option value="'+saEsc(s.id)+'">'+saEsc(s.nom)+'</option>'; }).join('')+'</select></label>':'');
+}
+function mgCommercial(){
+  var z=document.getElementById('mgCom'); if(!z) return; var ok=MG.pret===true;
+  z.innerHTML='<label class="em-com'+(ok?'':' off')+'"><input type="checkbox"'+(MG.com?' checked':'')+(ok?'':' disabled')+' data-lx-change="mgChoixCom(this.checked)"><span><b>Message commercial</b><span class="lx-mini">Ajoute en bas de l’e-mail un lien de désinscription, obligatoire pour une offre ou une nouveauté.</span></span></label>'
+    +(MG.pret===null?'<div class="lx-mini" style="margin-top:6px">Vérification du service de désinscription…</div>':ok?'':'<div class="lx-mini at" style="margin-top:6px">'+(MG.pret==='coupure'?'Le service de désinscription n’a pas répondu. <button type="button" class="lx-lien" data-lx-click="mgEtat()">Réessayer</button> ':'Le service de désinscription n’est pas encore en service. ')+'D’ici là, n’envoyez que des messages d’information : ni offre, ni nouveauté.</div>');
+}
+function mgChoixCom(v){ MG.com=!!v; MG.comChoisi=true; mgDest(); mgMaj(); }
+async function mgEtat(){
+  var tok=await lxAdminJeton(), d=await lxDemander(MG_ROUTE,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+tok},body:JSON.stringify({op:"etat"})},15000); if(!MG) return false;
+  MG.pret=d.ok===true&&d.pret===true&&Array.isArray(d.desinscrits)?true:(d.reseau?'coupure':false); MG.desins={}; if(MG.pret===true) d.desinscrits.forEach(function(x){ MG.desins[x]=1; });
+  if(MG.pret!==true) MG.com=false; else if(!MG.comChoisi) MG.com=true; // le choix le plus sûr par défaut
+  mgCommercial(); mgDest(); mgMaj(); return MG.pret===true;
+}
+function mgCourrier(s,essai){ var t=mgTexte(s), l=MG.com?(essai?'#':MG_LIEN):''; return {sujet:mgPerso(MG.sujet,s).replace(/\s+/g,' ').trim(),html:saMailLuxyra(mgPerso(MG.sujet,s).trim(),t,l),texte:saMailTexte(t,l)}; }
+function mgMaj(){
+  if(!MG||!document.getElementById('lxMg')) return; var L=mgOk(), tous=mgListe(), sans=tous.filter(function(s){ return mgExclu(s)==='sans'; }).length, des=tous.filter(function(s){ return mgExclu(s)==='desins'; }).length, pb=mgProbleme();
+  if(!L.some(function(s){ return s.id===MG.ap; })) MG.ap=L.length?L[0].id:null; var s=MG.ap?gSalon(MG.ap):null, a=document.getElementById('mgAp');
+  a.innerHTML=L.map(function(x){ return '<option value="'+saEsc(x.id)+'"'+(x.id===MG.ap?' selected':'')+'>'+saEsc(x.nom)+'</option>'; }).join('')||'<option value="">Aucun destinataire</option>'; a.disabled=!L.length;
+  var v=document.getElementById('mgVueMail'); v.innerHTML=mgCourrier(s||{nom:'{nom}',gerantPrenom:'{prenom}'},true).html; v.querySelectorAll('a').forEach(function(x){ x.removeAttribute('href'); x.setAttribute('role','link'); x.setAttribute('aria-disabled','true'); }); // l'aperçu ne navigue pas
+  if(!MG.sujet.trim()){ var t=v.querySelector('h1'); if(t) t.innerHTML='<span style="color:#666">Sans objet</span>'; }
+  document.getElementById('mgNote').textContent=s&&!String(s.gerantPrenom||'').trim()&&/\{prenom\}/.test(MG.corps+MG.sujet)?'Prénom non renseigné : la formule devient « Bonjour, » sans espace en trop.':'';
+  document.getElementById('mgRecap').innerHTML='<b>'+lxPl(L.length,'destinataire')+'</b>'+(sans?'<span class="lx-mini at">'+lxPl(sans,'établissement')+' sans adresse e-mail, non '+lxMot(sans,'compté')+'</span>':'')+(des?'<span class="lx-mini at">'+lxPl(des,'établissement désinscrit','établissements désinscrits')+', non '+lxMot(des,'compté')+'</span>':'')
+    +'<span class="lx-mini">'+(MG.com?'Message commercial, avec lien de désinscription':'Message d’information, sans lien de désinscription')+'</span>'+(pb&&(MG.sale||MG.mod)?'<span class="lx-mini at">'+saEsc(pb)+'</span>':'');
+  var e=document.getElementById('mgEnv'); e.textContent=L.length?'Envoyer à '+lxPl(L.length,'établissement'):'Envoyer'; e.disabled=!!pb||MG.occupe; document.getElementById('mgEssai').disabled=!s||!!pb||MG.occupe;
+}
+async function mgEssai(){
+  if(!MG||MG.occupe||mgProbleme()) return; var M=MG, s=gSalon(M.ap); if(!s) return;
+  if(!M.moi){ await lxAlert("Votre adresse n’a pas pu être lue. Déconnectez-vous, reconnectez-vous, puis réessayez.",{titre:"Essai non envoyé"}); return; }
+  M.occupe=true; mgMaj(); var c=mgCourrier(s,true), r=await emEnvoyerUn({to:M.moi,toName:"Essai Luxyra",salonName:"Luxyra",salonEmail:"support@luxyra.fr",subject:"[Essai] "+c.sujet,htmlContent:c.html,textContent:c.texte}); M.occupe=false; if(MG===M) mgMaj();
+  if(r.ok) toast(r.doublon?"Un essai identique vient déjà de partir à "+M.moi+".":"E-mail d’essai envoyé à "+M.moi+", tel que le recevra « "+s.nom+" ».","success"); else await lxAlert("L’essai n’est pas parti : "+r.raison+".",{titre:"Essai non envoyé"});
+}
+async function mgEnvoyer(){
+  if(!MG||MG.occupe||window._GRP) return; var M=MG, pb=mgProbleme(); if(pb) return;
+  M.occupe=true; mgMaj();
+  try{
+    if(M.com&&!(await mgEtat())){ await lxAlert("Le service de désinscription ne répond pas : rien n’a été envoyé.",{titre:"Message commercial non envoyé"}); return; } // désinscriptions relues juste avant l'envoi
+    if((pb=mgProbleme())){ await lxAlert(pb); return; }
+    var L=mgOk(), tous=mgListe(), sans=tous.filter(function(s){ return mgExclu(s)==='sans'; }), des=tous.filter(function(s){ return mgExclu(s)==='desins'; }), sujet=M.sujet.trim(), nomsDe=function(X){ return X.slice(0,12).map(function(s){ return s.nom||s.id; }).join(', ')+(X.length>12?' et '+lxPl(X.length-12,'autre'):''); };
+    if(!(await lxConfirm("Destinataires ("+lxNb(L.length)+") : "+nomsDe(L)+(sans.length?"\nSans adresse e-mail, non "+lxMot(sans.length,'compté')+" : "+nomsDe(sans):"")+(des.length?"\nDésinscrits, non "+lxMot(des.length,'compté')+" : "+nomsDe(des):"")+"\n\nObjet : "+sujet+"\n"+(M.com?"Message commercial, avec lien de désinscription":"Message d’information, sans lien de désinscription"),{titre:"Envoyer cet e-mail ?",ok:"Envoyer à "+lxPl(L.length,"établissement")}))) return;
+    await mgLancer(M,L,sujet,sans,des);
+  } finally { if(MG===M){ M.occupe=false; mgMaj(); } }
+}
+async function mgLancer(M,L,sujet,sans,des){
+  var ok=0, ko=0, koN=[], okN=[], okI=[], koI=[];
+  window._GRP={titre:"Envoi des e-mails",fait:0,total:L.length,centre:true}; asGroupeAvance(0);
+  try{
+    // trace dès le départ : si la page est fermée en cours d'envoi, la liste des destinataires prévus reste au journal (n° 30 et 70)
+    await lxJournal("EMAIL_GROUPE_DEBUT",{cible:"salons:"+L.length,details:{sujet:sujet,type:M.com?"commercial":"information"},apres:{destinataires:L.map(function(x){return x.id;})}});
+    for(var i=0;i<L.length&&!window._GRP.arret;i++){ var s=L[i], c=mgCourrier(s,false), env; asGroupeAvance(i);
+      env=M.com?await emEnvoyerUn({salon_id:s.id,subject:c.sujet,htmlContent:c.html,textContent:c.texte},MG_ROUTE):await emEnvoyerUn({to:s.email.trim(),toName:s.nom,salonName:"Luxyra",salonEmail:"support@luxyra.fr",subject:c.sujet,htmlContent:c.html,textContent:c.texte});
+      if(env.ok){ ok++; okI.push(s.id); okN.push(s.nom||s.id); } else { ko++; koI.push(s.id); koN.push((s.nom||s.id)+" ("+env.raison+")"); }
+      // 26/12/2026 (revue, n° 10) : l'historique ne dit « e-mail » que si l'envoi a été accepté
+      try{ await _sb.from("admin_notes_salons").insert({salon_id:s.id,type:env.ok?"email":"autre",note:(env.ok?"Email groupé : ":"E-mail NON envoyé ("+env.raison+") : ")+c.sujet,auteur:"admin"}); }catch(e){}
+      if(i<L.length-1&&!window._GRP.arret) await new Promise(function(r){setTimeout(r,3200);}); // 19 envois par minute au plus
+    }
+  } finally { window._GRP=null; asGroupeAvance(0); }
+  var nonT=L.slice(ok+ko); // arrêté avant la fin
+  await lxJournal("EMAIL_GROUPE",{cible:"salons:"+L.length,details:{sujet:sujet,type:M.com?"commercial":"information",envoyes:ok,echecs:ko,arretes:nonT.length,sans_adresse:sans.length,desinscrits:des.length,salons:okN.slice(0,50),non_envoyes:koN.slice(0,30)},apres:{envoyes:okI,non_envoyes:koI.concat(nonT.map(function(x){return x.id;}))}}); // 27/12/2026 (M2) : « salons » = réellement envoyés
+  if(ok&&MG===M) mgRetirer(); // rien n'est parti : la fenêtre et le message restent
+  await lxAlert(lxPl(ok,"e-mail envoyé","e-mails envoyés")+"."+(ko?"\n\nNon "+lxMot(ko,"envoyé")+" ("+ko+") : "+koN.slice(0,30).join(", ").replace(/ par le serveur/g,"")+(koN.length>30?"…":"")+".":"")+(nonT.length?"\n\nEnvoi arrêté : "+lxPl(nonT.length,"établissement non traité","établissements non traités")+" : "+nonT.slice(0,30).map(function(x){return x.nom||x.id;}).join(", ")+(nonT.length>30?"…":"")+".":"")+(ok?"\n\nL’envoi est noté au journal et dans le suivi de chaque établissement.":""),{titre:nonT.length?"Envoi arrêté":ok?"Envoi terminé":"Aucun e-mail envoyé"});
+}
 async function asGroupe(action){
   if(window._GRP){ (await lxAlert("Un traitement est déjà en cours ("+window._GRP.titre+"). Attendez la fin ou arrêtez-le.",{titre:"Déjà en cours"})); return; }
   try{ return await _asGroupe(action); } finally{ window._GRP=null; asGroupeAvance(0); }
 }
 async function _asGroupe(action){
+  if(action==="email") return mgOuvrir(null);
   var L=asSelection(); if(!L.length) return;
-  if(action==="email"){
-    var mod=await emChoisirModele(); if(mod===false) return;
-    var sujet=(await lxSaisie("Objet de l’e-mail ("+lxPl(L.length,"établissement")+") :",mod?mod.sujet:"")); if(!sujet) return;
-    var corps=mod?((await lxConfirm("Envoyer le modèle « "+mod.nom+" » tel quel ?\n\n"+mod.corps.slice(0,400)))?mod.corps:null):(await lxSaisie("Message ({nom} = nom de l’établissement, {prenom} = prénom du gérant).\nMise en forme, une par ligne : « - » liste · « ! » encadré · « @ » pastille sous le titre · [Texte du bouton](https://…) · **gras**.\nLa signature « Alexandre, fondateur de Luxyra » est ajoutée automatiquement.","",{multiligne:true,titre:"Message"})); if(!corps) return;
-    var _ex=L[0]||{}, _txEx=corps.replace(/\{nom\}/g,_ex.nom||"").replace(/\{prenom\}/g,_ex.gerantPrenom||"");
-    if(!(await emApercuConfirmer(saMailLuxyra(sujet,_txEx), L.length))) return;
-    var ok=0, ko=0, koN=[], okN=[], okI=[], koI=[];
-    window._GRP={titre:"Envoi des e-mails",fait:0,total:L.length}; asGroupeAvance(0);
-    // trace dès le départ : si la page est fermée en cours d'envoi, la liste des destinataires prévus reste au journal (n° 30 et 70)
-    await lxJournal("EMAIL_GROUPE_DEBUT",{cible:"salons:"+L.length,details:{sujet:sujet},apres:{destinataires:L.map(function(x){return x.id;})}});
-    for(var i=0;i<L.length&&!window._GRP.arret;i++){ var s=L[i]; asGroupeAvance(i); if(!s.email){ko++;koI.push(s.id);koN.push((s.nom||s.id)+" (pas d'e-mail)");continue;}
-      var txt=corps.replace(/\{nom\}/g,s.nom).replace(/\{prenom\}/g,s.gerantPrenom||"");
-      var env=await emEnvoyerUn({to:s.email,toName:s.nom,salonName:"Luxyra",salonEmail:"support@luxyra.fr",subject:sujet,htmlContent:saMailLuxyra(sujet,txt),textContent:saMailTexte(txt)});
-      if(env.ok){ ok++; okI.push(s.id); okN.push(s.nom||s.id); } else { ko++; koI.push(s.id); koN.push((s.nom||s.id)+" ("+env.raison+")"); }
-      // 26/12/2026 (revue, n° 10) : l'historique ne dit « e-mail » que si l'envoi a été accepté
-      try{ await _sb.from("admin_notes_salons").insert({salon_id:s.id,type:env.ok?"email":"autre",note:(env.ok?"Email groupé : ":"E-mail NON envoyé ("+env.raison+") : ")+sujet,auteur:"admin"}); }catch(e){}
-      if(i<L.length-1&&!window._GRP.arret) await new Promise(function(r){setTimeout(r,3200);}); // 19 envois par minute au plus
-    }
-    var nonT=L.slice(ok+ko); window._GRP=null; asGroupeAvance(0); // arrêté avant la fin
-    await lxJournal("EMAIL_GROUPE",{cible:"salons:"+L.length,details:{sujet:sujet,envoyes:ok,echecs:ko,arretes:nonT.length,salons:okN.slice(0,50),non_envoyes:koN.slice(0,30)},apres:{envoyes:okI,non_envoyes:koI.concat(nonT.map(function(x){return x.id;}))}}); // 27/12/2026 (M2) : « salons » = réellement envoyés
-    (await lxAlert(""+lxPl(ok,"envoyé")+(ko?", "+lxPl(ko,"échec")+"\n\n"+koN.slice(0,30).join(", ").replace(/ par le serveur/g,""):"")+(nonT.length?"\n\nEnvoi arrêté : "+lxPl(nonT.length,"établissement non traité","établissements non traités")+" : "+nonT.slice(0,30).map(function(x){return x.nom||x.id;}).join(", ")+(nonT.length>30?"…":"")+".":""))); return;
-  }
   if(action==="sms"){
     var n=await lxChoix("Combien de SMS ajouter à chacun des "+lxPl(L.length,"établissement")+" ?",[[20,"20 SMS"],[50,"50 SMS"],[100,"100 SMS"],[250,"250 SMS"],[500,"500 SMS"]],{titre:"Offrir des SMS"}); if(!(n>0&&n<=5000)) return;
     var motif=(await lxSaisie("Motif (gardé dans l'historique) :","Geste commercial")); if(motif===null) return;
@@ -4133,7 +3753,7 @@ function asOngletActivite(s){
 async function asChargerJournal(id){ var el=document.getElementById("asJournal-"+id); if(!el) return; var r=await _sb.from("admin_log").select("*").eq("salon_id",id).order("timestamp_action",{ascending:false}).limit(60);
     if(r.error){ el.innerHTML=lxErreurLecture("journal de cet établissement","asChargerJournal('"+saJs(id)+"')",r.error); return; }
     el.innerHTML=(r.data||[]).length?(r.data||[]).map(function(x){return '<div style="padding:5px 0;border-top:1px solid var(--border)"><span style="color:var(--text3)">'+lxFmtParis(x.timestamp_action,true)+'</span> <b>'+saEsc(lxActionLib(x.action))+'</b> '+saEsc(lxDetailLib(x.details||"",x.action))+'</div>';}).join(""):'<i>Aucune action enregistrée</i>'; }
-function asOnglet(t){ document.querySelectorAll("#detailPanel .dpTab").forEach(function(d){ d.style.display=(d.getAttribute("data-t")===t)?"":"none"; }); document.querySelectorAll("#detailPanel .dpTabBtn").forEach(function(b){ b.classList.toggle("active",b.getAttribute("data-t")===t); }); var _o=document.querySelector("#detailPanel .lx-onglets"); if(_o) lxOngletVisible(_o); var _l=document.getElementById("dpRubrique"); if(_l) _l.value=t; window._asOngletCourant=t;
+function asOnglet(t){ document.querySelectorAll("#detailPanel .dpTab").forEach(function(d){ d.style.display=(d.getAttribute("data-t")===t)?"":"none"; }); document.querySelectorAll("#detailPanel .dpTabBtn").forEach(function(b){ b.classList.toggle("active",b.getAttribute("data-t")===t); }); var _o=document.querySelector("#detailPanel .lx-onglets"); if(_o) lxOngletVisible(_o); var _l=document.getElementById("dpRubrique"); if(_l) _l.value=t; window._asOngletCourant=t; if(t==="abonnement") gcCharger(window._curSalonId);
   var _d=document.querySelector('#detailPanel .dpTab[data-t="'+t+'"]'), _f={suivi:asOngletSuivi,activite:asOngletActivite,support:asOngletSupport}[t], _s=gSalon(window._curSalonId);
   if(_d&&_f&&_s&&!_d.firstChild) _d.innerHTML=_f(_s); }
 
@@ -4254,6 +3874,7 @@ function openD(id){
   h+='</div>';
 
   h+='</div><div class="dpTab" data-t="abonnement"'+(_ot==="abonnement"?'':' style="display:none"')+'>';
+  h+=gcBloc(s); if(_ot==="abonnement") setTimeout(function(){ gcCharger(s.id); },20); // gestes commerciaux réunis (lot 4)
   // STRIPE CONNECT
   h+='<div class="dp-section"><div class="dp-label">'+lxIc('euro')+'Paiements en ligne</div>';
   var cSt=s.connectStatus||"not_started";
@@ -4273,20 +3894,9 @@ function openD(id){
   if(s.trialEnd&&!s.stripeSub&&!lxOffreEnCours(s)){ var days=lxJoursRestants(s.trialEnd); h+='<div class="dp-field"><span class="k">Fin de l’essai</span><span class="v" style="color:'+(days<=3?"var(--red)":"var(--orange)")+'">'+fmtD(s.trialEnd)+(days>0?' ('+lxPl(days,'jour restant')+')':' (terminé'+(days<0?' depuis '+lxPl(-days,'jour'):'')+')')+'</span></div>'; } // masqué pour un abonné ou un plan offert
   // 2026-10-15 : liens Stripe (client, abonnement) — 2026-10-31 : portail client retiré (lecture seule)
   if(s.stripeCust)h+='<div class="dp-field" style="align-items:flex-start"><span class="k">Stripe</span><span class="v" style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">'+lxStripeLiens(s)+'</span></div>';
-  h+='<div class="dp-field" style="align-items:flex-start"><span class="k">Geste commercial</span><span class="v">'+(s.stripeSub?('<button class="dp-btn" data-lx-click="lxOfferMonths(&#39;'+s.id+'&#39;)">Offrir des mois</button>'):'<span style="font-size:12px;color:var(--text3)">Indisponible sans abonnement Stripe</span>')+'</span></div>';
   h+='</div>';
 
   h+=saBlocSalon(s);
-
-  // PLAN GRATUIT
-  h+='<div class="dp-section"><div class="dp-label">'+lxIc('cadeau')+'Plan offert</div>';
-  h+='<div class="dp-field"><span class="k">Offre</span><span class="v"><label style="min-height:44px;display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="dpFree" '+(s.isFree?'checked':'')+'> <span style="font-weight:700;color:'+(s.isFree?'var(--green)':'var(--text2)')+'">Plan offert'+(s.isFree?' ✅':'')+'</span></label></span></div>';
-  h+='<div style="display:flex;gap:8px;margin-top:8px">';
-  h+='<div style="flex:1"><label style="font-size:12px;color:var(--text2);display:block;margin-bottom:3px">Forfait offert</label><select id="dpFreePlan" style="width:100%"><option value="essential"'+(s.plan==="essential"?" selected":"")+'>Essentiel</option><option value="pro"'+(s.plan==="pro"?" selected":"")+'>Pro</option></select></div>';
-  h+='<div style="flex:1"><label style="font-size:12px;color:var(--text2);display:block;margin-bottom:3px">Durée</label><select id="dpFreeDur" style="width:100%">'+(s.isFree&&s.freeUntil?(lxOffreEnCours(s)?'<option value="garder" selected>Garder la date actuelle ('+saEsc(fmtD(s.freeUntil))+')</option>':'<option value="" selected>Terminée le '+saEsc(fmtD(s.freeUntil))+' : choisir une durée</option>'):'')+'<option value="unlimited"'+(s.isFree&&s.freeUntil?"":(s.isFree?" selected":""))+'>Sans limite</option><option value="1m"'+(s.isFree?"":" selected")+'>1 mois</option><option value="3m">3 mois</option><option value="6m">6 mois</option><option value="1y">1 an</option></select></div>';
-  h+='</div>';
-  h+='<button class="dp-btn success" style="margin-top:8px;width:100%" data-lx-click="saveFreePlan(&#39;'+s.id+'&#39;)">Enregistrer le plan offert</button>';
-  h+='</div>';
 
   h+='</div><div class="dpTab" data-t="suivi"'+(_ot==="suivi"?'':' style="display:none"')+'>'+(_ot==="suivi"?asOngletSuivi(s):'')+'</div>';
   h+='<div class="dpTab" data-t="activite"'+(_ot==="activite"?'':' style="display:none"')+'>'+(_ot==="activite"?asOngletActivite(s):'')+'</div>';
@@ -4375,16 +3985,18 @@ function toggleDrawerFull(){
 }
 // 26/12/2026 (revue, n° 58) : Échap ferme SEULEMENT la couche du dessus (fenêtre, recherche, puis fiche), partout.
 function lxCoucheDessus(){
-  var L=[].slice.call(document.querySelectorAll('#lxMfa,#lxAdminModal,#lxRech,#lxErrorDetailModal,#kbModal,#chatRtModal,#lxModalArea .mbg,body > .mbg,[data-lx-click^="lxFermerSiFond"],[role="dialog"][aria-label="Aperçu de l’e-mail"],#detailOverlay.open'));
+  var L=[].slice.call(document.querySelectorAll('#lxMfa,#lxAdminModal,#lxRech,#lxErrorDetailModal,#kbModal,#chatRtModal,#lxModalArea .mbg,body > .mbg,[data-lx-click^="lxFermerSiFond"],#detailOverlay.open'));
   L=L.filter(function(x){ return getComputedStyle(x).display!=='none'; }).map(function(x,i){ return {x:x,z:Number(getComputedStyle(x).zIndex)||0,i:i}; });
   L.sort(function(a,b){ return a.z-b.z||a.i-b.i; }); return L.length?L[L.length-1].x:null;
 }
 document.addEventListener('keydown',function(e){
   if(e.key!=='Escape') return;
   var x=lxCoucheDessus(); if(!x) return;
-  if(x.getAttribute('aria-label')==='Aperçu de l’e-mail') return; // cette fenêtre traite elle-même Échap
   e.preventDefault(); e.stopImmediatePropagation();
   if(x.id==='lxMfa') return; // connexion et signature de l'attestation : boutons de la fenêtre seulement, comme avant
+  if(x.id==='lxGrp') return; // envoi en cours : bouton « Arrêter » seulement
+  if(x.id==='lxMg') return mgFermer();
+  if(x.id==='lxRech') return lxRechFermer();
   if(x.id==='lxAdminModal') _lxAdminCloseModal();
   else if(x.id==='detailOverlay') closeDetail();
   else if(x.id==='lxErrorDetailModal') lxCloseErrorDetail();
@@ -4407,7 +4019,9 @@ async function lxFermerSalon(id){
   if(!motif||motif.trim().length<3){ (await lxAlert("Motif obligatoire : fermeture annulée.")); return; }
   var word=(await lxSaisie("Pour confirmer, tapez exactement le nom de l'établissement :\n\n"+s.nom));
   if(word!==s.nom){ (await lxAlert("Nom incorrect, fermeture annulée.")); return; }
-  var r=await _sb.rpc("admin_fermer_salon",{p_salon:id,p_motif:motif.trim(),p_operateur:null});
+  // 29/12/2026 (lot 4, n° 72) : sans réponse de la base, on ne sait pas : jamais « rien n'a été modifié »
+  var r; try{ r=await _sb.rpc("admin_fermer_salon",{p_salon:id,p_motif:motif.trim(),p_operateur:null}); }catch(e){ r={error:{message:String(e&&e.message||e)}}; }
+  if(r.error&&!r.error.code||!r.error&&!r.data){ console.warn("[fermeture]",r.error&&r.error.message); closeDetail(); await lxAlert("Résultat inconnu : la réponse n’est pas arrivée. L’établissement a peut-être été fermé.\n\nVérifiez votre connexion, rouvrez la fiche de « "+s.nom+" » et regardez son statut avant de recommencer.",{titre:"Fermeture à vérifier"}); await loadData(); render(); return; }
   if(r.error){ (await lxAlert(""+r.error.message+"\n\nRien n'a été modifié.")); return; }
   var d=r.data||{};
   if(!d.ok){ (await lxAlert(""+(d.err||"Fermeture refusée")+"\n\nRien n'a été modifié.")); return; }
@@ -4574,12 +4188,14 @@ function lxOpenModal(h){ var a=document.getElementById("lxModalArea"); if(!a){ a
 function closeMod(){ var a=document.getElementById("lxModalArea"); if(a){ a.innerHTML=""; lxDlgFerme(a); } }
 
 // ===== INSCRIPTIONS =====
-function rInscriptions(){
-  var h='<div class="topbar"><h1>Inscriptions <span>'+lxPl(INSCRIPTIONS.length,'compte créé')+'</span></h1></div>'+lxListeErreur("inscriptions","inscriptions");
-  if(!INSCRIPTIONS.length)return window._LECT.inscriptions?h:h+lxVide('Aucune inscription. Les nouvelles inscriptions apparaîtront ici automatiquement.');
-  h+='<div class="table-wrap"><div class="table-header"><div class="table-title">Enregistrées automatiquement à la création du compte</div></div>';
-  h+='<div style="overflow-x:auto"><table><tr><th>Date</th><th>Établissement</th><th>Gérant</th><th>E-mail</th><th>Téléphone</th><th>Ville</th><th>Métier</th><th>Forme juridique</th><th>Contrat</th></tr>';
-  INSCRIPTIONS.forEach(function(ins){
+function lxInscRech(v){ window._inscQ=v; inscMaj(); }
+function inscMaj(){ var z=document.getElementById("inscRes"); if(z) z.innerHTML=inscTableau(); }
+function inscTableau(){
+  var q=lxSansAccent((window._inscQ||"").trim()), L=INSCRIPTIONS.filter(function(i){ return !q||lxSansAccent([i.nom_salon,i.gerant,i.email,i.telephone,i.ville,lxMetier(i.metier)].join(" ")).indexOf(q)>=0; });
+  if(!L.length) return '<div style="padding:30px 0;text-align:center">Aucune inscription ne correspond à cette recherche.</div>';
+  var B=lxPgBornes("insc",L.length,q);
+  var h='<div style="overflow-x:auto"><table><tr><th>Date</th><th>Établissement</th><th>Gérant</th><th>E-mail</th><th>Téléphone</th><th>Ville</th><th>Métier</th><th>Forme juridique</th><th>Contrat</th></tr>';
+  L.slice(B.a,B.b).forEach(function(ins){
     var dt=ins.created_at?lxFmtParis(ins.created_at,true):"—";
     h+='<tr>';
     h+='<td style="font-size:12px;min-width:86px">'+dt+'</td>';
@@ -4600,7 +4216,13 @@ function rInscriptions(){
     }
     h+='</td></tr>';
   });
-  h+='</table></div></div>';
+  return h+'</table></div>'+lxPager("insc",L.length,"inscriptions");
+}
+function rInscriptions(){
+  var h='<div class="topbar"><h1>Inscriptions <span>'+lxPl(INSCRIPTIONS.length,'compte créé')+'</span></h1></div>'+lxListeErreur("inscriptions","inscriptions");
+  if(!INSCRIPTIONS.length)return window._LECT.inscriptions?h:h+lxVide('Aucune inscription. Les nouvelles inscriptions apparaîtront ici automatiquement.');
+  h+='<div class="search-box">'+lxIc("recherche")+'<input id="inscQ" aria-label="Rechercher une inscription" value="'+saEsc(window._inscQ||"")+'" placeholder="'+(window.innerWidth<900?'Nom, ville, gérant…':'Établissement, gérant, adresse e-mail, ville, téléphone…')+'" data-lx-input="lxInscRech(this.value)"></div>';
+  h+='<div class="table-wrap"><div class="table-header" id="pgT-insc"><div class="table-title">Enregistrées automatiquement à la création du compte</div></div><div id="inscRes" data-pg-zone="insc">'+inscTableau()+'</div></div>';
 
   // Documents r\u00e9capitulatif
   var docsNeeded=SALONS.filter(function(s){return s.status==="active"&&s.stripeSub&&(!s.docKbis||(!s.docId&&!s.docIdSupprimeLe));}); // 03/11 (RGPD I4)
@@ -4835,7 +4457,6 @@ function toast(msg, type){
 
 function rMigrations(){
   var h='<div class="topbar"><h1>Migrations <span>'+lxPl(MIGRATIONS.length,'demande')+'</span></h1>';
-  h+='<button class="tb-btn" data-lx-click="lxTestMigrationPush()">Tester la notification</button>';
   h+='</div>'+lxListeErreur("migrations","demandes de migration");
   if(!MIGRATIONS.length)return window._LECT.migrations?h:h+lxVide('Aucune demande de migration. Les demandes du formulaire public et de l’application (Paramètres, Migration) apparaîtront ici.');
 
@@ -4964,8 +4585,8 @@ async function lxTestMigrationPush(){
       },
       body:JSON.stringify({
         event_type:"migration",
-        title:"📥 Test push migration",
-        body:"Si tu vois ceci sur ton téléphone, le canal Migration est opérationnel ✓",
+        title:"Essai : notification de migration",
+        body:"Les notifications de migration arrivent bien sur cet appareil.",
         url:"https://admin.luxyra.fr/?tab=salons&sub=migrations",
         target_user_id:_uid
       })
@@ -5316,7 +4937,7 @@ async function smsBloquer(id,b){
   var r=await _sb.rpc("admin_sms_bloquer",{p_salon:id,p_bloque:b,p_motif:m}); if(r.error){ (await lxAlert(""+r.error.message)); return; } smsCharger();
 }
 async function smsHistorique(id,nom){
-  if(nom==null){ var _sx=(window._smsStats&&window._smsStats.salons||[]).filter(function(x){return x.id===id;})[0]||gSalon(id); nom=_sx?_sx.nom:""; }
+  if(nom==null){ var _sx=gSalon(id); nom=_sx?_sx.nom:""; }
   var r=await _sb.from("sms_mouvements").select("*").eq("salon_id",id).order("cree_le",{ascending:false}).limit(100);
   if(r.error){ (await lxAlert("L’historique des crédits SMS n’a pas pu être lu. Réessayez dans un instant.")); return; }
   var T={achat_pack:"Achat pack",bonus:"Bonus",ajout_admin:"Ajout manuel",retrait_admin:"Retrait manuel"};
@@ -5457,8 +5078,6 @@ function rSettings(){
   var _cfg = window._appConfig || {};
   var _trialDays = _cfg.trial_days != null ? _cfg.trial_days : 14;
   var _trialCb = _cfg.trial_card_required === true ? '<span style="color:var(--green)">Oui</span>' : '<span style="color:var(--red)">Non</span>';
-  var _appVer = _cfg.app_version || 'v6.3';
-  var _commit = _cfg.app_commit_short ? ' · '+_cfg.app_commit_short : '';
   var _siret = _cfg.luxyra_siret_editeur || '910 928 464 00023';
   var _forme = _cfg.luxyra_forme_juridique || 'Micro-entrepreneur';
   h+='<div class="settings-card"><h3>Essai gratuit</h3><div class="sf-row"><div class="sf-label">Durée</div><div style="font-weight:700">'+saEsc(_trialDays)+' jours</div></div><div class="sf-row"><div class="sf-label">Carte bancaire demandée</div><div>'+_trialCb+'</div></div></div>';
@@ -5472,7 +5091,7 @@ function rSettings(){
     +'Chaque appareil enregistré ci-dessous est prévenu même quand le panneau est fermé : messages au support, inscriptions, paiements, migrations et alertes. Choisissez pour chacun les types reçus. '
     +'Un appareil non enregistré ne reçoit rien.</div>'
     +'<div id="pushDevicesBox" style="font-size:14px;color:var(--text3)">Chargement des appareils…</div>'
-    +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="tb-btn primary" data-lx-click="lxPushEnable()">Activer cet appareil</button><button class="tb-btn" data-lx-click="lxPushTest()">Envoyer une notification de test</button><button class="tb-btn" data-lx-click="lxPushDisable()">Désactiver cet appareil</button></div>'
+    +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="tb-btn primary" data-lx-click="lxPushEnable()">Activer cet appareil</button><button class="tb-btn" data-lx-click="lxPushTest()">Envoyer une notification de test</button><button class="tb-btn" data-lx-click="lxTestMigrationPush()">Tester la notification de migration</button><button class="tb-btn" data-lx-click="lxPushDisable()">Désactiver cet appareil</button></div>'
     +'</div>';
   // === NEW : Constantes business éditables ===
   // 2026-10-31 (I10) : constantes repliées (« Avancé »), ouvertes d'office en mode avancé
@@ -6249,7 +5868,7 @@ function rJournal(){
   return h+'<div id="journalZone"><div class="card" style="color:var(--text3)">Chargement…</div></div>';
 }
 // Codes du journal -> phrase lisible (n° 37). Le code enregistré ne change pas ; un code inconnu est affiché en mots.
-var LX_ACTIONS_LIB={SALON_SUPPRIME_SANS_VENTE_REELLE:"Établissement supprimé (aucune vente réelle)",CREATE_SALON:"Établissement créé",VUE_SALON:"Application de l’établissement consultée",DOCS_LOCKED:"Documents verrouillés",CLIENTS_REACTIVES:"Clients réactivés",CONSULTATION_EMAIL_CLIENT:"Adresse e-mail d’un client consultée",DONNEES_DEMO:"Données de démonstration",EMAIL_RELANCE_PERSONNELLE:"E-mail de relance personnelle envoyé",ESSAI_PROLONGE:"Essai prolongé",RGPD_PIECE_IDENTITE_SUPPRIMEE:"Pièce d’identité supprimée (RGPD)",SMS_STOP_START:"Désinscription SMS modifiée",STRIPE_CHARGES_DIRECTES_ON:"Paiements directs sur le compte Stripe des établissements activés",STRIPE_PORTAIL_OUVERT:"Espace de facturation Stripe ouvert",SUPPORT_NONLU_NETTOYAGE:"Compteurs de messages non lus remis à jour",A_REPARER_TRAITE:"Point à réparer traité",BREVO_RATIO_SMS:"Réglage des crédits Brevo modifié",CLAUDE_ANNULEE:"Demande à Claude annulée",CLAUDE_DEMANDE:"Demande à Claude envoyée",CLAUDE_ACCORD:"Demande à Claude acceptée",CLAUDE_REFUS:"Demande à Claude refusée",CONDITIONS_PARTICULIERES:"Conditions particulières modifiées",DECONNEXION_TOUS_APPAREILS:"Tous les appareils déconnectés",DEMANDE_ESSAI_STATUT:"Demande d’essai mise à jour",DEMANDE_ESSAI_SUPPRIMEE:"Demande d’essai supprimée",EDIT_APP_CONFIG:"Réglages modifiés",EDIT_LEGAL:"Informations légales modifiées",EMAIL_GROUPE:"E-mail groupé envoyé",EMAIL_GROUPE_DEBUT:"E-mail groupé commencé",EMAIL_MODELE_AJOUTE:"Modèle d’e-mail ajouté",EMAIL_MODELE_MODIFIE:"Modèle d’e-mail modifié",EMAIL_MODELE_SUPPRIME:"Modèle d’e-mail supprimé",ERREUR_IGNOREE:"Erreur ignorée",ERREUR_RESOLUE:"Erreur résolue",EXPORT_CSV_ETABLISSEMENTS:"Liste des établissements exportée",LIEN_INSCRIPTION:"Lien d’inscription préparé",MIGRATION_STATUT:"Migration mise à jour",MIGRATION_SUPPRIMEE:"Demande de migration supprimée",OUVERTURE_JUSTIFICATIF:"Justificatif consulté",POSTGREST_RECHARGE:"Structure de la base relue",PUSH_APPAREIL_AJOUTE:"Appareil ajouté aux notifications",PUSH_APPAREIL_REPARE:"Appareil réinscrit aux notifications",PUSH_APPAREIL_RETIRE:"Appareil retiré des notifications",SIRET_APPLIQUE:"SIRET appliqué",SMS_REGLAGES:"Réglages SMS modifiés",SUPPORT_CONVERSATION_MAJ:"Conversation mise à jour",SUPPORT_NOTE:"Note interne ajoutée",SUPPORT_REPONSE:"Réponse envoyée au support",TOGGLE_PACK_1000:"Pack de 1 000 SMS activé ou désactivé",TRIAL_EXTEND:"Essai prolongé",RELANCE_ATTESTATION_ON:"Rappel d’attestation activé",RELANCE_ATTESTATION_OFF:"Rappel d’attestation coupé",RELANCES_ESSAI_ON:"Relances d’essai activées",RELANCES_ESSAI_OFF:"Relances d’essai coupées",PLAN_OFFERT:"Forfait offert",PLAN_OFFERT_RETIRE:"Forfait offert retiré",CONNEXION_ADMIN:"Connexion au panneau",OFFER_MONTHS:"Mois offerts",RETENTION_MANUELLE:"Traitement de conservation lancé",RGPD_UNSUBSCRIBE:"Désinscription enregistrée",STRIPE_ANNULATION_FIN_PERIODE:"Résiliation programmée",STRIPE_EXPORT_FACTURES:"Factures exportées",STRIPE_FACTURATION_REMISE_COMME_AVANT:"Prélèvement remis comme avant",STRIPE_FACTURATION_REPRISE:"Prélèvement repris",STRIPE_FACTURATION_SUSPENDUE:"Prélèvement en pause",STRIPE_FACTURE_ANNULEE:"Facture annulée",STRIPE_FACTURE_NON_ANNULEE:"Facture non annulée",STRIPE_FORFAIT:"Forfait changé",STRIPE_LIEN_INSCRIPTION:"Lien d’inscription Stripe créé",STRIPE_RELANCE_FACTURE:"Facture relancée",STRIPE_REMBOURSEMENT:"Remboursement",STRIPE_REMISE:"Remise appliquée",STRIPE_REMISE_RETIREE:"Remise retirée",STRIPE_REPRISE:"Résiliation annulée",ARRET_CAISSE:"Caisse arrêtée",SALON_FERME:"Établissement fermé",SALON_MAJ:"Fiche modifiée",SMS_AJUSTEMENT:"Crédits SMS ajustés",SMS_BLOQUE:"SMS bloqués",SMS_DEBLOQUE:"SMS débloqués",RESET_PASSWORD_LINK:"Lien de mot de passe envoyé",SUPPORT_BOT_REACTIVE:"Assistant automatique réactivé",SUPPORT_REPONSE_TYPE_SUPPRIMEE:"Réponse type supprimée",ANNUAIRE_VALIDER:"Annuaire : établissement masqué",ANNUAIRE_REJETER:"Annuaire : signalement rejeté",ANNUAIRE_RESTAURER:"Annuaire : établissement réaffiché",AUTO_MODIF_SALONS:"Fiche modifiée",AUTO_MODIF_APP_CONFIG:"Réglage modifié",AUTO_MODIF_ADMIN_SUIVI_SALONS:"Suivi commercial modifié",AUTO_MODIF_ADMIN_EMAIL_MODELES:"Modèle d’e-mail modifié",AUTO_MODIF_SUPPORT_BOT_KB:"Base de l’assistant modifiée",AUTO_MODIF_DEMANDES_ESSAI:"Demande d’essai modifiée",AUTO_MODIF_MIGRATION_REQUESTS:"Demande de migration modifiée",AUTO_MODIF_PARRAINAGES:"Parrainage modifié",AUTO_MODIF_PUSH_SUBSCRIPTIONS:"Appareil de notification modifié",AUTO_MODIF_ADMIN_ACQUITTEMENTS:"Point traité"};
+var LX_ACTIONS_LIB={SALON_SUPPRIME_SANS_VENTE_REELLE:"Établissement supprimé (aucune vente réelle)",CREATE_SALON:"Établissement créé",VUE_SALON:"Application de l’établissement consultée",DOCS_LOCKED:"Documents verrouillés",CLIENTS_REACTIVES:"Clients réactivés",CONSULTATION_EMAIL_CLIENT:"Adresse e-mail d’un client consultée",DONNEES_DEMO:"Données de démonstration",EMAIL_RELANCE_PERSONNELLE:"E-mail de relance personnelle envoyé",ESSAI_PROLONGE:"Essai prolongé",RGPD_PIECE_IDENTITE_SUPPRIMEE:"Pièce d’identité supprimée (RGPD)",SMS_STOP_START:"Désinscription SMS modifiée",STRIPE_CHARGES_DIRECTES_ON:"Paiements directs sur le compte Stripe des établissements activés",STRIPE_PORTAIL_OUVERT:"Espace de facturation Stripe ouvert",SUPPORT_NONLU_NETTOYAGE:"Compteurs de messages non lus remis à jour",ETAB_DESINSCRIT_COMMERCIAL:"Établissement désinscrit des messages commerciaux",A_REPARER_TRAITE:"Point à réparer traité",BREVO_RATIO_SMS:"Réglage des crédits Brevo modifié",CLAUDE_ANNULEE:"Demande à Claude annulée",CLAUDE_DEMANDE:"Demande à Claude envoyée",CLAUDE_ACCORD:"Demande à Claude acceptée",CLAUDE_REFUS:"Demande à Claude refusée",CONDITIONS_PARTICULIERES:"Conditions particulières modifiées",DECONNEXION_TOUS_APPAREILS:"Tous les appareils déconnectés",DEMANDE_ESSAI_STATUT:"Demande d’essai mise à jour",DEMANDE_ESSAI_SUPPRIMEE:"Demande d’essai supprimée",EDIT_APP_CONFIG:"Réglages modifiés",EDIT_LEGAL:"Informations légales modifiées",EMAIL_GROUPE:"E-mail groupé envoyé",EMAIL_GROUPE_DEBUT:"E-mail groupé commencé",EMAIL_MODELE_AJOUTE:"Modèle d’e-mail ajouté",EMAIL_MODELE_MODIFIE:"Modèle d’e-mail modifié",EMAIL_MODELE_SUPPRIME:"Modèle d’e-mail supprimé",ERREUR_IGNOREE:"Erreur ignorée",ERREUR_RESOLUE:"Erreur résolue",EXPORT_CSV_ETABLISSEMENTS:"Liste des établissements exportée",LIEN_INSCRIPTION:"Lien d’inscription préparé",MIGRATION_STATUT:"Migration mise à jour",MIGRATION_SUPPRIMEE:"Demande de migration supprimée",OUVERTURE_JUSTIFICATIF:"Justificatif consulté",POSTGREST_RECHARGE:"Structure de la base relue",PUSH_APPAREIL_AJOUTE:"Appareil ajouté aux notifications",PUSH_APPAREIL_REPARE:"Appareil réinscrit aux notifications",PUSH_APPAREIL_RETIRE:"Appareil retiré des notifications",SIRET_APPLIQUE:"SIRET appliqué",SMS_REGLAGES:"Réglages SMS modifiés",SUPPORT_CONVERSATION_MAJ:"Conversation mise à jour",SUPPORT_NOTE:"Note interne ajoutée",SUPPORT_REPONSE:"Réponse envoyée au support",TOGGLE_PACK_1000:"Pack de 1 000 SMS activé ou désactivé",TRIAL_EXTEND:"Essai prolongé",RELANCE_ATTESTATION_ON:"Rappel d’attestation activé",RELANCE_ATTESTATION_OFF:"Rappel d’attestation coupé",RELANCES_ESSAI_ON:"Relances d’essai activées",RELANCES_ESSAI_OFF:"Relances d’essai coupées",PLAN_OFFERT:"Forfait offert",PLAN_OFFERT_RETIRE:"Forfait offert retiré",CONNEXION_ADMIN:"Connexion au panneau",OFFER_MONTHS:"Mois offerts",RETENTION_MANUELLE:"Traitement de conservation lancé",RGPD_UNSUBSCRIBE:"Désinscription enregistrée",STRIPE_ANNULATION_FIN_PERIODE:"Résiliation programmée",STRIPE_EXPORT_FACTURES:"Factures exportées",STRIPE_FACTURATION_REMISE_COMME_AVANT:"Prélèvement remis comme avant",STRIPE_FACTURATION_REPRISE:"Prélèvement repris",STRIPE_FACTURATION_SUSPENDUE:"Prélèvement en pause",STRIPE_FACTURE_ANNULEE:"Facture annulée",STRIPE_FACTURE_NON_ANNULEE:"Facture non annulée",STRIPE_FORFAIT:"Forfait changé",STRIPE_LIEN_INSCRIPTION:"Lien d’inscription Stripe créé",STRIPE_RELANCE_FACTURE:"Facture relancée",STRIPE_REMBOURSEMENT:"Remboursement",STRIPE_REMISE:"Remise appliquée",STRIPE_REMISE_RETIREE:"Remise retirée",STRIPE_REPRISE:"Résiliation annulée",ARRET_CAISSE:"Caisse arrêtée",SALON_FERME:"Établissement fermé",SALON_MAJ:"Fiche modifiée",SMS_AJUSTEMENT:"Crédits SMS ajustés",SMS_BLOQUE:"SMS bloqués",SMS_DEBLOQUE:"SMS débloqués",RESET_PASSWORD_LINK:"Lien de mot de passe envoyé",SUPPORT_BOT_REACTIVE:"Assistant automatique réactivé",SUPPORT_REPONSE_TYPE_SUPPRIMEE:"Réponse type supprimée",ANNUAIRE_VALIDER:"Annuaire : établissement masqué",ANNUAIRE_REJETER:"Annuaire : signalement rejeté",ANNUAIRE_RESTAURER:"Annuaire : établissement réaffiché",AUTO_MODIF_SALONS:"Fiche modifiée",AUTO_MODIF_APP_CONFIG:"Réglage modifié",AUTO_MODIF_ADMIN_SUIVI_SALONS:"Suivi commercial modifié",AUTO_MODIF_ADMIN_EMAIL_MODELES:"Modèle d’e-mail modifié",AUTO_MODIF_SUPPORT_BOT_KB:"Base de l’assistant modifiée",AUTO_MODIF_DEMANDES_ESSAI:"Demande d’essai modifiée",AUTO_MODIF_MIGRATION_REQUESTS:"Demande de migration modifiée",AUTO_MODIF_PARRAINAGES:"Parrainage modifié",AUTO_MODIF_PUSH_SUBSCRIPTIONS:"Appareil de notification modifié",AUTO_MODIF_ADMIN_ACQUITTEMENTS:"Point traité"};
 // Champs et tables : mots lisibles pour le journal (le nom enregistré reste en infobulle)
 var LX_CHAMPS={trial_end:"Fin de l’essai",plan:"Forfait",status:"Statut",is_free:"Offert",free_until:"Offert jusqu’au",sms_credits:"Crédits SMS",nom:"Nom",ville:"Ville",cp:"Code postal",adresse:"Adresse",tel:"Téléphone",email:"E-mail",siret:"SIRET",siren:"SIREN",tva_intra:"TVA intracommunautaire",metier:"Métier",forme_juridique:"Forme juridique",gerant_nom:"Nom du gérant",gerant_prenom:"Prénom du gérant",notes_admin:"Notes internes",verification_status:"Vérification",documents_locked:"Documents verrouillés",verified_at:"Vérifié le",cancelled_at:"Résilié le",user_id:"Identifiant de connexion",etape:"Étape",etiquettes:"Étiquettes",rappel_le:"Rappel le",rappel_note:"Objet du rappel",updated_at:"Modifié le",subdomain:"Adresse du site",mode_caisse:"Caisse",stripe_subscription_id:"Abonnement Stripe",stripe_customer_id:"Client Stripe",conditions_particulieres:"Conditions particulières",actif:"Actif",contenu:"Contenu",titre:"Titre",ordre:"Ordre"};
 function lxChampLib(k){ if(LX_CHAMPS[k]) return LX_CHAMPS[k]; k=lxPhrase(String(k||"").replace(/_/g," ")); return k.charAt(0).toUpperCase()+k.slice(1); }
@@ -6557,7 +6176,7 @@ async function asAction(id,v){
   if(v==="fermer") return lxFermerSalon(id);
   if(v==="mois") return lxOfferMonths(id);
   if(v==="sms") return addSmsCreditsCustom(id);
-  if(v==="email"){ window._ASEL={}; window._ASEL[id]=1; return asGroupe("email"); }
+  if(v==="email") return mgOuvrir([id]); // la sélection de la liste n'est plus effacée
   if(v==="note"||v==="rappel"){ window._asOngletCourant="suivi"; openD(id); setTimeout(function(){ var el=document.getElementById(v==="note"?"asNote-"+id:"asRappel-"+id); if(el){ el.scrollIntoView({block:"center"}); el.focus(); } },150); return; }
   if(v==="site"){ if(!/^[a-z0-9-]{1,63}$/i.test(String(s.subdomain||""))) return (await lxAlert("L’adresse de son site n’est pas valable.")); return window.open("https://"+s.subdomain+".luxyra.fr","_blank","noopener"); }
   if(v==="vue") return asVoirApp(id);
@@ -6659,31 +6278,64 @@ async function saExportFactures(){
   if(inc||d.remboursements_incomplets||d.factures_incompletes) (await lxAlert("Fichier créé, à compléter à la main :\n\n"+(d.factures_incompletes?"• Plus de 1 000 factures sur la période : le fichier s’arrête à "+L.length+". Exportez mois par mois.\n":"")+(inc?"• "+lxPl(inc,"facture")+" dont le paiement n’a pas été retrouvé chez Stripe : colonne « Remboursé » marquée « à vérifier ».\n":"")+(d.remboursements_incomplets?"• Plus de 1 000 remboursements sur la période : la liste peut être incomplète. Exportez mois par mois.":"")));
 }
 
-// --- Recherche globale (Ctrl+K) ---
-function lxRechercheOuvrir(){
-  if(document.getElementById("lxRech")) return;
-  var d=document.createElement("div"); d.id="lxRech";
-  d.className="mbg"; d.style.cssText="z-index:99999;align-items:flex-start;padding-top:10vh";
-  d.innerHTML='<div class="mbox large">'+lxFenTitre("Rechercher","lxRechFermer()")+'<div class="search-box">'+lxIc("recherche")+'<input id="lxRechQ" aria-label="Rechercher une page ou un établissement…" placeholder="Rechercher une page ou un établissement…"></div><div id="lxRechR" style="max-height:60vh;overflow-y:auto"><p class="lx-mini">Saisissez au moins 2 caractères. La touche Échap ferme cette fenêtre.</p></div></div>';
-  d.addEventListener("click",function(e){ if(e.target===d) d.remove(); });
-  document.body.appendChild(d);
-  var i=document.getElementById("lxRechQ"); i.focus();
-  var tm=null; i.addEventListener("input",function(){ clearTimeout(tm); tm=setTimeout(function(){ lxRechercher(i.value); },250); });
+// --- Recherche globale (Ctrl+K) : pages, établissements, conversations du support et actions ; tout au clavier (29/12/2026, lot 4, n° 40) ---
+var _RC={sel:0,cle:null,q:'',tour:0,msgs:null,tm:null};
+function lxSansAccent(t){ return String(t||"").toLowerCase().replace(/’/g,"'").normalize("NFD").replace(/[\u0300-\u036f]/g,""); }
+function lxRechActions(){
+  var n=asFiltrer().length, tout=SALONS.filter(function(s){ return !s.fermeLe; }).length, sel=asSelection().length;
+  return [{k:'lien',t:'Envoyer un lien d’inscription',mots:'inscrire nouveau établissement inviter',ic:'mail'},
+    {k:'export',t:'Exporter la liste',mots:'fichier tableur établissements csv',s:n===tout?'Tous les établissements, au format tableur':lxPl(n,'établissement')+', selon les filtres de la liste',ic:'telecharger'},
+    {k:'factures',t:'Exporter les factures',mots:'stripe abonnement comptabilité csv',s:'Factures d’abonnement Luxyra',ic:'telecharger'},
+    {k:'mail',t:'Envoyer un e-mail à plusieurs établissements',mots:'message groupé courriel',s:sel?lxPl(sel,'établissement sélectionné'):'',ic:'mail'},
+    {k:'affichage',t:'Passer en affichage '+(lxAffichageClair()?'sombre':'clair'),mots:'couleur thème mode',ic:'affichage'}];
 }
-async function lxRechercher(q){
-  var el=document.getElementById("lxRechR"); if(!el) return; q=String(q||"").trim();
-  if(q.length<2){ el.innerHTML='<p class="lx-mini">Saisissez au moins 2 caractères.</p>'; return; }
-  var ql=q.toLowerCase();
-  var sal=SALONS.filter(function(s){ return (s.nom+" "+s.ville+" "+s.email+" "+s.siret+" "+s.tel+" "+s.gerantNom+" "+s.gerantPrenom).toLowerCase().indexOf(ql)>=0; }).slice(0,8);
-  var h='';
-  // 2026-10-15 : pages du nouveau menu (7 rubriques) dans l'index de recherche
-  var sansAcc=function(t){ return String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,""); };
-  var qa=sansAcc(q), pg=lxPagesIndex().filter(function(x){ return sansAcc(x.chemin+" "+x.mots).indexOf(qa)>=0; }).slice(0,6);
-  if(pg.length) h+='<div class="lx-opt-t">Pages</div>'+pg.map(function(x){ return '<button type="button" class="lx-opt" data-lx-click="lxRechAller(\''+saJs(x.tab)+'\',\''+saJs(x.sub||'')+'\')"><b>'+saEsc(x.chemin)+'</b></button>'; }).join("");
-  if(sal.length) h+='<div class="lx-opt-t">Établissements</div>'+sal.map(function(s){ return '<button type="button" class="lx-opt" data-lx-click="lxRechSalon(\''+saJs(s.id)+'\')"><span><b>'+saEsc(s.nom)+'</b> <span class="lx-mini">'+saEsc(s.ville)+' · '+saEsc(s.email)+'</span></span></button>'; }).join("");
-  // 03/11 (audit RGPD panel B1) : plus de recherche dans les clients et tickets des établissements (sous-traitance) ;
-  // pour aider un établissement : ouvrir sa vue en lecture seule, avec un motif (tracé).
-  el.innerHTML=h||'<div style="padding:10px 16px">Aucun résultat</div>';
+function lxRechAction(k){ lxRechFermer(); if(k==='lien') return addModal(); if(k==='export') return asExport(false); if(k==='factures') return saExportFactures(); if(k==='mail') return mgOuvrir(null); if(k==='affichage') return lxAffichageBasculer(); }
+function lxRechConv(conv,salon){ lxRechFermer(); closeDetail(); nav('communication','chat'); return lxChatOuvrirBoite(conv,salon); }
+function lxRechercheOuvrir(){
+  if(document.getElementById("lxRech")) return; if(lxCoucheDessus()&&lxCoucheDessus().id!=='detailOverlay') return; // jamais par-dessus une fenêtre en cours
+  var d=document.createElement("div"); d.id="lxRech"; d.className="mbg rc";
+  d.innerHTML='<div class="mbox large">'+lxFenTitre("Rechercher","lxRechFermer()")+'<div class="search-box">'+lxIc("recherche")+'<input id="lxRechQ" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="lxRechR" aria-label="Rechercher une page, un établissement, une conversation ou une action" placeholder="'+(window.innerWidth<=900?'Que cherchez-vous ?':'Une page, un établissement, une conversation, une action…')+'"></div><div id="lxRechR"></div><div class="rc-k lx-mini"><span><kbd>↑</kbd> <kbd>↓</kbd> choisir</span><span><kbd>Entrée</kbd> ouvrir</span><span><kbd>Échap</kbd> fermer</span></div></div>';
+  d.addEventListener("click",function(e){ if(e.target===d) lxRechFermer(); });
+  _RC={sel:0,cle:null,q:'',tour:_RC.tour+1,msgs:null,tm:null}; document.body.appendChild(d); lxDlgOuvert(d);
+  var i=document.getElementById("lxRechQ"); i.focus(); lxRechercher('');
+  i.addEventListener("input",function(){ _RC.sel=0; _RC.cle=null; lxRechercher(i.value); });
+  i.addEventListener("keydown",function(e){
+    var L=document.querySelectorAll('#lxRechR .lx-opt'), n=L.length; if(e.isComposing||!n) return;
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){ e.preventDefault(); lxRechMarquer((_RC.sel+(e.key==='ArrowDown'?1:n-1))%n,true); }
+    else if(e.key==='Enter'){ e.preventDefault(); if(L[_RC.sel]) L[_RC.sel].click(); } });
+  d.addEventListener("mousemove",function(e){ var b=e.target.closest('.lx-opt'); if(!b) return; var k=[].indexOf.call(document.querySelectorAll('#lxRechR .lx-opt'),b); if(k>=0&&k!==_RC.sel) lxRechMarquer(k); });
+}
+function lxRechMarquer(k,voir){
+  var z=document.getElementById("lxRechR"), L=z?z.querySelectorAll('.lx-opt'):[]; _RC.sel=k;
+  L.forEach(function(b,j){ var on=j===k; b.classList.toggle('sel',on); b.id='lxRo'+j; if(on){ b.setAttribute('aria-current','true'); _RC.cle=b.getAttribute('data-lx-click'); document.getElementById('lxRechQ').setAttribute('aria-activedescendant',b.id);
+    if(voir){ var a=b.offsetTop, h=b.offsetHeight; if(k===0) z.scrollTop=0; else if(a<z.scrollTop+34) z.scrollTop=a-34; else if(a+h>z.scrollTop+z.clientHeight) z.scrollTop=a+h-z.clientHeight; } } else b.removeAttribute('aria-current'); });
+}
+function lxRechercher(q){
+  q=String(q||"").trim(); _RC.q=q; clearTimeout(_RC.tm); var tour=++_RC.tour; _RC.msgs=null; lxRechAfficher();
+  if(q.length>=2) _RC.tm=setTimeout(async function(){ // texte des messages : recherche existante du support, une fois la frappe terminée
+    var r; try{ r=await lxLireBorne(_sb.rpc('admin_support_recherche',{p_q:q})); }catch(e){ r={error:e}; }
+    if(tour!==_RC.tour||!document.getElementById("lxRechR")) return; _RC.msgs=r.error?'ko':(r.data||[]); lxRechAfficher(); },250);
+}
+function lxRechAfficher(){
+  var el=document.getElementById("lxRechR"); if(!el) return; var q=_RC.q, s=q.length>=2?lxSansAccent(q):'', h='';
+  var marque=function(t){ t=String(t||''); var a=lxSansAccent(t), p=s&&a.length===t.length?a.indexOf(s):-1; return p<0?saEsc(t):saEsc(t.slice(0,p))+'<mark>'+saEsc(t.slice(p,p+s.length))+'</mark>'+saEsc(t.slice(p+s.length)); };
+  var a=function(t){ return lxSansAccent(t).indexOf(s)>=0; }, groupe=function(titre,L,verbe){ if(L.length) h+='<div class="lx-opt-t">'+titre+'</div>'+L.map(function(x){ return '<button type="button" class="lx-opt" data-lx-click="'+x.clic+'">'+lxIc(x.ic)+'<span class="rc-t"><b>'+marque(x.t)+'</b>'+(x.s?'<span class="lx-mini">'+marque(x.s)+'</span>':'')+'</span><span class="rc-e lx-mini" aria-hidden="true">'+(verbe||'Ouvrir')+'</span></button>'; }).join(''); };
+  var act=function(L){ return L.map(function(x){ return {t:x.t,s:x.s,ic:x.ic,clic:'lxRechAction(\''+x.k+'\')'}; }); };
+  if(!s){ h='<p class="lx-mini">Saisissez au moins 2 caractères, ou choisissez une action fréquente.</p>'; groupe('Actions fréquentes',act(lxRechActions()),'Lancer'); }
+  else {
+    groupe('Pages',lxPagesIndex().filter(function(x){ return a(x.chemin+" "+x.mots); }).slice(0,6).map(function(x){ return {t:x.chemin,ic:'fiche',clic:'lxRechAller(\''+saJs(x.tab)+'\',\''+saJs(x.sub||'')+'\')'}; }));
+    groupe('Établissements',SALONS.filter(function(x){ return a([x.nom,x.ville,x.email,x.siret,x.tel,x.gerantNom,x.gerantPrenom].join(" ")); }).slice(0,8).map(function(x){ return {t:x.nom,s:[x.ville,x.email].filter(Boolean).join(' · '),ic:'maison',clic:'lxRechSalon(\''+saJs(x.id)+'\')'}; }));
+    // conversations : par objet ou établissement d'abord, puis par texte des messages
+    var vus={}, etat={open:'ouverte',waiting:'en attente de l’établissement',resolved:'résolue'}, C=(window.CHAT_CONVS||[]).filter(function(c){ return a(String(c.subject||'')+' '+chatNomSalon(c.salon_id)); }).slice(0,6).map(function(c){ vus[c.id]=1; return {c:c,x:''}; });
+    if(Array.isArray(_RC.msgs)) _RC.msgs.forEach(function(m){ if(C.length>=8||vus[m.conversation_id]) return; vus[m.conversation_id]=1; C.push({c:chatConv(m.conversation_id)||{id:m.conversation_id,salon_id:m.salon_id,last_message_at:m.le},x:String(m.extrait||'').replace(/\s+/g,' ').slice(0,90)}); });
+    groupe('Conversations du support',C.map(function(o){ var c=o.c; return {t:c.subject||'Conversation sans objet',s:[chatNomSalon(c.salon_id),etat[c.status]||'',c.last_message_at?fmtD(c.last_message_at):'',o.x?'« '+o.x+' »':''].filter(Boolean).join(' · '),ic:'bulle',clic:'lxRechConv(\''+saJs(c.id)+'\',\''+saJs(c.salon_id)+'\')'}; }));
+    groupe('Actions',act(lxRechActions().filter(function(x){ return a(x.t+' '+x.mots); })),'Lancer');
+    // 03/11 (audit RGPD panel B1) : plus de recherche dans les clients et tickets des établissements (sous-traitance) ;
+    // pour aider un établissement : ouvrir sa vue en lecture seule, avec un motif (tracé).
+    if(!h) h='<div style="padding:20px 4px">'+(_RC.msgs===null?'Recherche dans les conversations…':'Aucun résultat pour « '+saEsc(q)+' ».')+'</div>';
+    if(_RC.msgs==='ko') h+='<p class="lx-mini at">Le texte des messages n’a pas pu être lu : seuls l’objet et l’établissement des conversations sont cherchés.</p>';
+  }
+  var garde=_RC.cle; el.innerHTML=h; var L=[].slice.call(el.querySelectorAll('.lx-opt')), k=L.map(function(b){ return b.getAttribute('data-lx-click'); }).indexOf(garde); if(L.length) lxRechMarquer(k>=0?k:0); else document.getElementById('lxRechQ').removeAttribute('aria-activedescendant'); // une réponse tardive ne change pas la ligne choisie
 }
 document.addEventListener("keydown",function(e){
   if((e.ctrlKey||e.metaKey)&&String(e.key).toLowerCase()==="k"){ e.preventDefault(); lxRechercheOuvrir(); }
@@ -6933,6 +6585,74 @@ async function saChargerOverview(){
 }
 
 // --- Bloc « Gestion Stripe » dans la fiche d'un salon ---
+// ===== GESTES COMMERCIAUX (29/12/2026, lot 4, n° 84) : les quatre commandes réunies, et ce qui a déjà été accordé =====
+// Présentation seulement : chaque bouton appelle l'opération existante (lxOfferMonths, saRemise, saveFreePlan, asAction). Source du tableau : journal
+// des actions ; l'état lu chez Stripe (« Gestion Stripe ») précise la remise dès qu'il est chargé.
+window._GC={};
+var GC_ACTIONS=["OFFER_MONTHS","STRIPE_REMISE","STRIPE_REMISE_RETIREE","PLAN_OFFERT","PLAN_OFFERT_RETIRE","TRIAL_EXTEND","ESSAI_PROLONGE"];
+function gcMoisPlus(j,n){ var d=new Date(j+"T12:00:00Z"), x=d.getUTCDate(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth()+n); d.setUTCDate(Math.min(x,new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate())); return d.toISOString().slice(0,10); }
+// L : lignes du journal, de la plus récente à la plus ancienne ; st : {remises:[…]} lu chez Stripe, ou null
+function gcLire(s,L,st){
+  var auj=lxJourParis(), R=[], suiteR=null, suiteP=null, essaiVu=false, stLu=false;
+  L.forEach(function(x){
+    var d=String(x.details||""), le=lxJourParis(x.timestamp_action), a=x.action, m, o={le:le,fin:null,finTxt:"",motif:"",etat:"fini",etatTxt:"Terminé"}, encours=function(){ o.etat="cours"; o.etatTxt="En cours"; };
+    if(a==="STRIPE_REMISE_RETIREE"){ suiteR=suiteR||"Retirée le "+fmtD(le); return; }
+    if(a==="PLAN_OFFERT_RETIRE"){ suiteP=suiteP||"Retiré le "+fmtD(le); return; }
+    if(a==="STRIPE_REMISE"){
+      o.geste="Remise"; o.type="remise"; m=/^(?:Geste Luxyra )?([\d.,]+) ?(%|€)(?: — (.*?))? \((once|repeating|forever)(?: (\d+) mois)?\)/.exec(d);
+      if(!m){ o.detail=lxDetailLib(d,a)||"—"; o.etat="flou"; o.etatTxt="À vérifier"; if(suiteR){ o.etat="fini"; o.etatTxt=suiteR; } suiteR=suiteR||"Remplacée"; R.push(o); return; }
+      o.valeur=m[1].replace(".",",")+"\u00a0"+m[2]; o.motif=m[3]||""; o.detail=o.valeur+(m[4]==="once"?" sur une facture":m[4]==="forever"?" sans limite de durée":" pendant "+m[5]+" mois");
+      if(m[4]==="repeating") o.fin=gcMoisPlus(le,Number(m[5])); o.finTxt=m[4]==="once"?"Une facture":m[4]==="forever"?"Sans limite":"";
+      if(suiteR) o.etatTxt=suiteR;
+      else if(st&&!stLu){ stLu=true; if((st.remises||[]).length){ encours(); if(st.remises[0].fin) o.fin=String(st.remises[0].fin).slice(0,10); } }
+      else if(m[4]==="forever"||(o.fin&&o.fin>=auj)) encours();
+      else if(m[4]==="once"){ if(le>=lxJourPlus(auj,-31)) encours(); else { o.etat="flou"; o.etatTxt="À vérifier"; } } // seul Stripe sait si la facture est passée
+      suiteR="Remplacée"; R.push(o); return;
+    }
+    if(a==="OFFER_MONTHS"){ o.geste="Mois offerts"; o.type="mois"; m=/\+(\d+) mois/.exec(d); var f=/(\d{4}-\d\d-\d\d)/.exec(d); if(m&&m[1]==="1") o.geste="Mois offert"; o.valeur=m?m[1]+"\u00a0mois":""; o.detail=m?o.valeur+", facture repoussée":lxDetailLib(d,a); o.fin=f?f[1]:null; if(o.fin&&o.fin>auj) encours(); R.push(o); return; }
+    if(a==="PLAN_OFFERT"){
+      o.geste="Plan offert"; o.type="plan"; m=/^(pro|essential)\b(?: jusqu'au (\d{4}-\d\d-\d\d))?/.exec(d); o.valeur=m?(m[1]==="pro"?"Pro":"Essentiel"):""; o.fin=m&&m[2]||null; o.finTxt=m&&!m[2]?"Sans limite":""; o.detail=m?"Forfait "+o.valeur+(m[2]?"":", sans limite de durée"):lxDetailLib(d,a);
+      if(suiteP) o.etatTxt=suiteP; else if(lxOffreEnCours(s)) encours(); suiteP="Remplacé"; R.push(o); return; }
+    o.geste="Essai prolongé"; o.type="essai"; m=/\+ ?(\d+) j/.exec(d); o.valeur=m?m[1]:""; o.detail=m?lxPl(Number(m[1]),"jour")+" de plus":lxDetailLib(d,a)||"—";
+    if(x.apres&&x.apres.trial_end) o.fin=lxJourParis(x.apres.trial_end); else if(!essaiVu&&s.status==="trial"&&s.trialEnd) o.fin=lxJourParis(s.trialEnd);
+    if(s.status==="trial"&&o.fin&&o.fin>=auj){ if(essaiVu) o.etatTxt="Prolongé ensuite"; else encours(); } essaiVu=true; R.push(o);
+  });
+  return R;
+}
+function gcEnCours(s,R,st){
+  var C=R.filter(function(o){ return o.etat==="cours"; }), T=C.map(function(o){ var j=o.fin?" jusqu’au "+fmtD(o.fin):"";
+    return o.type==="remise"?"remise de "+(o.valeur||"montant non lu")+(j||(o.finTxt==="Une facture"?" sur une facture":" sans limite de durée")):o.type==="mois"?o.valeur+" "+(o.valeur.charAt(0)==="1"&&o.valeur.length===5?"offert":"offerts")+", prochaine facture le "+fmtD(o.fin):o.type==="plan"?"forfait "+(o.valeur||"")+" offert"+(j||" sans limite de durée"):"essai prolongé"+j; });
+  if(lxOffreEnCours(s)&&!C.some(function(o){ return o.type==="plan"; })) T.push("forfait "+(s.plan==="pro"?"Pro":"Essentiel")+" offert"+(s.freeUntil?" jusqu’au "+fmtD(s.freeUntil):" sans limite de durée")); // accordé avant la tenue du journal
+  if(st&&(st.remises||[]).length&&!C.some(function(o){ return o.type==="remise"; })) T.push("remise « "+st.remises[0].nom+" »"+(st.remises[0].fin?" jusqu’au "+fmtD(st.remises[0].fin):""));
+  return T;
+}
+function gcBloc(s){
+  window._GC[s.id]={}; // fiche rouverte : tout est relu
+  var c=function(i,t,x,etat,cmd){ return '<div class="gc-c"><div class="gc-t">'+lxIc(i)+'<b>'+t+'</b></div><div class="lx-mini">'+x+'</div>'+etat+'<div class="gc-a">'+cmd+'</div></div>'; }, id=saJs(s.id), sans='<div class="lx-mini">Indisponible sans abonnement Stripe.</div>', essai=s.status==="trial"&&!s.fermeLe;
+  var opt='<label class="gc-k"><input type="checkbox" id="dpFree"'+(s.isFree?' checked':'')+'> Plan offert</label><div class="gc-s"><label class="lx-ch">Forfait offert<select id="dpFreePlan"><option value="essential"'+(s.plan==="essential"?" selected":"")+'>Essentiel</option><option value="pro"'+(s.plan==="pro"?" selected":"")+'>Pro</option></select></label>'
+    +'<label class="lx-ch">Durée<select id="dpFreeDur">'+(s.isFree&&s.freeUntil?(lxOffreEnCours(s)?'<option value="garder" selected>Garder la date actuelle ('+saEsc(fmtD(s.freeUntil))+')</option>':'<option value="" selected>Terminée le '+saEsc(fmtD(s.freeUntil))+' : choisir une durée</option>'):'')+'<option value="unlimited"'+(s.isFree&&!s.freeUntil?" selected":"")+'>Sans limite</option><option value="1m"'+(s.isFree?"":" selected")+'>1 mois</option><option value="3m">3 mois</option><option value="6m">6 mois</option><option value="1y">1 an</option></select></label></div>';
+  return '<div class="dp-section gc"><div class="dp-label">'+lxIc('cadeau')+'Gestes commerciaux</div><div id="gcInfo-'+s.id+'"></div><div class="gc-g">'
+    +c('cadeau','Offrir des mois','La prochaine facture est repoussée d’autant.',s.stripeSub?'':sans,s.stripeSub?'<button type="button" class="dp-btn" data-lx-click="lxOfferMonths(\''+id+'\')">Offrir des mois</button>':'')
+    +c('euro','Remise','En pourcentage ou en euros, sur une ou plusieurs factures.','<div class="gc-e" id="gcRem-'+s.id+'">'+(s.stripeSub?'':sans)+'</div>',s.stripeSub?'<button type="button" class="dp-btn" data-lx-click="saRemise(\''+id+'\')">Appliquer une remise</button><span id="gcRet-'+s.id+'" class="gc-r"></span>':'')
+    +c('carte','Plan offert',s.stripeSub?'Le prélèvement est mis en pause pendant l’offre.':'L’établissement utilise Luxyra sans abonnement pendant l’offre.',opt,'<button type="button" class="dp-btn success" data-lx-click="saveFreePlan(\''+id+'\')">Enregistrer le plan offert</button>')
+    +c('horloge','Prolonger l’essai','Possible seulement pendant l’essai gratuit.','<div class="gc-e lx-mini">'+(essai?(s.trialEnd?'Essai '+(lxJoursRestants(s.trialEnd)>0?'en cours jusqu’au ':'terminé le ')+fmtD(s.trialEnd)+'.':''):s.fermeLe?'Établissement fermé.':s.stripeSub?'Essai terminé : cet établissement est abonné.':'Cet établissement n’est pas en essai.')+'</div>',[7,14,30].map(function(j){ return '<button type="button" class="dp-btn"'+(essai?' data-lx-click="asAction(\''+id+'\',\'essai'+j+'\')"':' disabled')+'>'+j+' jours</button>'; }).join(''))
+    +'</div><div id="gcLog-'+s.id+'"><div class="lx-mini" style="margin-top:14px">Lecture des gestes déjà accordés…</div></div></div>';
+}
+async function gcCharger(id){
+  if(!document.getElementById("gcLog-"+id)) return; var r; try{ r=await lxLireBorne(_sb.from("admin_log").select("id,timestamp_action,action,details,apres").eq("salon_id",id).in("action",GC_ACTIONS).order("timestamp_action",{ascending:false}).limit(200)); }catch(e){ r={error:e}; }
+  var G=window._GC[id]=window._GC[id]||{}; G.err=r.error||null; if(!r.error) G.log=r.data||[]; gcMaj(id);
+}
+function gcMaj(id){
+  var s=gSalon(id), G=window._GC[id]||{}, z=document.getElementById("gcLog-"+id); if(!s||!z) return;
+  var st=G.stripe||null, R=gcLire(s,G.log||[],st), T=gcEnCours(s,R,st), i=document.getElementById("gcInfo-"+id), rem=R.filter(function(o){ return o.type==="remise"&&o.etat==="cours"; })[0], reste=st?(st.remises||[]).length>0:!!rem;
+  if(i&&G.log) i.innerHTML='<div class="lx-info gc-i'+(T.length?' ok':'')+'">'+(T.length?'<b>'+lxPl(T.length,"geste")+' en cours :</b> '+saEsc(T.join(" ; "))+'. '+(reste?'Une nouvelle remise remplacerait l’actuelle ; un autre geste s’y ajouterait.':'Un nouveau geste s’y ajouterait.'):'Aucun geste en cours.')+'</div>';
+  if(s.stripeSub){ var e=document.getElementById("gcRem-"+id), b=document.getElementById("gcRet-"+id);
+    if(e) e.innerHTML=(reste?'<span class="badge badge-green">En cours</span> '+saEsc(rem?rem.valeur+(rem.fin?" jusqu’au "+fmtD(rem.fin):rem.finTxt==="Une facture"?" sur une facture":" sans limite de durée"):st.remises[0].nom+(st.remises[0].fin?" jusqu’au "+fmtD(st.remises[0].fin):"")):st?'<span class="lx-mini">Aucune remise en cours chez Stripe.</span>':'')+(st?'':'<div><button type="button" class="lx-lien" data-lx-click="saChargerSalon(\''+saJs(id)+'\')">Vérifier chez Stripe</button></div>');
+    if(b) b.innerHTML=reste?'<button type="button" class="dp-btn" data-lx-click="lxSaAction(\''+saJs(id)+'\',\'retirer_coupon\',\'Retirer la remise de cet établissement ?\')">Retirer la remise</button>':''; }
+  if(G.err){ z.innerHTML=lxErreurLecture("gestes déjà accordés à cet établissement","gcCharger('"+saJs(id)+"')",G.err); return; }
+  z.innerHTML='<div class="gc-h"><b>Déjà accordé à cet établissement</b> <span class="lx-mini">'+(R.length?lxPl(R.length,"geste")+' au journal des actions':'')+'</span></div>'+(R.length?'<div class="table-wrap" style="margin:0"><table><tr><th>Accordé le</th><th>Geste</th><th>Détail</th><th>Prend fin le</th><th>Motif</th><th>État</th></tr>'
+    +R.map(function(o){ return '<tr><td>'+fmtD(o.le)+'</td><td><b>'+saEsc(o.geste)+'</b></td><td>'+saEsc(o.detail)+'</td><td>'+(o.fin?fmtD(o.fin):saEsc(o.finTxt||"—"))+'</td><td>'+saEsc(o.motif||"—")+'</td><td><span class="badge badge-'+({cours:"green",flou:"orange",fini:"gris"}[o.etat])+'">'+saEsc(o.etatTxt)+'</span></td></tr>'; }).join('')+'</table></div>':'<div class="lx-mini">Aucun geste noté au journal des actions.</div>');
+}
 function saBlocSalon(s){
   if(!s.stripeSub&&!s.stripeCust&&!s.connectId) return '';
   return '<div class="dp-section"><div class="dp-label">'+lxIc('reglage')+'Gestion Stripe</div><div id="saSalon-'+s.id+'"><button class="dp-btn" style="width:100%" data-lx-click="saChargerSalon(\''+saJs(s.id)+'\')">Charger abonnement, factures et paiements</button></div></div>';
@@ -6943,6 +6663,7 @@ async function saChargerSalon(id){
   var d=await saApi({op:"salon",salon_id:id});
   if(d.error){ el.innerHTML='<div style="color:var(--red)">'+saEsc(d.error)+'</div><button type="button" class="dp-btn" style="margin-top:8px" data-lx-click="saChargerSalon(\''+saJs(id)+'\')">Réessayer</button>'; return; }
   var h='';
+  (window._GC[id]=window._GC[id]||{}).stripe=d.abonnement?{remises:d.abonnement.remises||[]}:null; gcCharger(id); // la remise en cours, lue chez Stripe, précise le tableau des gestes
   var ab=d.abonnement, ouiNon=function(v,o,n){ return '<span style="color:var(--'+(v?'green':'red')+')">'+(v?o:n)+'</span>'; };
   if(ab){
     if(ab.pause) h+='<div class="dp-field"><span class="k">Prélèvement</span><span class="v" style="color:var(--orange);font-weight:700">En pause'+(ab.pause.reprise_le?' jusqu\'au '+saD(ab.pause.reprise_le):'')+'</span></div>';
@@ -6951,8 +6672,6 @@ async function saChargerSalon(id){
     if(ab.essai_jusqu) h+='<div class="dp-field"><span class="k">Offert jusqu\'au</span><span class="v">'+saD(ab.essai_jusqu)+'</span></div>';
     (ab.remises||[]).forEach(function(r){ h+='<div class="dp-field"><span class="k">Remise</span><span class="v">'+saEsc(r.nom)+(r.fin?' (jusqu\'au '+saD(r.fin)+')':'')+'</span></div>'; });
     h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">';
-    h+='<button class="dp-btn" data-lx-click="saRemise(\''+saJs(id)+'\')">Appliquer une remise</button>';
-    if((ab.remises||[]).length) h+='<button class="dp-btn" data-lx-click="lxSaAction(\''+saJs(id)+'\',\'retirer_coupon\',\'Retirer la remise de cet établissement ?\')">Retirer la remise</button>';
     h+='<button class="dp-btn" data-lx-click="saForfait(\''+saJs(id)+'\',\''+saJs(ab.forfait)+'\')">Changer de forfait</button>';
     if(ab.annule_fin_periode) h+='<button class="dp-btn success" data-lx-click="lxSaAction(\''+saJs(id)+'\',\'reprendre\',\'Annuler la résiliation programmée ? L\\\'abonnement continuera normalement.\')">Annuler la résiliation</button>';
     else h+='<button class="dp-btn danger" data-lx-click="lxSaAction(\''+saJs(id)+'\',\'annuler_fin_periode\',\'Résilier cet abonnement à la fin de la période payée ('+saD(ab.fin_periode)+') ?\',true)">Résilier en fin de période</button>';
@@ -7042,7 +6761,7 @@ async function lxOfferMonths(salonId){
     var jwt=(sess&&sess.data&&sess.data.session)?sess.data.session.access_token:null;
     if(!jwt){ return lxSessionFinie(); }
     var j=await lxDemander("/api/admin/offer-month",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({salon_id:salonId,months:n,jwt:jwt})},60000);
-    if(j.success){ (await lxAlert(""+n+" mois offerts. Prochaine échéance : "+(j.next_billing?fmtD(j.next_billing):"à vérifier dans Stripe"))); if(typeof loadData==="function") loadData(); }
+    if(j.success){ (await lxAlert(""+n+" mois offerts. Prochaine échéance : "+(j.next_billing?fmtD(j.next_billing):"à vérifier dans Stripe"))); if(typeof loadData==="function") loadData(); gcCharger(salonId); }
     else { (await lxAlert(lxEchecTexte(j.error?j:{error:"réponse inattendue",reseau:true}))); }
   }catch(e){ (await lxAlert(""+(e&&e.message))); }
 }
@@ -7132,9 +6851,6 @@ function lxRetirerProche(el,sel){ var x=el.closest(sel); if(x) x.remove(); }
 function lxCdOuvrir(id,ouvert){ window._lxCdOuvert=window._lxCdOuvert||{}; if(ouvert) window._lxCdOuvert[id]=true; else delete window._lxCdOuvert[id]; lxCdCharger(); }
 function lxCdPlus(n){ window._lxCdLimite=Number(n)||15; lxCdCharger(); }
 function lxBasculerSuivant(el){ var d=el.parentNode.nextElementSibling; if(d) d.style.display=d.style.display==='none'?'block':'none'; }
-function lxClotSalon(v){ window._clotSalon=v||null; render(); }
-function lxClotJour(){ window._clotDate=window._clotDate?null:lxJourParis(); render(); }
-function lxClotPlus(){ window._clotLimite=(window._clotLimite||200)+200; render(); }
 function lxAsRech(v){ window._AF.q=v; asRafraichir(); }
 function lxAsFiltres(ouvert){ window._asFiltresOuverts=ouvert; }
 function lxAsSelVider(){ window._ASEL={}; asRafraichir(); }
@@ -7142,7 +6858,7 @@ function lxSelectionner(el){ try{ el.select(); }catch(e){} }
 function lxContratHash(el){ var a=[]; try{ a=JSON.parse(el.getAttribute('data-a')||'[]'); }catch(e){} return showContratHash.apply(null,a); }
 function lxJF(k,v){ if(['jours','salon','action','q','auto'].indexOf(k)<0) return; window._JF=window._JF||{}; window._JF[k]=(k==='auto')?(v?'1':''):(typeof v==='string'&&(k==='action'||k==='q')?v.trim():v); window._JLim=500; lxJournalCharger(); }
 function lxAsActionMenu(id,sel){ var v=sel.value; sel.selectedIndex=0; return asAction(id,v); }
-function lxRechFermer(){ var r=document.getElementById('lxRech'); if(r) r.remove(); }
+function lxRechFermer(){ var r=document.getElementById('lxRech'); if(r){ clearTimeout(_RC.tm); r.remove(); lxDlgFerme(r); } }
 function lxRechAller(tab,sub){ lxRechFermer(); if(sub) nav(tab,sub); else nav(tab); }
 function lxRechSalon(id){ lxRechFermer(); nav('salons','liste'); setTimeout(function(){ openD(id); },120); }
 // 31/10 (lot D) : menu latéral accessible : état annoncé (aria-expanded), menu fermé hors d'atteinte du clavier
@@ -7184,9 +6900,9 @@ function lxOuvrirLien(u){ if(/^(mailto|tel):/i.test(String(u||''))) window.open(
 // event.stopPropagation() et return false. Tout le reste est refusé (et signalé en console).
 var LX_ACTIONS=Object.create(null);
 // liste blanche générée à partir des attributs data-lx-* du panneau (lot B) ; toute nouvelle action doit y être ajoutée
-['lxAffichageBasculer','lxPageChoisie','lxFenFermer','lxChatOptions','lxChatRedaction','lxChatOption','lxActionsOuvrir','lxActionChoisie','lxRechFermer','addModal','addSmsCredits','addSmsCreditsCustom','annAction','asAction','asAjouterEtiquette','asAjouterNote','asChargerSupport','asExport','asGroupe','asOnglet','asRepondreSupport','asRetirerEtiquette','asSauverRappel','asSel','asSelTout','asSet','asVoirApp','brevoCharger','brevoSauverReglages','chatAcChoisir','chatChangerStatut','chatColler','chatMode','chatOuvrirPiece','chatRTypesEditer','chatRTypesSupprimer','chatReactiverBot','chatRevueAjouterKb','chatRevueCharger','chatSurSaisie','chatTouchesSaisie','chatVue','chatIa','chatIaGarder','chatIaReprendre','chatIaUtiliser','closeDetail','closeMod','createFromDem','delDem','delMig','doAdminLogout','doAdminLogoutPartout','doLogin','doSaveLegal','editLegal','editUserId','emBasculer','emEditer','emSauver','emSupprimer','kbEditer','loadAppConfigEditor','loadSystemHealth','lxARCharger','lxARDetail','lxARTraiter','lxAlerteOuvrir','lxTdbNcTous','lxFicheAbonnement','lxPrelevementCharger','lxPrelevementReprendre','lxSupportOuvrir','lxRevenuRelire','lxAnaCacheClear','lxAppliquerSiret','lxAsActionMenu','lxAsFiltres','lxAsRech','lxAsSelVider','lxAttEdOuvrir','lxAttEdVoir','lxAttRelanceBasculer','lxAutoFixPgrst','lxBandeauReplier','lxBasculerSuivant','lxBonsCharger','lxCdAccord','lxCdAnnuler','lxCdEnvoyer','lxCdOuvrir','lxCdPlus','lxChatCtx','lxChatFermer','lxChatFichiers','lxChatFiltre','lxChatOuvrirBoite','lxChatPlus','lxChatRechEffacer','lxChatRechEntree','lxChatRecharger','lxChatRetirerFichier','lxChatSalonRech','lxCloseErrorDetail','lxClotJour','lxClotPlus','lxClotSalon','lxContratHash','lxCopier','lxDesinsCharger','lxEmailStatsCharger','lxExportNf525','lxFermerSiFond','lxJF','lxJournalCharger','lxJournalPlus','lxLienCopier','lxLienMail','lxLienMaj','lxMarkResolvedManual','lxMfaActiver','lxMfaBandeauReplier','lxMfaFermer','lxModeAvanceBasculer','lxOfferMonths','lxOuvrirDoc','lxOuvrirLien','lxPoserRendre','lxPushDisable','lxPushEnable','lxPushPlusTard','lxPushTest','lxPushToggleEtRendre','lxRaccourci','lxRechAller','lxRechSalon','lxRechercheOuvrir','lxRequestClaudeFix','lxRetentionLancer','lxRetirerId','lxRetirerProche','lxRgpdCharger','lxSaAction','lxRecharger','lxListesReessayer','lxClotRelire','asGroupeArreter','emCharger','chatRTypesCharger','asChargerNotes','asChargerJournal','lxSauvCharger','lxScDrag','lxScDragEnd','lxScDrop','lxScMove','lxScSurvol','lxSelectionner','lxSetGroupedPeriod','lxShowErrorDetail','lxSidebarBascule','lxSmsSimul','lxSnoozeSignature','lxSuiviEtape','lxSuiviRappelEffacer','lxTdbCharger','lxTdbPlusMemo','lxTdbRessayer','lxTestMigrationPush','lxToggle1000','lxVerifierSiret','nav','openChatConv','openD','rMonitoringRefresh','resetDocs','resetSmsCredits','resolveChatConv','saChargerOverview','saChargerSalon','saExportFactures','saForfait','saLienInscription','saRelancer','saRembourser','saRemise','saveAppConfig','saveFreePlan','saveNotes','sendChatMsg','showMigrationMessage','showSalonContrat','admConditionsParticulieres','smsAjuster','smsBloquer','smsHistorique','smsSauverReglages','toggleDocLock','toggleDrawerFull','updDem','updMig','verifSalon','lxAller'].forEach(function(k){ LX_ACTIONS[k]=1; });
+['lxAffichageBasculer','lxPageChoisie','lxFenFermer','lxChatOptions','lxChatRedaction','lxChatOption','lxActionsOuvrir','lxActionChoisie','lxRechFermer','addModal','addSmsCredits','addSmsCreditsCustom','annAction','asAction','asAjouterEtiquette','asAjouterNote','asChargerSupport','asExport','asGroupe','asOnglet','asRepondreSupport','asRetirerEtiquette','asSauverRappel','asSel','asSelTout','asSet','asVoirApp','brevoCharger','brevoSauverReglages','chatAcChoisir','chatChangerStatut','chatColler','chatMode','chatOuvrirPiece','chatRTypesEditer','chatRTypesSupprimer','chatReactiverBot','chatRevueAjouterKb','chatRevueCharger','chatSurSaisie','chatTouchesSaisie','chatVue','chatIa','chatIaGarder','chatIaReprendre','chatIaUtiliser','closeDetail','closeMod','createFromDem','delDem','delMig','doAdminLogout','doAdminLogoutPartout','doLogin','doSaveLegal','editLegal','editUserId','emBasculer','emEditer','emSauver','emSupprimer','kbEditer','loadAppConfigEditor','loadSystemHealth','lxARCharger','lxARDetail','lxARTraiter','lxAlerteOuvrir','lxTdbNcTous','lxFicheAbonnement','lxPrelevementCharger','lxPrelevementReprendre','lxSupportOuvrir','lxRevenuRelire','lxAnaCacheClear','lxAppliquerSiret','lxAsActionMenu','lxAsFiltres','lxAsRech','lxAsSelVider','lxAttEdOuvrir','lxAttEdVoir','lxAttRelanceBasculer','lxAutoFixPgrst','lxBandeauReplier','lxBasculerSuivant','lxBonsCharger','lxCdAccord','lxCdAnnuler','lxCdEnvoyer','lxCdOuvrir','lxCdPlus','lxChatCtx','lxChatFermer','lxChatFichiers','lxChatFiltre','lxChatOuvrirBoite','lxChatPlus','lxChatRechEffacer','lxChatRechEntree','lxChatRecharger','lxChatRetirerFichier','lxChatSalonRech','lxCloseErrorDetail','lxClotJour','lxClotSalon','lxClotMode','lxClotPeriode','lxClotDate','lxClotEcarts','lxClotEffacer','lxPgAller','lxPgPar','lxInscRech','lxRechAction','lxRechConv','gcCharger','mgFermer','mgVue','mgModele','mgModeles','mgSaisie','mgInserer','mgGroupe','mgOter','mgAjouter','mgApercuDe','mgChoixCom','mgEtat','mgEssai','mgEnvoyer','lxContratHash','lxCopier','lxDesinsCharger','lxEmailStatsCharger','lxExportNf525','lxFermerSiFond','lxJF','lxJournalCharger','lxJournalPlus','lxLienCopier','lxLienMail','lxLienMaj','lxMarkResolvedManual','lxMfaActiver','lxMfaBandeauReplier','lxMfaFermer','lxModeAvanceBasculer','lxOfferMonths','lxOuvrirDoc','lxOuvrirLien','lxPoserRendre','lxPushDisable','lxPushEnable','lxPushPlusTard','lxPushTest','lxPushToggleEtRendre','lxRaccourci','lxRechAller','lxRechSalon','lxRechercheOuvrir','lxRequestClaudeFix','lxRetentionLancer','lxRetirerId','lxRetirerProche','lxRgpdCharger','lxSaAction','lxRecharger','lxListesReessayer','lxClotRelire','asGroupeArreter','emCharger','chatRTypesCharger','asChargerNotes','asChargerJournal','lxSauvCharger','lxScDrag','lxScDragEnd','lxScDrop','lxScMove','lxScSurvol','lxSelectionner','lxSetGroupedPeriod','lxShowErrorDetail','lxSidebarBascule','lxSmsSimul','lxSnoozeSignature','lxSuiviEtape','lxSuiviRappelEffacer','lxTdbCharger','lxTdbPlusMemo','lxTdbRessayer','lxTestMigrationPush','lxToggle1000','lxVerifierSiret','nav','openChatConv','openD','rMonitoringRefresh','resetDocs','resetSmsCredits','resolveChatConv','saChargerOverview','saChargerSalon','saExportFactures','saForfait','saLienInscription','saRelancer','saRembourser','saRemise','saveAppConfig','saveFreePlan','saveNotes','sendChatMsg','showMigrationMessage','showSalonContrat','admConditionsParticulieres','smsAjuster','smsBloquer','smsHistorique','smsSauverReglages','toggleDocLock','toggleDrawerFull','updDem','updMig','verifSalon','lxAller'].forEach(function(k){ LX_ACTIONS[k]=1; });
 var LX_SEULES=Object.create(null);
-['asAction','lxActionChoisie','lxPrelevementReprendre','saRembourser','resetSmsCredits','lxSaAction','saveFreePlan','saRemise','saForfait','lxRetentionLancer','emSupprimer','delDem','delMig','lxExportNf525','doAdminLogoutPartout','smsAjuster','smsBloquer','addSmsCredits','addSmsCreditsCustom','lxOfferMonths','verifSalon','toggleDocLock','resetDocs','lxAppliquerSiret','doSaveLegal','editUserId','lxAsActionMenu','asGroupe','saExportFactures','lxMarkResolvedManual','lxARTraiter','chatRTypesSupprimer','kbEditer','saveAppConfig','annAction','updDem','updMig','createFromDem','asVoirApp'].forEach(function(k){ LX_SEULES[k]=1; });
+['mgEnvoyer','mgEssai','lxRechAction','asAction','lxActionChoisie','lxPrelevementReprendre','saRembourser','resetSmsCredits','lxSaAction','saveFreePlan','saRemise','saForfait','lxRetentionLancer','emSupprimer','delDem','delMig','lxExportNf525','doAdminLogoutPartout','smsAjuster','smsBloquer','addSmsCredits','addSmsCreditsCustom','lxOfferMonths','verifSalon','toggleDocLock','resetDocs','lxAppliquerSiret','doSaveLegal','editUserId','lxAsActionMenu','asGroupe','saExportFactures','lxMarkResolvedManual','lxARTraiter','chatRTypesSupprimer','kbEditer','saveAppConfig','annAction','updDem','updMig','createFromDem','asVoirApp'].forEach(function(k){ LX_SEULES[k]=1; });
 // ===== 03/11/2026 — 📈 Audience & clients (mesure d'audience sans cookie + comptes clients) =====
 // Données : RPC admin_audience / admin_comptes_clients / admin_compte_client_email (is_admin + 2FA côté serveur).
 // Statistiques globales uniquement (aucune ligne par visite) ; e-mail complet d'un client affiché au clic, tracé au journal.
