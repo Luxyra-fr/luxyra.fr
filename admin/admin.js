@@ -4204,7 +4204,7 @@ function openD(id){
     [["Code de parrainage",saEsc(s.codeParr||"—")],["Parrainé par",par?l(par):"—"],["A parrainé",fil.length?fil.map(l).join("<br>"):"—"]].forEach(function(f){ h+='<div class="dp-field"><span class="k">'+f[0]+'</span><span class="v">'+f[1]+'</span></div>'; }); })();
   if(s.siretAlerte) h+='<div class="lx-info">'+saEsc(s.siretAlerte)+'</div>';
   if(!s.mediateur && !s.fermeLe) h+='<div class="lx-info">Médiateur de la consommation non renseigné : obligatoire pour un établissement qui vend aux particuliers (affiché dans les mentions de sa page de réservation). À compléter par l’établissement dans Paramètres › Infos établissement.</div>';
-  [["Gérant",s.gerantPrenom+" "+s.gerantNom],["Forme juridique",s.formeJur],["SIRET",s.siret],["SIREN",s.siren],["TVA intracommunautaire",s.tva]].forEach(function(f){
+  [["Gérant",s.gerantPrenom+" "+s.gerantNom],["Forme juridique",lxFormeLib(s.formeJur)],["SIRET",s.siret],["SIREN",s.siren],["TVA intracommunautaire",s.tva]].forEach(function(f){
     h+='<div class="dp-field"><span class="k">'+f[0]+'</span><span class="v">'+(f[1]&&f[1].trim()?saEsc(f[1]):'<span style="color:var(--text3)">—</span>')+'</span></div>';
   });
   h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="dp-btn" data-lx-click="editLegal(&#39;'+s.id+'&#39;)">Modifier les informations légales</button>'+(s.siret?'<button class="dp-btn" data-lx-click="lxVerifierSiret(&#39;'+s.id+'&#39;)">Vérifier le SIRET au répertoire officiel</button>':'')+'</div><div id="siretCheck-'+s.id+'"></div></div>';
@@ -4589,7 +4589,7 @@ function rInscriptions(){
     h+='<td>'+saEsc(ins.telephone||"—")+'</td>';
     h+='<td>'+saEsc(ins.ville||"—")+'</td>';
     h+='<td>'+saEsc(lxMetier(ins.metier))+'</td>';
-    h+='<td>'+saEsc(ins.forme_juridique||"—")+'</td>';
+    h+='<td>'+saEsc(lxFormeLib(ins.forme_juridique)||"—")+'</td>';
     h+='<td>';
     // 2026-10-15 : même source que la fiche du salon -> si le journal n'a pas l'empreinte, on prend la signature enregistrée sur le salon
     if(!ins.contrat_hash && ins.salon_id && typeof SALONS!=="undefined"){ try{ var _sS=SALONS.find(function(x){return x.id===ins.salon_id;}); var _sg=_sS&&(typeof _sS.contratSignature==="string"?JSON.parse(_sS.contratSignature):_sS.contratSignature); if(_sg&&_sg.contrat_hash){ ins.contrat_hash=_sg.contrat_hash; } }catch(_eSg){} }
@@ -5129,7 +5129,7 @@ async function lxLoadMrrMovements(){
 // SMS — GESTION PRO (2026-10-09) : tableau de bord, par salon, réglages
 // ============================================================
 window._smsOnglet = window._smsOnglet || "dash";
-var SMS_CTX = {rappel_24h:"Rappels 24 h",rappel_2h:"Rappels 2 h",confirmation_rdv:"Confirmations de rendez-vous",confirmation_rdv_groupe:"Confirmations (groupe)",campagne:"Campagnes",custom:"Messages manuels",anniversaire:"Anniversaires",autre:"Autres"};
+var SMS_CTX = {rappel_24h:"Rappels 24 h",rappel_2h:"Rappels 2 h",confirmation_rdv:"Confirmations de rendez-vous",confirmation_rdv_groupe:"Confirmations (groupe)",campagne:"Campagnes",marketing:"Campagnes",custom:"Messages manuels",anniversaire:"Anniversaires",autre:"Autres"};
 function rSMS(){
   var t=window._smsOnglet;
   var h='<div class="lx-onglets" role="group" aria-label="Vues de la page">'+[["dash","Tableau de bord"],["salons","Par établissement"],["reglages","Réglages & packs"]].map(function(o){return '<button type="button" class="'+(t===o[0]?'active':'')+'" data-lx-click="lxPoserRendre(\'_smsOnglet\',\''+saJs(o[0])+'\')">'+o[1]+'</button>';}).join("")+'</div>';
@@ -5165,7 +5165,7 @@ function smsVueDash(d){
   var lv=d.livraison_30j||{}, rap=null; try{ rap=d.rapprochement?JSON.parse(d.rapprochement):null; }catch(e){}
   h+='<div class="card" style="margin-bottom:14px"><h3>Distribution (30 derniers jours)</h3><div style="display:flex;gap:14px;flex-wrap:wrap;font-size:14px;margin-top:6px">'
     +'<span>Livrés : <b>'+saEsc(lv.livre||0)+'</b></span><span>Envoyés (accusé en attente) : <b>'+((lv.envoye||0)+(lv.en_attente||0))+'</b></span><span style="color:'+((lv.echec||0)?'var(--red)':'inherit')+'">Non distribués : <b>'+saEsc(lv.echec||0)+'</b></span><span>Crédits rendus aux établissements : <b>'+saEsc(d.rembourses_30j||0)+'</b></span></div>';
-  if(rap) h+='<div style="font-size:12px;color:var(--text2);margin-top:8px">Contrôle du '+saEsc(rap.jour)+' : Luxyra '+lxPl(rap.luxyra,'envoi')+' · Brevo '+(rap.brevo==null?'?':saEsc(rap.brevo))+(rap.brevo!=null&&rap.brevo!==rap.luxyra?' <b style="color:var(--orange)">écart</b>':' ✓')+(rap.soldeBrevo!=null?' · solde du compte Brevo Luxyra : <b style="color:'+(rap.soldeBrevo<200?'var(--red)':'inherit')+'">'+saEsc(rap.soldeBrevo)+'</b> crédits':'')+'</div>';
+  if(rap) h+='<div style="font-size:12px;color:var(--text2);margin-top:8px">Contrôle du '+saEsc(lxJour(rap.jour))+' : Luxyra '+lxPl(rap.luxyra,'envoi')+' · Brevo '+(rap.brevo==null?'?':saEsc(rap.brevo))+(rap.brevo!=null&&rap.brevo!==rap.luxyra?' <b style="color:var(--orange)">écart</b>':' ✓')+(rap.soldeBrevo!=null?' · solde du compte Brevo Luxyra : <b style="color:'+(rap.soldeBrevo<200?'var(--red)':'inherit')+'">'+saEsc(rap.soldeBrevo)+'</b> crédits':'')+'</div>';
   else h+='<div style="font-size:12px;color:var(--text3);margin-top:8px">Le contrôle Luxyra ↔ Brevo tourne chaque matin vers 10 h (premier résultat demain).</div>';
   h+='</div>';
   // Revenus SMS sur 12 mois : ventes de packs (Stripe) face au coût Brevo
@@ -7166,6 +7166,8 @@ document.addEventListener('keydown', function(e){ if(e.key!=='Escape') return; v
 window.addEventListener('resize', function(){ lxSidebarEtat(); });
 document.addEventListener('DOMContentLoaded', function(){ lxSidebarEtat(); });
 // 29/12/2026 : les pictogrammes enregistrés avec les raccourcis sont dessinés au trait, comme le reste du panneau (la donnée enregistrée n'est pas modifiée)
+// Forme juridique : les codes courts de la page d'inscription sont écrits en clair (une forme saisie à la main reste telle quelle)
+function lxFormeLib(f){ var k=String(f||"").trim(); return ({micro:"Micro-entreprise","micro-entreprise":"Micro-entreprise",ei:"Entreprise individuelle",eirl:"EIRL",eurl:"EURL",sarl:"SARL",sas:"SAS",sasu:"SASU",sa:"SA",sci:"SCI",association:"Association",autre:"Autre"})[k.toLowerCase()]||k; }
 function lxRaccIcone(e){ var m={"➕":"plus","✉️":"mail","✉":"mail","📋":"fiche","⏰":"horloge","📊":"barres","💬":"bulle","💶":"euro","🔍":"recherche","⚙️":"reglage","🎁":"cadeau"}[String(e||"").trim()]; return m&&LX_ICONES[m]?lxIc(m):(m==="plus"?'<span aria-hidden="true" style="font-size:18px;line-height:1">+</span>':'<span aria-hidden="true" style="font-size:16px">'+saEsc(e||'')+'</span>'); }
 function lxRaccourci(i){ var x=(window.ADMIN_SHORTCUTS||[])[Number(i)]; if(x) return shortcutClick(x.action_url); }
 function lxChatRecharger(){ return loadChatConvs().then(render); }
