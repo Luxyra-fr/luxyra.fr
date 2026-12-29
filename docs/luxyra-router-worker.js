@@ -381,6 +381,7 @@ async function __wrappedApiHandler(request, url, env) {
       if (url.pathname === "/api/stripe/switch-plan" && request.method === "POST") return await handleSwitchPlan(request, env);
       if (url.pathname === "/api/admin/offer-month" && request.method === "POST") return await handleOfferMonth(request, env);
       if (url.pathname === "/api/admin/stripe" && request.method === "POST") return await handleAdminStripe(request, env);
+      if (url.pathname === "/api/admin/email-etablissement" && request.method === "POST") return await handleAdminEmailEtablissement(request, env); // admin lot 4 : message commercial aux établissements
       // 2026-10-15 : crédits restants du compte Brevo Luxyra (admin seulement, lecture seule)
       if (url.pathname === "/api/admin/brevo" && request.method === "GET") return await handleAdminBrevo(request, env, url);
       // 2026-10-17 soir : STOP SMS — réinscription d'un numéro, déblocage Brevo des rappels (admin ou x-lx-internal)
@@ -757,6 +758,9 @@ export default {
       // GET = page de confirmation (rien n'est fait à la simple ouverture), POST = désinscription.
       { const _stop = url.pathname.match(/^\/stop\/([0-9a-f]{10}|[a-z0-9]{6})\/?$/) || url.pathname.match(/^\/s\/([a-z0-9]{6})\/?$/);
         if (_stop && (request.method === "GET" || request.method === "POST")) return await lxPageStop(request, env, _stop[1], url.pathname.startsWith("/s/") ? "/s/" : "/stop/"); }
+      // admin lot 4 : désinscription d'un établissement des messages commerciaux de Luxyra (GET = confirmation, POST = désinscription)
+      { const _etab = url.pathname.match(/^\/stop\/etab\/([0-9a-f]{32})\/?$/);
+        if (_etab && (request.method === "GET" || request.method === "POST")) return await lxPageStopEtab(request, env, _etab[1]); }
       // Route les pages non-/api/ vers handleExistingRoutes
       if (!url.pathname.startsWith("/api/")) {
         try {
@@ -11835,7 +11839,7 @@ ${err}
     // ancienne route /api/unsubscribe (jeton signé) : confirmation sans motif
     icone = icones.confirmer;
     titre = canal === "sms" ? "Ne plus recevoir de SMS ?" : canal === "all" ? "Ne plus recevoir de messages ?" : "Ne plus recevoir d’e-mails ?";
-    corps = `<p class="lead">Confirmez votre désinscription${o.salon ? " de <strong>" + escapeHtml(o.salon) + "</strong>" : ""}.</p>
+    corps = `<p class="lead">${o.phrase ? escapeHtml(o.phrase) : ""}${o.phrase ? "" : "Confirmez votre désinscription"}${!o.phrase && o.salon ? " de <strong>" + escapeHtml(o.salon) + "</strong>" : ""}${o.phrase ? "" : "."}</p>
 <form method="POST" action="${escapeHtml(o.action || "")}"><input type="hidden" name="confirmer" value="1">
 <button type="submit" class="btn btn-or">Confirmer la désinscription</button></form>
 <p class="petit centre">Rien n’est modifié tant que vous n’avez pas confirmé.</p>`;
@@ -11979,6 +11983,70 @@ function unsubscribePage(status, message) {
   if (/serveur|configuration|réessayer|Réessayez/i.test(message || "")) return lxPageDesinscription({ etat: "erreur", message });
   if (/Trop de demandes/i.test(message || "")) return lxPageDesinscription({ etat: "trop" });
   return lxPageDesinscription({ etat: "invalide", message });
+}
+
+// ============================================================
+// ADMIN LOT 4 (29/12/2026) — MESSAGES COMMERCIAUX DE LUXYRA AUX ÉTABLISSEMENTS
+// POST /api/admin/email-etablissement (administrateur seulement, comme /api/admin/stripe) :
+//   {op:"etat"} -> {ok, pret:true, desinscrits:[id…]} ; {salon_id, subject, htmlContent, textContent} -> envoi à l'adresse de la fiche.
+// Un envoi n'a lieu que si TOUT est réuni : établissement ouvert, non désinscrit, lien de désinscription posé dans le corps et dans l'en-tête
+// List-Unsubscribe. Au moindre doute, rien ne part. Page : luxyra.fr/stop/etab/<32 caractères> (même page que les autres désinscriptions).
+// Base : docs/admin_lot4/serveur/1_desinscription_etablissements.sql
+// ============================================================
+const LX_ETAB_LIEN = "{{LIEN_DESINSCRIPTION}}";
+async function lxRpcEtab(env, nom, corps) {
+  const r = await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rpc/${nom}`, { method: "POST", headers: _sbHeaders(env), body: JSON.stringify(corps || {}) });
+  if (!r.ok) throw new Error(`${nom} : HTTP ${r.status}`);
+  return await r.json();
+}
+async function handleAdminEmailEtablissement(request, env) {
+  const u = await lxAuthUser(request);
+  if (!u || !lxIsAdminUser(u)) return jsonResponse({ success: false, error: "Accès réservé à l'administrateur" }, 403);
+  let b; try { b = await readJsonBody(request); } catch (_) { return jsonResponse({ success: false, error: "Demande illisible" }, 400); }
+  if (String((b && b.op) || "") === "etat") {
+    try { const l = await lxRpcEtab(env, "lx_etab_com_desinscrits"); if (!Array.isArray(l)) throw new Error("liste illisible"); return jsonResponse({ ok: true, pret: true, desinscrits: l }); }
+    catch (e) { console.warn("[email-etablissement] état", e?.message); return jsonResponse({ ok: false, pret: false, error: "Désinscriptions illisibles" }, 503); }
+  }
+  const id = String((b && b.salon_id) || ""), sujet = String((b && b.subject) || "").replace(/[\r\n]+/g, " ").trim().slice(0, 200), html = String((b && b.htmlContent) || ""), texte = String((b && b.textContent) || "");
+  if (!/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(id) || !sujet) return jsonResponse({ success: false, error: "Établissement et objet requis" }, 400);
+  if (!html.includes(`href="${LX_ETAB_LIEN}"`) || !texte.includes(LX_ETAB_LIEN)) return jsonResponse({ success: false, code: "sans_lien", error: "Message commercial sans lien de désinscription : non envoyé." }, 400);
+  if (!checkRateLimit("email_etab:" + u.id, 20)) return jsonResponse({ success: false, error: "Trop de requêtes. Réessayez dans 1 minute." }, 429);
+  let salon, code;
+  try { salon = await lxLireEtablissement(env, id); code = await lxRpcEtab(env, "lx_etab_com_lien", { p_salon: id }); }
+  catch (e) { console.warn("[email-etablissement]", e?.message); return jsonResponse({ success: false, error: "Désinscription non vérifiable : non envoyé." }, 503); }
+  if (!salon || salon.ferme_le) return jsonResponse({ success: false, error: "Établissement introuvable ou fermé." }, 404);
+  const to = String(salon.email || "").trim();
+  if (!/^[^\s@<>,;]{1,64}@[^\s@<>,;]{1,190}\.[A-Za-z0-9-]{2,63}$/.test(to)) return jsonResponse({ success: false, error: "Pas d'adresse e-mail valable." }, 400);
+  if (code && code.desinscrit === true) return jsonResponse({ success: false, code: "desinscrit", error: "Établissement désinscrit des messages commerciaux." }, 409);
+  if (!code || !/^[0-9a-f]{32}$/.test(String(code.code || ""))) return jsonResponse({ success: false, error: "Lien de désinscription impossible : non envoyé." }, 503);
+  // Anti-doublon (contre-vérification m5) : le même message au même établissement n'est accepté qu'une fois par 24 heures.
+  // Réponse d'envoi perdue : la réservation est gardée (on ne sait pas), un nouvel essai est refusé plutôt que doublé.
+  const empreinte = (await lxSha256Hex(sujet + "\n" + texte)).slice(0, 40);
+  let libre; try { libre = await lxRpcEtab(env, "lx_etab_com_reserver", { p_salon: id, p_empreinte: empreinte }); }
+  catch (e) { console.warn("[email-etablissement] doublon", e?.message); return jsonResponse({ success: false, error: "Contrôle des doublons impossible : non envoyé." }, 503); }
+  if (libre !== true) return jsonResponse({ success: false, code: "doublon", error: "Même message déjà envoyé à cet établissement depuis moins de 24 heures." }, 409);
+  const liberer = async () => { try { await lxRpcEtab(env, "lx_etab_com_liberer", { p_salon: id, p_empreinte: empreinte }); } catch (_) {} };
+  const lien = `https://luxyra.fr/stop/etab/${code.code}`;
+  let r; try {
+    r = await brevoSendEmail(env, { to, toName: String(salon.nom || "").replace(/[<>"\r\n]/g, "").slice(0, 80), senderName: "Luxyra", senderEmail: "contact@luxyra.fr", replyTo: "support@luxyra.fr", subject: sujet, htmlContent: html.split(LX_ETAB_LIEN).join(lien), textContent: texte.split(LX_ETAB_LIEN).join(lien), attachment: null, headers: { "List-Unsubscribe": `<${lien}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } });
+  } catch (e) { return jsonResponse({ success: false, error: "Réponse du service d'envoi non reçue, à vérifier." }, 502); }
+  if (!r || !r.messageId) { await liberer(); return jsonResponse({ success: false, error: "L'e-mail n'a pas pu être envoyé (adresse refusée ou service indisponible)." }); }
+  return jsonResponse({ success: true, messageId: r.messageId });
+}
+async function lxPageStopEtab(request, env, code) {
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown", action = `/stop/etab/${code}`;
+  if (!checkRateLimit("stopetab:" + ip, 30)) return lxReponseDesinscription({ etat: "trop" }, 429);
+  const fait = "C’est noté : vous ne recevrez plus nos offres ni nos nouveautés. Les messages nécessaires à votre abonnement (factures, sécurité, support) continuent.";
+  try {
+    if (request.method === "GET") {
+      const i = await lxRpcEtab(env, "lx_etab_com_info", { p_code: code });
+      if (!i || i.ok !== true) return lxReponseDesinscription({ etat: "invalide" }, 404);
+      if (i.deja === true) return lxReponseDesinscription({ etat: "succes_simple", message: fait });
+      return lxReponseDesinscription({ etat: "confirmer_simple", action, canal: "email", phrase: `Vous ne recevrez plus les offres et les nouveautés de Luxyra pour ${i.salon || "votre établissement"}. Les messages nécessaires à votre abonnement (factures, sécurité, support) continuent.` });
+    }
+    const d = await lxRpcEtab(env, "lx_etab_com_desinscrire", { p_code: code }); // bouton de la page, ou « un clic » des messageries (RFC 8058)
+    return d && d.ok === true ? lxReponseDesinscription({ etat: "succes_simple", message: fait }) : lxReponseDesinscription({ etat: "invalide" }, 404);
+  } catch (e) { console.warn("[stop-etab]", e?.message); return lxReponseDesinscription({ etat: "erreur" }, 500); }
 }
 
 // GET /stop/<code> ou /s/<code> : confirmation ; POST : désinscription (formulaire avec motif, ou « un clic » des
