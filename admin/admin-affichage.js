@@ -6,6 +6,7 @@
   window.lxAffichagePoser=function(v,memoriser){
     v=v==="clair"?"clair":"sombre";
     document.documentElement.setAttribute("data-affichage",v);
+    try{ var m=document.querySelector('meta[name="theme-color"]'); if(m) m.setAttribute("content",v==="clair"?"#f7f3e8":"#100f14"); }catch(_e){}
     if(memoriser){ try{ localStorage.setItem(CLE,v); }catch(_e){} }
   };
   var v=null; try{ v=localStorage.getItem(CLE); }catch(_e){}

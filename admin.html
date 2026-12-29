@@ -14,7 +14,7 @@
 <title>Administration Luxyra</title>
 <link rel="manifest" href="/manifest-admin.json">
 <meta name="theme-color" content="#100f14">
-<script src="/admin/admin-affichage.js?v=20261229-lot3"></script>
+<script src="/admin/admin-affichage.js?v=20261229-lot3b"></script>
 <link rel="apple-touch-icon" href="/icon-192.png">
 <link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="https://luxyra.fr/fonts/luxyra-fonts.css">
@@ -37,15 +37,16 @@
 --f1:'DM Sans',system-ui,'Segoe UI',Arial,sans-serif;--titre:Georgia,'Times New Roman',serif;--mono:var(--f1);--code:ui-monospace,Menlo,Consolas,monospace;
 color-scheme:dark;
 }
-/* Affichage clair (couleurs de la proposition C) : seules les valeurs changent. La bande du haut reste noire dans les deux affichages. */
+/* Affichage clair (couleurs de la proposition C) : seules les valeurs changent. 29/12/2026 : la bande du haut est claire aussi (demande du dirigeant : plus aucun élément sombre en affichage clair). */
 :root[data-affichage=clair]{
---bg:#ffffff;--bg2:#ffffff;--bg3:#f7f3e8;--bg4:#e4ddcb;--menu:#0d0c0a;--champ:#ffffff;
+--bg:#ffffff;--bg2:#ffffff;--bg3:#f7f3e8;--bg4:#e4ddcb;--menu:#f7f3e8;--champ:#ffffff;
+--menu-alerte:#874600;--menu-txt:#12110f;--menu-or:#6b4f0e;--menu-t2:#524d45;--menu-l:#d9d4c8;--menu-survol:rgba(107,79,14,.08);
 --gold:#6b4f0e;--gold2:#c8a84e;--gold-bg:#f4ecd6;--gold-bg2:#ead9a8;--sur-or:#12110f;
 --green:#1d663b;--orange:#874600;--red:#9c1f1f;--blue:#23528a;--purple:#5a3a94;--cyan:#0d5a64;
 --red-bg:#fae6e2;--green-bg:#e8f3e9;--orange-bg:#fbeed9;--blue-bg:#e7eef7;
 --text:#12110f;--text2:#524d45;--text3:#524d45;
 --border:#d9d4c8;--border2:#7d766a;--filet:#12110f;--tete:#f4ecd6;--survol:rgba(107,79,14,.05);--voile:rgba(13,12,10,.55);--ombre:rgba(13,12,10,.28);
---actif:#0d0c0a;--actif-txt:#f1d98a;--sous:#f4ecd6;--sous-txt:#6b4f0e;
+--actif:#ead9a8;--actif-txt:#3d2d05;--sous:#f4ecd6;--sous-txt:#6b4f0e;
 --barre:#8f6d15;--barre2:#6b4f0e;--barre-bleue:#3f6fa8;--barre-verte:#2f7d4e;
 --cat1:#1d5fd1;--cat2:#7e2fd0;--cat3:#bd2673;--cat4:#0b7a55;--cat5:#a86200;--cat6:#c22f2f;--cat7:#0a7285;--cat8:#8a6a14;--cat9:#66666f;
 color-scheme:light;
@@ -68,6 +69,7 @@ svg.ic .f{fill:currentColor;fill-opacity:.2}
 /* --- Bande du haut : outils sur la première ligne, rubriques sur la seconde ; sous-pages dans une colonne à gauche --- */
 .sidebar{position:sticky;top:0;z-index:100;background:var(--menu);border-bottom:1px solid var(--menu-l);display:flex;flex-direction:column;padding:10px 24px 0}
 .lx-logo{display:flex;gap:10px;align-items:center;font:600 20px var(--titre);color:var(--text)}
+.lx-logo img{width:34px;height:34px;border-radius:8px;display:block}
 .lx-logo i{width:34px;height:34px;border:1px solid var(--gold2);color:var(--gold);display:grid;place-items:center;font:600 20px var(--titre)}
 .sidebar .lx-logo,.btel .lx-logo{color:var(--menu-txt)}.sidebar .lx-logo i,.btel .lx-logo i{color:var(--menu-or)}
 .sb-l1{margin-right:-10px}
@@ -301,7 +303,7 @@ body:has(.dp-overlay.open) .lx-bandeau-bas{display:none}
   .sb-item,.sb-l1 .sb-item{width:100%;gap:11px;padding:6px 12px;border:0}.sb-item .ic{display:block}
   .sb-item .sb-badge{margin-left:auto}.sb-item .sb-badge+.sb-badge{margin-left:4px}
   .sb-sub{width:100%;padding:4px 12px 4px 43px}
-  .sb-sub.active{background:rgba(200,168,78,.2);color:#f1d98a;font-weight:700;box-shadow:inset 4px 0 0 var(--gold2)}
+  .sb-sub.active{background:var(--sous);color:var(--sous-txt);font-weight:700;box-shadow:inset 4px 0 0 var(--gold2)}
   .lx-ongsel{display:block}.lx-onglets.vert{display:none}
   .main{padding:14px 14px 22px;overflow-x:clip}
   .dp-overlay{top:61px}.dp-panel{width:100%;border-left:0;padding:16px 14px}.dp-corps{display:block}
@@ -322,7 +324,7 @@ body:has(.dp-overlay.open) .lx-bandeau-bas{display:none}
   .chatG{display:block;height:auto;overflow:visible;border-color:var(--border)}.chatG>.chatThreadCol{display:none}.chatListCol{border:0;overflow:visible}
   .chatG.conv>.chatThreadCol{display:flex;position:fixed;inset:0;z-index:220;background:var(--bg2)}
   .chatG.ctx>.chatCtxCol{inset:0;width:auto;border:0}
-  .chatHd{flex-wrap:nowrap}.chatHd .n{flex:1}#chatHead{--text:#f4f1ea;--text2:#d5cebf;--gold:#e8c873;--orange:#f0b35a;--border2:#6a6472;background:var(--menu);color:var(--text);padding:8px}
+  .chatHd{flex-wrap:nowrap}.chatHd .n{flex:1}#chatHead{--text:var(--menu-txt);--text2:var(--menu-t2);--gold:var(--menu-or);--orange:var(--menu-alerte);--border2:var(--menu-l);background:var(--menu);color:var(--text);padding:8px}
   .chatBul{max-width:88%}.chatPj img{max-width:180px}.chatSaisie{padding:4px 10px 10px}.chatBas{flex-wrap:nowrap}
   /* tableaux en cartes */
   .table-wrap{overflow:visible}
@@ -343,13 +345,13 @@ body:has(.dp-overlay.open) .lx-bandeau-bas{display:none}
 
 <div class="btel">
   <button class="burger btn" type="button" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="lxSidebar" data-lx-click="lxSidebarBascule()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Menu</span></button>
-  <div class="lx-logo"><i>L</i>Luxyra</div>
+  <div class="lx-logo"><img alt="" width="34" height="34" src="data:image/webp;base64,UklGRhgCAABXRUJQVlA4IAwCAAAQCwCdASokACQAPlEejEQjoaEXGgcwOAUEsoBdkKW+OipLeayvQDF/GnqC/qt6OXsA8gAilR9y4k0ztkYBaN40eX9tRRVPHHZrv74q+ES2IeBAJF9S3Gj5mNY5rfZj+lFQAP6cP35812/b2vytDtHN3phe+Dr55A7jdRSFj5pudQy0fFfW9F9QTZgJSJhvSCz+bhKMxMNDywJcWxTdx/NGjd2yf2qDcd6MASAUgAvKbwJ8JTyu5FdWsuhh5z/2dPDyz/C000IRTE/hvTigX5/WlLmoAdjSvwoab3rf++69pzdW1rmueZ6vMN0NLTGqSozYi+fY5ZCl34BlXDIV7kRcQV1a4Dr5yoPonf8uv6HmZdvsUvRLzxW2t/v0FHEKNfMgoCOhOH6XICVU6ELMExB9NbeGiWgpNKaKYqHQ6XUYTjQKVSOZqUiZTmjecezauCP2yfDzZBtz2r9bHAHvr5QWuxtm8ImTlYT75qXF62y3XU3zn5ApjBrOasGx9eiPczU/+e4tv6g0iv6KSTwXbHlLFonQcp+n5KTPj81BtWsSOgAw4l1avJfkOfTTjdxCp5mDx8raLn2RSTspnftWvKK5MQVtrj2LlWI2NSLYhAIvOZKidTwJrMaimAlfnMuKUL59Fk4focbA8mm59eecO8ILQDn7fzjX2yUf08/wH5LIKQzb6hW9jtl8oAAAAA==">Luxyra</div>
 </div>
 
 <div class="sidebar" id="lxSidebar">
   <!-- bande du haut : première ligne (état et outils), puis les rubriques et leurs sous-pages, construites par lxMenuRendu() -->
   <div class="sb-l1">
-    <div class="sb-logo lx-logo"><i>L</i>Luxyra</div>
+    <div class="sb-logo lx-logo"><img alt="" width="34" height="34" src="data:image/webp;base64,UklGRhgCAABXRUJQVlA4IAwCAAAQCwCdASokACQAPlEejEQjoaEXGgcwOAUEsoBdkKW+OipLeayvQDF/GnqC/qt6OXsA8gAilR9y4k0ztkYBaN40eX9tRRVPHHZrv74q+ES2IeBAJF9S3Gj5mNY5rfZj+lFQAP6cP35812/b2vytDtHN3phe+Dr55A7jdRSFj5pudQy0fFfW9F9QTZgJSJhvSCz+bhKMxMNDywJcWxTdx/NGjd2yf2qDcd6MASAUgAvKbwJ8JTyu5FdWsuhh5z/2dPDyz/C000IRTE/hvTigX5/WlLmoAdjSvwoab3rf++69pzdW1rmueZ6vMN0NLTGqSozYi+fY5ZCl34BlXDIV7kRcQV1a4Dr5yoPonf8uv6HmZdvsUvRLzxW2t/v0FHEKNfMgoCOhOH6XICVU6ELMExB9NbeGiWgpNKaKYqHQ6XUYTjQKVSOZqUiZTmjecezauCP2yfDzZBtz2r9bHAHvr5QWuxtm8ImTlYT75qXF62y3XU3zn5ApjBrOasGx9eiPczU/+e4tv6g0iv6KSTwXbHlLFonQcp+n5KTPj81BtWsSOgAw4l1avJfkOfTTjdxCp5mDx8raLn2RSTspnftWvKK5MQVtrj2LlWI2NSLYhAIvOZKidTwJrMaimAlfnMuKUL59Fk4focbA8mm59eecO8ILQDn7fzjX2yUf08/wH5LIKQzb6hW9jtl8oAAAAA==">Luxyra</div>
     <div class="sb-etat"><span id="onlineStatus"></span><span id="lxVersionPied"></span></div>
     <div id="sbOutils"></div>
     <button type="button" class="sb-item" data-lx-click="doAdminLogout()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M13 4H5v16h8z"/><path d="M10 12h10m-3.500-3.500L20 12l-3.500 3.500"/></svg>Déconnexion</button>
@@ -366,6 +368,6 @@ body:has(.dp-overlay.open) .lx-bandeau-bas{display:none}
 
 <script src="/supabase.min.js"></script>
 <script src="/lx-nf525-attestation.js?v=20261105-v7"></script>
-<script src="/admin/admin.js?v=20261229-lot3"></script>
+<script src="/admin/admin.js?v=20261229-lot3b"></script>
 </body>
 </html>
