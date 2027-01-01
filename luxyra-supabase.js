@@ -50,6 +50,21 @@ if (window._lxVueHote) {
     document.addEventListener("submit", function(ev){ ev.preventDefault(); ev.stopPropagation(); }, true);
   })();
 }
+// 7.0.20 : une demande restée sans réponse ne bloque plus les enregistrements suivants. Pour les réglages, le site, les
+// prestations, les forfaits, les collaborateurs et les fiches clients, la demande est interrompue (écriture : 60 s ; lecture des
+// collaborateurs : 30 s) et suit alors le chemin déjà prévu pour une coupure de connexion (message, nouvel essai).
+// Les tickets, rendez-vous, clôtures et toutes les autres tables ne sont PAS concernés : demande transmise telle quelle.
+function _lxFetchBorne(u, o) {
+  try {
+    var url = String((u && u.url) || u || ""), met = String((o && o.method) || (u && u.method) || "GET").toUpperCase();
+    var m = /\/rest\/v1\/(services|forfaits|collaborateurs|clients|fidelite_client|salons|site_config)(\?|$)/.exec(url);
+    var ms = !m ? 0 : (met !== "GET" && met !== "HEAD") ? 60000 : (m[1] === "collaborateurs" ? 30000 : 0);
+    if (!ms || (o && o.signal) || typeof AbortController === "undefined") return window.fetch(u, o);
+    var hors = false, c = new AbortController(), t = setTimeout(function(){ hors = true; try { c.abort(); } catch (_e) {} }, ms);
+    var o2 = {}; for (var k in (o || {})) o2[k] = o[k]; o2.signal = c.signal;
+    return window.fetch(u, o2).then(function(r){ clearTimeout(t); return r; }, function(e){ clearTimeout(t); if (hors) throw new TypeError("pas de r\u00e9ponse du serveur"); throw e; });
+  } catch (_e) { return window.fetch(u, o); }
+}
 if (typeof supabase !== "undefined" && supabase.createClient) {
   if (window._lxVueHote) {
     if (window._lxVueJeton && /[?&]vue_admin=/.test(location.search)) {
@@ -64,7 +79,7 @@ if (typeof supabase !== "undefined" && supabase.createClient) {
     // la vue n'existe plus que sur vue.luxyra.fr. Ici : aucun client, page arrêtée (le worker redirige déjà).
     _sb = null;
   } else {
-    _sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    _sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { global: { fetch: _lxFetchBorne } });
   }
 }
 
