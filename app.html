@@ -20089,7 +20089,7 @@ function rSettings(){
 function saveFondCaisse(){
   var val=parseFloat(document.getElementById("fondCaisseInput").value)||0;
   if(!window.CAISSE_DATA)window.CAISSE_DATA={};
-  window.CAISSE_DATA.fond=val; window._lxFondSaisi=true;
+  window.CAISSE_DATA.fond=val; window._lxFondSaisi=true; window._lxFondNouveau=true; (window._lxFondEnvoyes=window._lxFondEnvoyes||[]).push(val);
   Promise.resolve(_lxCaisseSaveEtAlerte("Le fond de caisse")).then(function(ok){ if(!ok) return; // FIX 2026-08-31 : ecriture dediee de la caisse ; 2026-10-15 : confirmation seulement apres la base
   var h2='<div class="mbg"><div class="mbox" onclick="event.stopPropagation()" style="text-align:center">';
   h2+='<div style="font-size:36px;margin-bottom:10px">\u2705</div>';
@@ -20098,7 +20098,7 @@ function saveFondCaisse(){
   h2+='<button class="btn bg bk" style="padding:12px;width:100%" onclick="cM()">OK</button>';
   h2+='</div></div>';
   var _mo=document.getElementById("modal"); // 7.0.20 (m3) : une autre fenêtre en cours de saisie n'est jamais remplacée par la confirmation
-  if(_mo && _mo.querySelector && _mo.querySelector("input,textarea,select") && !document.getElementById("fondCaisseInput")){ if(typeof toast==="function") toast("Fond de caisse modifi\u00e9 : "+lxEurEcran(val),"success"); return; }
+  if(_mo && _mo.querySelector && _mo.querySelector("input:not([type=hidden]),textarea,select") && !_mo.querySelector("#fondCaisseInput")){ if(typeof toast==="function") toast("Fond de caisse modifi\u00e9 : "+lxEurEcran(val),"success"); return; }
   _mo.innerHTML=h2;
   });
 }
@@ -35033,9 +35033,14 @@ function _lxCfgRecalcCats(){
   try{ var un={}; (window.CATS_SVC||[]).forEach(function(c){un[c]=true;}); (window.CATS_FORF||[]).forEach(function(c){un[c]=true;}); CATS=Object.keys(un); }catch(_e){}
 }
 // Ecrit UNIQUEMENT les sections donnees (relecture de la base juste avant).
+// caisse du jour : le message vient de _lxCaisseSaveEtAlerte (« ne la saisissez pas une seconde fois ») ; un renvoi automatique ne répète ni message ni trace
+function _lxCfgErreurSec(valeurs, msg, detail){
+  if(!valeurs || !Object.prototype.hasOwnProperty.call(valeurs,"caisse_data")) return _lxCfgErreur(msg, detail);
+  try{ if(!window._lxCaisseARenvoyer && typeof saveAuditEntry==="function") saveAuditEntry("DB_ERROR", JSON.stringify({fn:"saveCaisseData", msg:msg, detail:detail||null}).slice(0,2000)); }catch(_e){}
+}
 function lxCfgEcrireSections(valeurs){
   // 2026-10-15 : une exception (reseau) est signalee, jamais avalee
-  var _f=function(){ return _lxCfgEcrireSectionsUneFois(valeurs).catch(function(e){ _lxCfgErreur("Enregistrement echoue", String(e&&e.message||e)); return false; }); };
+  var _f=function(){ return _lxCfgEcrireSectionsUneFois(valeurs).catch(function(e){ _lxCfgErreurSec(valeurs,"Enregistrement echoue", String(e&&e.message||e)); return false; }); };
   _lxCfgFile = (_lxCfgFile||Promise.resolve()).then(_f, _f);
   return _lxCfgFile;
 }
@@ -35043,13 +35048,13 @@ async function _lxCfgEcrireSectionsUneFois(valeurs){
   if(typeof _sb==="undefined"||!_sb||typeof _salonId==="undefined"||!_salonId) return false;
   // 04/11/2026 (audit A, I9) : attendre la fin du chargement initial (config lue) avant d'écrire
   try{ if(!window._lxCfgAttenteEchue && (!window._lxCfgChargee || window._lxChargementEnCours===true)){ var _t0=Date.now(); while((!window._lxCfgChargee || window._lxChargementEnCours===true) && Date.now()-_t0<30000){ await new Promise(function(r){ setTimeout(r,200); }); } if(!window._lxCfgChargee) window._lxCfgAttenteEchue=true; } }catch(_eW){}
-  if(Object.prototype.hasOwnProperty.call(valeurs,"absences") && !window._lxCfgChargee){ _lxCfgErreur("Configuration du salon non chargee - modification non enregistree, reessayez", "base non chargee"); return false; }
+  if(Object.prototype.hasOwnProperty.call(valeurs,"absences") && !window._lxCfgChargee){ _lxCfgErreurSec(valeurs,"Configuration du salon non chargee - modification non enregistree, reessayez", "base non chargee"); return false; }
   var verConflit=null;
   // 2026-10-15 multi-appareils : ecriture conditionnee a la version (voir _lxSaveSalonConfigUneFois)
   for(var essai=0; essai<LX_CFG_ESSAIS; essai++){
   var lu = await _lxCfgLire();
-  if(!lu.ok){ _lxCfgErreur(lu.illisible ? "Configuration illisible - modification non enregistree" : "Lecture de la configuration impossible - modification non enregistree, reessayez", lu.error); return false; }
-  if(verConflit!==null && lu.version===verConflit){ _lxCfgErreur("Enregistrement echoue : aucune modification acceptée par le serveur", "0 ligne"); return false; }
+  if(!lu.ok){ _lxCfgErreurSec(valeurs,lu.illisible ? "Configuration illisible - modification non enregistree" : "Lecture de la configuration impossible - modification non enregistree, reessayez", lu.error); return false; }
+  if(verConflit!==null && lu.version===verConflit){ _lxCfgErreurSec(valeurs,"Enregistrement echoue : aucune modification acceptée par le serveur", "0 ligne"); return false; }
   var cfg=lu.cfg;
   // 2026-10-14 : FUSION A 3 VOIES, comme saveSalonConfig (_lxCfgFusionValeur(base, memoire, base_de_donnees)).
   // Si la section a ete modifiee sur un autre appareil depuis le chargement, on fusionne au lieu
@@ -35088,7 +35093,7 @@ async function _lxCfgEcrireSectionsUneFois(valeurs){
   });
   var w = await _lxCfgEcrire({config_json:cfg}, lu.version); // 2026-11-05 (6.8.10, audit D10) : objet JSON
   if(w.conflit){ verConflit=lu.version; continue; }
-  if(!w.ok){ _lxCfgErreur("Enregistrement echoue : "+(w.error||"erreur"), w.code||null); return false; }
+  if(!w.ok){ _lxCfgErreurSec(valeurs,"Enregistrement echoue : "+(w.error||"erreur"), w.code||null); return false; }
   if(w.version!==null) window._lxCfgVersion=w.version;
   // Ecriture confirmee : references mises a jour seulement maintenant
   Object.keys(aEcrire).forEach(function(k){
@@ -35101,7 +35106,7 @@ async function _lxCfgEcrireSectionsUneFois(valeurs){
   if(aRafraichir.length) _lxApresRafraichissementMemoire();
   return true;
   }
-  _lxCfgErreur("Configuration modifiee en meme temps sur un autre appareil - modification non enregistree, reessayez", "conflit de version x"+LX_CFG_ESSAIS);
+  _lxCfgErreurSec(valeurs,"Configuration modifiee en meme temps sur un autre appareil - modification non enregistree, reessayez", "conflit de version x"+LX_CFG_ESSAIS);
   return false;
 }
 
@@ -41020,20 +41025,23 @@ async function _lxSaveCaisseDataImpl(){
       var _base = window._lxCaisseBase;
       try{ _lxCoffreRecalc(window.CAISSE_DATA); }catch(_eRc0){}
       if(_db && _base && typeof _base==="object"){
-        var _fus = _lxCaisseFusion(_base, window.CAISSE_DATA, _db), _cd = window.CAISSE_DATA; if(window._lxFondSaisi) _fus.fond=_cd.fond;
+        var _fus = _lxCaisseFusion(_base, window.CAISSE_DATA, _db), _cd = window.CAISSE_DATA;
+        // renvoi : si le fond en base a changé depuis la saisie et n'est aucune des valeurs envoyées d'ici, il vient d'un autre appareil : plus récent, il est gardé
+        if(window._lxFondSaisi){ if(!window._lxFondNouveau && _db.fond!==undefined && _db.fond!==_base.fond && _db.fond!==_cd.fond && (window._lxFondEnvoyes||[]).indexOf(_db.fond)<0){ _fus.fond=_db.fond; window._lxFondSaisi=false; if(typeof toast==="function") toast("Fond de caisse modifi\u00e9 entre-temps sur un autre appareil : "+lxEurEcran(_db.fond)+" conserv\u00e9","warning"); } else _fus.fond=_cd.fond; }
         Object.keys(_fus).forEach(function(k){ _cd[k] = _fus[k]; }); // même objet (des références CD = CAISSE_DATA sont gardées ailleurs)
       }
       // 04/11/2026 (contre-audit I1) : la mémoire contient désormais l'état de la base + les changements de ce poste ;
       // la référence devient donc l'état de la base lu ici (sinon, si l'écriture échoue, un nouvel essai recompterait les ajouts de l'autre poste).
       if(_db){ try{ window._lxCaisseBase = JSON.parse(JSON.stringify(_db)); }catch(_eB0){} }
     }catch(_eFu){ console.warn("[caisse] fusion", _eFu); }
+    window._lxFondNouveau=false;
     var v = { caisse_data: JSON.parse(JSON.stringify(window.CAISSE_DATA)) };
     if(typeof window.CAISSE_DATA.fond !== "undefined") v.fond_caisse = window.CAISSE_DATA.fond;
     window._lxCaisseEcrit = null;
     var ok = await lxCfgEcrireSections(v);
     // 04/11/2026 (vérif. 833b957) : référence = ce qui a été ÉCRIT (pas la mémoire, qui a pu changer pendant l'écriture)
     // (vérif. 8fd2998) : si l'écriture a dû fusionner après un conflit de version, c'est la valeur fusionnée qui a été écrite
-    if(ok && window.CAISSE_DATA.fond===v.caisse_data.fond) window._lxFondSaisi=false;
+    if(ok && window.CAISSE_DATA.fond===v.caisse_data.fond){ window._lxFondSaisi=false; window._lxFondEnvoyes=[]; }
     if(ok){ try{ window._lxCaisseBase = JSON.parse(JSON.stringify(window._lxCaisseEcrit || v.caisse_data)); }catch(_eB){} }
     return ok ? {ok:true} : {ok:false,error:"enregistrement de la configuration impossible"};
   }catch(e){ return {ok:false,error:(e&&e.message)||"erreur"}; }
@@ -41041,8 +41049,8 @@ async function _lxSaveCaisseDataImpl(){
 var _lxCaisseRenvoiT=null;
 // 7.0.20 : renvoi automatique d'une saisie de caisse non enregistrée : toutes les 15 s (cinq fois), puis chaque minute tant que
 // l'application reste ouverte, et dès le retour de la connexion. Les identifiants des mouvements empêchent tout doublon.
-function _lxCaisseRenvoi(n){ if(_lxCaisseRenvoiT) clearTimeout(_lxCaisseRenvoiT); window._lxCaisseARenvoyer=true; _lxCaisseRenvoiT=setTimeout(function(){ _lxCaisseRenvoiT=null; saveCaisseData().then(function(r){ if(!r||!r.ok) _lxCaisseRenvoi(n+1); else { window._lxCaisseARenvoyer=false; if(typeof toast==="function") toast("Saisie de caisse enregistr\u00e9e","success"); } }, function(){ _lxCaisseRenvoi(n+1); }); }, n<=5?15000:60000); }
-try{ window.addEventListener("online", function(){ if(window._lxCaisseARenvoyer) _lxCaisseRenvoi(1); }); }catch(_eOn){}
+function _lxCaisseRenvoi(n, ms){ if(_lxCaisseRenvoiT) clearTimeout(_lxCaisseRenvoiT); window._lxCaisseARenvoyer=true; _lxCaisseRenvoiT=setTimeout(function(){ _lxCaisseRenvoiT=null; saveCaisseData().then(function(r){ if(!r||!r.ok) _lxCaisseRenvoi(n+1); else { window._lxCaisseARenvoyer=false; if(typeof toast==="function") toast("Saisie de caisse enregistr\u00e9e","success"); } }, function(){ _lxCaisseRenvoi(n+1); }); }, ms||(n<=5?15000:60000)); }
+try{ window.addEventListener("online", function(){ if(window._lxCaisseARenvoyer && _lxCaisseRenvoiT && !window._lxCaisseRetourT){ window._lxCaisseRetourT=setTimeout(function(){ window._lxCaisseRetourT=null; if(_lxCaisseRenvoiT) _lxCaisseRenvoi(1, 1); }, 2000); } }); }catch(_eOn){}
 // m3 : ne jamais remplacer une fenêtre en cours de saisie par un message ; m4 : signaler l'attente après 5 s
 function _lxCaisseDire(msg){ var m=document.getElementById("modal"); if(m && m.querySelector && m.querySelector("input,textarea,select") && typeof toast==="function"){ toast(msg.replace(/\n+/g," "),"error"); return; } if(typeof showAlert==="function") showAlert(msg,"warning"); else if(typeof toast==="function") toast("Enregistrement caisse echoue","error"); }
 function _lxCaisseSaveEtAlerte(libelle){
