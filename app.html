@@ -17969,10 +17969,10 @@ var LXBD=(function(){
       net=["or","soldes","pres"].indexOf(f[0])>=0; // texte clair sur fond vif ou clair : textes sans transparence, ombre plus nette, cases du décompte plus foncées
       v={fond:f[3],tx:f[4],ac:f[5],sur:c?f[5]:hexa(petitTitre(rvb(f[5]),rvb(f[4]),(f[3].match(/#[0-9a-f]{6}\b/gi)||[]).map(rvb))),surac:f[6],bord:"rgba(0,0,0,.15)",omb:net?"0 1px 2px rgba(0,0,0,.55),0 0 10px rgba(0,0,0,.45)":(c?"0 1px 6px rgba(0,0,0,.35)":"none"),"case":c?"rgba(255,255,255,.4)":"rgba(0,0,0,.25)",casef:net?"rgba(0,0,0,.32)":c?"rgba(0,0,0,.18)":"rgba(255,255,255,.35)"};
     }
-    v.net=net; return v;
+    v.net=net||["ete","lagon","valentin"].indexOf(f[0])>=0; return v; // ces trois fonds : mêmes couleurs et même ombre, mais petits textes sans transparence
   }
   // ---- dates (heure de Paris, quel que soit l'appareil) ----
-  function dateOk(s){ var m=/^(20\d\d)-(\d\d)-(\d\d)$/.exec(String(s==null?"":s)); if(!m) return ""; var d=new Date(Date.UTC(+m[1],+m[2]-1,+m[3])); return (d.getUTCMonth()===+m[2]-1&&d.getUTCDate()===+m[3])?m[0]:""; }
+  function dateOk(s){ var m=typeof s==="string"?/^(20\d\d)-(\d\d)-(\d\d)$/.exec(s):null; if(!m) return ""; var d=new Date(Date.UTC(+m[1],+m[2]-1,+m[3])); return (d.getUTCMonth()===+m[2]-1&&d.getUTCDate()===+m[3])?m[0]:""; }
   function decalage(ms){
     try{ var o={}; new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).formatToParts(new Date(ms)).forEach(function(x){ o[x.type]=x.value; });
       var w=Date.UTC(+o.year,+o.month-1,+o.day,+o.hour%24,+o.minute,+o.second), dd=Math.round((w-Math.floor(ms/1000)*1000)/60000); if(dd===60||dd===120) return dd; }catch(_e){}
@@ -18002,7 +18002,7 @@ var LXBD=(function(){
     if(!n.actif||!n.titre||n.illisible) return r;
     r.code=(r.fin!==null&&t>=r.fin)?"termine":(r.debut!==null&&t<r.debut)?"programme":"enligne"; return r;
   }
-  function tel(s){ s=String(s||""); var c=s.replace(/[^0-9+]/g,""); if(!/^\+?\d{6,15}$/.test(c)) return null; return {lien:"tel:"+c,texte:/^0\d{9}$/.test(c)?c.replace(/(\d\d)(?=\d)/g,"$1 "):propre(s,24)}; }
+  function tel(s){ s=String(s||"").replace(/^(\s*(?:\+|00)\s*\d{1,3}[\s.]*)\(0\)/,"$1"); var c=s.replace(/[^0-9+]/g,""); if(!/^\+?\d{6,15}$/.test(c)) return null; return {lien:"tel:"+c,texte:/^0\d{9}$/.test(c)?c.replace(/(\d\d)(?=\d)/g,"$1 "):propre(s,24)}; }
   // ---- rendu ----
   function el(nom, cls, texte){ var e=document.createElement(nom); if(cls) e.className=cls; if(texte!==undefined) e.textContent=texte; return e; }
   function poserCss(){ if(document.getElementById("lxbdCss")) return; var s=el("style"); s.id="lxbdCss"; s.textContent=CSS; document.head.appendChild(s); }
@@ -18439,6 +18439,8 @@ async function _lxSiteEcrire(data0){
       }
       ecrits=Object.keys(data).filter(function(k){ return k!=="salon_id" && k!=="updated_at"; });
     }
+    // 7.0.21 : bandeau refusé par la base (colonne inconnue de l'accès aux données) : les autres réglages sont enregistrés sans lui
+    if(u.error && /bandeau/.test(String(u.error.message||"")) && Object.prototype.hasOwnProperty.call(data0,"bandeau")){ delete data0.bandeau; try{ window.SITE_CONFIG.bandeauDispo=false; }catch(_eB2){} essai--; continue; }
     console.log("[SITE CONFIG]",u.error?u.error.message:"Saved OK");
     if(u.error) throw new Error(u.error.message||"ecriture refusee");
     if(repris.horaires_salon){ try{ H=repris.horaires_salon; if(base) base.horaires_salon=lxJsonCanon(repris.horaires_salon); }catch(_e){} }
@@ -18476,6 +18478,7 @@ function loadSiteConfig(opts){
         // 2026-10-14 : objet en memoire AVANT remplacement (contient les modifications faites pendant
         // le rechargement) : saveSiteConfig le reapplique au lieu d'une copie perimee.
         window._lxSiteAvantChargement = window.SITE_CONFIG || null;
+        try{ lxJsonCanon(d.bandeau); }catch(_eB){ delete d.bandeau; } // 7.0.21 : bandeau illisible (imbrication sans fin) : traité comme absent, les autres réglages restent comparés et protégés
         window.SITE_CONFIG={
           siteActif:d.site_actif,reservationActive:d.reservation_active,boutiqueActive:d.boutique_active,
           acompteObligatoire:d.acompte_obligatoire,acompteMontant:Number(d.acompte_montant),acompteType:d.acompte_type,

@@ -171,7 +171,9 @@ html{overflow-x:hidden;overflow-x:clip}
 .error-page h2{font-family:var(--f1);color:var(--gold);font-size:28px}
 
 /* HEADER — desktop : logo gauche / menu droite ; mobile : logo centré + menu en dessous */
-.header{padding:20px 24px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(200,168,78,.1);position:sticky;top:0;background:rgba(10,10,10,.95);background:color-mix(in srgb,var(--bg) 95%,transparent);backdrop-filter:blur(12px);z-index:50} /* 7.0.21 : fond de l'en-tête pris dans le thème (thème clair : liens illisibles sur fond noir) ; thème Sombre et Or : identique */
+.header{padding:20px 24px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(200,168,78,.1);position:sticky;top:0;background:rgba(10,10,10,.95);backdrop-filter:blur(12px);z-index:50}
+/* 7.0.21 : fond de l'en-tête pris dans le thème (thème clair : liens illisibles sur fond noir). Sous @supports : avec var(), un navigateur sans color-mix() accepterait la règle puis rendrait l'en-tête transparent */
+@supports (background:color-mix(in srgb,red 50%,blue)){.header{background:color-mix(in srgb,var(--bg) 95%,transparent)}}
 .h-logo{display:flex;align-items:center;gap:12px}
 .h-logo img{height:44px;border-radius:10px}
 .h-name{font-family:var(--f1);font-size:18px;font-weight:700;color:var(--gold)}
@@ -1295,10 +1297,10 @@ var LXBD=(function(){
       net=["or","soldes","pres"].indexOf(f[0])>=0; // texte clair sur fond vif ou clair : textes sans transparence, ombre plus nette, cases du décompte plus foncées
       v={fond:f[3],tx:f[4],ac:f[5],sur:c?f[5]:hexa(petitTitre(rvb(f[5]),rvb(f[4]),(f[3].match(/#[0-9a-f]{6}\b/gi)||[]).map(rvb))),surac:f[6],bord:"rgba(0,0,0,.15)",omb:net?"0 1px 2px rgba(0,0,0,.55),0 0 10px rgba(0,0,0,.45)":(c?"0 1px 6px rgba(0,0,0,.35)":"none"),"case":c?"rgba(255,255,255,.4)":"rgba(0,0,0,.25)",casef:net?"rgba(0,0,0,.32)":c?"rgba(0,0,0,.18)":"rgba(255,255,255,.35)"};
     }
-    v.net=net; return v;
+    v.net=net||["ete","lagon","valentin"].indexOf(f[0])>=0; return v; // ces trois fonds : mêmes couleurs et même ombre, mais petits textes sans transparence
   }
   // ---- dates (heure de Paris, quel que soit l'appareil) ----
-  function dateOk(s){ var m=/^(20\d\d)-(\d\d)-(\d\d)$/.exec(String(s==null?"":s)); if(!m) return ""; var d=new Date(Date.UTC(+m[1],+m[2]-1,+m[3])); return (d.getUTCMonth()===+m[2]-1&&d.getUTCDate()===+m[3])?m[0]:""; }
+  function dateOk(s){ var m=typeof s==="string"?/^(20\d\d)-(\d\d)-(\d\d)$/.exec(s):null; if(!m) return ""; var d=new Date(Date.UTC(+m[1],+m[2]-1,+m[3])); return (d.getUTCMonth()===+m[2]-1&&d.getUTCDate()===+m[3])?m[0]:""; }
   function decalage(ms){
     try{ var o={}; new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).formatToParts(new Date(ms)).forEach(function(x){ o[x.type]=x.value; });
       var w=Date.UTC(+o.year,+o.month-1,+o.day,+o.hour%24,+o.minute,+o.second), dd=Math.round((w-Math.floor(ms/1000)*1000)/60000); if(dd===60||dd===120) return dd; }catch(_e){}
@@ -1328,7 +1330,7 @@ var LXBD=(function(){
     if(!n.actif||!n.titre||n.illisible) return r;
     r.code=(r.fin!==null&&t>=r.fin)?"termine":(r.debut!==null&&t<r.debut)?"programme":"enligne"; return r;
   }
-  function tel(s){ s=String(s||""); var c=s.replace(/[^0-9+]/g,""); if(!/^\+?\d{6,15}$/.test(c)) return null; return {lien:"tel:"+c,texte:/^0\d{9}$/.test(c)?c.replace(/(\d\d)(?=\d)/g,"$1 "):propre(s,24)}; }
+  function tel(s){ s=String(s||"").replace(/^(\s*(?:\+|00)\s*\d{1,3}[\s.]*)\(0\)/,"$1"); var c=s.replace(/[^0-9+]/g,""); if(!/^\+?\d{6,15}$/.test(c)) return null; return {lien:"tel:"+c,texte:/^0\d{9}$/.test(c)?c.replace(/(\d\d)(?=\d)/g,"$1 "):propre(s,24)}; }
   // ---- rendu ----
   function el(nom, cls, texte){ var e=document.createElement(nom); if(cls) e.className=cls; if(texte!==undefined) e.textContent=texte; return e; }
   function poserCss(){ if(document.getElementById("lxbdCss")) return; var s=el("style"); s.id="lxbdCss"; s.textContent=CSS; document.head.appendChild(s); }
@@ -1416,7 +1418,6 @@ function lxBandeauPublic(){
     var cs=getComputedStyle(document.documentElement), v=function(k){ return cs.getPropertyValue(k).trim(); };
     var o={page:{ac:v("--gold"),bg:v("--bg"),bg3:v("--bg3"),tx:v("--text")},resa:SITE_CFG.resa===true,tel:SALON.tel,reserver:function(){
       goToBooking(); // même action que « Prendre rendez-vous »
-      var bk=document.getElementById("page-booking"); if(bk&&bk.classList.contains("active")) document.getElementById("root").scrollIntoView();
     }};
     var b=LXBD.rendre(n,o); hote.appendChild(b); _lxBandeau.stop=LXBD.animer(b,n,o);
     if(e.fin===null) return;
@@ -1428,7 +1429,11 @@ function lxBandeauPublic(){
   }catch(err){ console.warn("[bandeau]",err&&err.message); }
 }
 // retour sur la page (téléphone en veille, onglet rouvert) : dates et décompte remis à l'heure
-document.addEventListener("visibilitychange",function(){ if(!document.hidden&&SITE_CFG&&SITE_CFG.bandeau&&document.getElementById("page-accueil")) lxBandeauPublic(); });
+document.addEventListener("visibilitychange",function(){ if(document.hidden||!SITE_CFG||!SITE_CFG.bandeau||!document.getElementById("page-accueil")) return;
+  try{ if(document.querySelector("#lxBandeau .lxbd")&&LXBD.etat(LXBD.lire(SITE_CFG.bandeau),Date.now()).code==="enligne") return; }catch(_e){} // toujours en ligne : rien à redessiner (place du clavier gardée), le décompte se remet seul à l'heure
+  lxBandeauPublic(); });
+// réservation ouverte depuis la page : le formulaire en haut de l'écran, pas le bandeau (sans bandeau : aucun effet)
+function lxBandeauPasser(){ var h=document.getElementById("lxBandeau"), bk=document.getElementById("page-booking"); if(h&&h.offsetHeight&&bk&&bk.classList.contains("active")) document.getElementById("root").scrollIntoView(); }
 async function loadSalon(){
   try{
     // 1. Salon info — via salons_public view (anon-safe, exclut user_id/billing/stripe_customer_id/sms_credits/documents/etc)
@@ -2801,7 +2806,7 @@ function showPage(id){
   document.querySelectorAll('.h-links a').forEach(function(a){a.classList.remove('active');});
   if(typeof event!=='undefined'&&event&&event.target&&event.target.classList)event.target.classList.add('active');
   window.scrollTo(0,0);
-  if(id==='booking'){if(!CLIENT){showAuthModal('login');return;}renderBookingStep1();}
+  if(id==='booking'){if(!CLIENT){showAuthModal('login');return;}renderBookingStep1();lxBandeauPasser();}
   if(id==='accueil'){setTimeout(initSalonMiniMap,150);}
   if(id==='tarifs'){setTimeout(initTarifsScrollSpy,100);}
 }
@@ -2838,6 +2843,7 @@ function goToBooking(){
   var bk=document.getElementById('page-booking');if(bk)bk.classList.add('active');
   window.scrollTo(0,0);
   renderBookingStep1();
+  lxBandeauPasser(); // 7.0.21
 }
 
 function goToBookingWithService(svcId){
@@ -2854,6 +2860,7 @@ function goToBookingWithService(svcId){
   window.scrollTo(0,0);
   // Pré-cocher le service via toggleService (ajoute à items[])
   if(typeof toggleService==='function'){toggleService(svcId);} else {renderBookingStep1();}
+  lxBandeauPasser(); // 7.0.21
 }
 
 // === Sticky chips Tarifs : highlight la chip active selon scroll ===
