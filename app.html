@@ -17886,6 +17886,347 @@ function toggleProdOnline(prodId,on){
   else{SC.produitsEnLigne=SC.produitsEnLigne.filter(function(id){return id!==prodId;});}
   saveSiteConfig();
 }
+// === BANDEAU D'ANNONCE (7.0.21) : DÉBUT DU CODE COMMUN ===
+// Ce bloc est IDENTIQUE dans app.html (aperçu des réglages) et site.html (page publique) : toute modification se fait dans les deux.
+// Aucun texte de l'établissement n'est transformé en HTML : textes posés par textContent, fond et bouton pris dans une liste fermée.
+var LXBD=(function(){
+  "use strict";
+  // Fonds : clé, nom, période, dégradé, texte, accent, texte du bouton, effet. « page » = couleurs de la page de l'établissement.
+  var FONDS=[
+    ["page","Couleurs de ma page","Toute l'année","","","","","eclats"],
+    ["or","Or scintillant","Toute l'année","linear-gradient(135deg,#3a2c0a,#8a6a1c 45%,#d9b95a 70%,#6b5114)","#fff8e6","#fff1c2","#3a2c0a","eclats"],
+    ["velours","Velours noir","Toute l'année","radial-gradient(ellipse at 30% 0%,#2a2622,#0a0a0a 70%)","#f5f0e8","#c8a84e","#0a0a0a","eclats"],
+    ["nacre","Nacre","Toute l'année","linear-gradient(120deg,#fdfbf7,#f1e9ef 40%,#e6eef3 70%,#fbf6ee)","#2a2530","#8a6a8f","#ffffff","bulles"],
+    ["poudre","Rose poudré","Toute l'année","linear-gradient(135deg,#f9dfe5,#f2c4cf 55%,#e9b3c2)","#4a1f2d","#a83060","#ffffff","bulles"],
+    ["marbre","Marbre","Toute l'année","linear-gradient(115deg,#f4f2ee 0%,#e4e0d8 22%,#f7f5f1 40%,#d9d4ca 58%,#f1eee8 78%,#e6e2da)","#25221d","#8a6f2a","#ffffff","aucun"],
+    ["aurore","Aurore","Toute l'année","linear-gradient(120deg,#1b1340,#4a2a7a 35%,#1f6f8a 70%,#123a4a)","#f2efff","#9fe8e0","#10202a","lueurs"],
+    ["anniv","Anniversaire","Toute l'année","linear-gradient(135deg,#2a1440,#6a2a7a 55%,#b03a7a)","#fff5fb","#ffd86b","#3a1440","confettis"],
+    ["neige","Neige","Hiver et fêtes","linear-gradient(180deg,#0f2238,#1f3f62 60%,#3a6288)","#f3f8ff","#cfe6ff","#0f2238","neige"],
+    ["noel","Noël","Hiver et fêtes","linear-gradient(135deg,#5a0a12,#9a1420 50%,#6a0c16)","#fff6ea","#f0cf7a","#5a0a12","lueurs"],
+    ["sapin","Sapin et or","Hiver et fêtes","linear-gradient(135deg,#0c2a1e,#14503a 55%,#0c3324)","#f4fbf3","#e6c76a","#0c2a1e","neige"],
+    ["an","Nouvel an","Hiver et fêtes","linear-gradient(135deg,#0a0a14,#1a1a2e 55%,#2a2340)","#fdf8ea","#e8c860","#0a0a14","confettis"],
+    ["soldes","Soldes","Hiver et fêtes","linear-gradient(90deg,#8e000a,#e0101e 30%,#e0101e 70%,#8e000a)","#ffffff","#ffffff","#b0000c","aucun"],
+    ["valentin","Saint-Valentin","Hiver et fêtes","linear-gradient(135deg,#5a0f2a,#b0204e 55%,#e0507a)","#fff3f6","#ffd3de","#5a0f2a","coeurs"],
+    ["printemps","Pétales","Printemps","linear-gradient(135deg,#fde9ef,#f9d3df 50%,#eef3dc)","#3f2530","#b03a6a","#ffffff","petales"],
+    ["meres","Fête des mères","Printemps","linear-gradient(135deg,#f7d9e6,#eab6d0 55%,#d99ac0)","#45172e","#8a1f55","#ffffff","coeurs"],
+    ["jardin","Jardin","Printemps","linear-gradient(135deg,#e8f3dc,#cfe6c2 55%,#b6d8ac)","#1f3a22","#2e7d32","#ffffff","petales"],
+    ["paques","Pâques","Printemps","linear-gradient(135deg,#fdf3cf,#f6e2f0 50%,#d8ecf6)","#3a3140","#8a5fa8","#ffffff","bulles"],
+    ["ete","Soleil","Été","linear-gradient(135deg,#ffb347,#ff7e5f 55%,#e8506a)","#fffaf0","#fff1b8","#8a2a1a","lueurs"],
+    ["lagon","Lagon","Été","linear-gradient(180deg,#0f7f9a,#18a8b8 55%,#6fd6cf)","#f2feff","#fff3c2","#0a4a5a","bulles"],
+    ["pres","Peau dorée","Été","linear-gradient(135deg,#6a3a1a,#b06a2a 55%,#e0a050)","#fff6e8","#ffe2a0","#5a2f14","eclats"],
+    ["automne","Feuilles","Automne","linear-gradient(135deg,#3a1c0a,#8a3f12 55%,#c46a1a)","#fff4e6","#ffcf8a","#3a1c0a","feuilles"],
+    ["halloween","Halloween","Automne","linear-gradient(135deg,#120a1c,#2a1240 55%,#5a2a0a)","#fff1dc","#ff9a2a","#1a0a24","lueurs"],
+    ["vendredi","Vendredi noir","Automne","linear-gradient(135deg,#000,#141414 60%,#2a2a2a)","#ffffff","#ffd400","#000000","eclats"]
+  ];
+  var PERIODES=["Toute l'année","Hiver et fêtes","Printemps","Été","Automne"];
+  var BOUTONS=["aucun","reserver","appeler"], MAX={sur:30,titre:60,texte:140};
+  var MOIS=["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
+  var CSS=".lxbd,.lxbd *{box-sizing:border-box}"
+    +".lxbd{position:relative;z-index:1;overflow:hidden;background:var(--bd-fond);color:var(--bd-tx);border-bottom:1px solid var(--bd-bord);font-family:Inter,Nunito,-apple-system,'Segoe UI',Roboto,sans-serif;line-height:1.5;text-align:left}"
+    +".lxbd canvas{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none}"
+    +".lxbd-in{position:relative;z-index:1;max-width:980px;margin:0 auto;padding:20px 16px 18px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:14px;text-align:center}"
+    +".lxbd-g{min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:break-word}"
+    +".lxbd-sur{font-size:11px;letter-spacing:.26em;text-transform:uppercase;color:var(--bd-sur);font-weight:600}"
+    +".lxbd-tit{font-family:Georgia,'Playfair Display',serif;font-weight:400;font-size:22px;line-height:1.2;margin:4px 0 5px;text-shadow:var(--bd-omb)}"
+    +".lxbd-txt{font-size:14px;opacity:.92;text-shadow:var(--bd-omb)}"
+    +".lxbd-dat{font-size:12.5px;opacity:.75;margin-top:5px}"
+    +".lxbd-mil{display:flex;flex-direction:column;align-items:center;gap:6px;flex:none}"
+    +".lxbd-lib{font-size:10px;letter-spacing:.2em;text-transform:uppercase;opacity:.8}"
+    +".lxbd-cpt{display:flex;gap:7px;flex:none}"
+    +".lxbd-c{min-width:60px;padding:8px 6px 6px;border:1px solid var(--bd-case);border-radius:10px;background:var(--bd-casef);text-align:center;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}"
+    +".lxbd-c b{display:block;font-family:Georgia,serif;font-size:25px;font-weight:500;line-height:1;font-variant-numeric:tabular-nums;color:inherit}"
+    +".lxbd-c span{font-size:9px;letter-spacing:.18em;text-transform:uppercase;opacity:.75}"
+    +".lxbd-cta{display:block;flex:none;width:100%;margin:0;border:0;background:var(--bd-ac);color:var(--bd-surac);font-family:inherit;font-weight:700;font-size:12.5px;line-height:1.5;letter-spacing:.08em;text-transform:uppercase;text-align:center;text-decoration:none;padding:13px 24px;border-radius:999px;white-space:nowrap;box-shadow:0 4px 16px rgba(0,0,0,.25);cursor:pointer}"
+    +".lxbd-cta:focus-visible{outline:2px solid var(--bd-tx);outline-offset:3px}"
+    +".lxbd-net .lxbd-txt,.lxbd-net .lxbd-dat,.lxbd-net .lxbd-lib,.lxbd-net .lxbd-c span{opacity:1}"
+    +".lxbd-net .lxbd-g,.lxbd-net .lxbd-mil{text-shadow:var(--bd-omb)}"
+    +"@media(min-width:700px){.lxbd:not(.lxbd-tel) .lxbd-in{flex-direction:row;text-align:left;padding:22px 24px;gap:16px 28px}"
+    +".lxbd:not(.lxbd-tel) .lxbd-tit{font-size:24px}.lxbd:not(.lxbd-tel) .lxbd-txt{font-size:15px}.lxbd:not(.lxbd-tel) .lxbd-cta{width:auto}"
+    +".lxbd:not(.lxbd-tel) .lxbd-c{min-width:48px}.lxbd:not(.lxbd-tel) .lxbd-c b{font-size:21px}}"
+    +"@media(min-width:1000px){.lxbd:not(.lxbd-tel) .lxbd-tit{font-size:27px}.lxbd:not(.lxbd-tel) .lxbd-c{min-width:56px}.lxbd:not(.lxbd-tel) .lxbd-c b{font-size:25px}}";
+
+  function fond(cle){ for(var i=0;i<FONDS.length;i++) if(FONDS[i][0]===cle) return FONDS[i]; return FONDS[0]; }
+  // ---- couleurs ----
+  function rvb(h){ h=String(h||"").trim(); if(/^#[0-9a-f]{3}$/i.test(h)) h="#"+h[1]+h[1]+h[2]+h[2]+h[3]+h[3]; if(!/^#[0-9a-f]{6}$/i.test(h)) return null; var n=parseInt(h.slice(1),16); return [n>>16,(n>>8)&255,n&255]; }
+  function hexa(c){ return "#"+c.map(function(v){ v=Math.max(0,Math.min(255,Math.round(v))); return (v<16?"0":"")+v.toString(16); }).join(""); }
+  function clair(c){ return (c[0]*299+c[1]*587+c[2]*114)/1000>150; }
+  function lumi(c){ var f=c.map(function(v){ v/=255; return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4); }); return .2126*f[0]+.7152*f[1]+.0722*f[2]; }
+  function contraste(a,b){ a=lumi(a); b=lumi(b); return (Math.max(a,b)+.05)/(Math.min(a,b)+.05); }
+  // Petit titre : la couleur d'accent, rapprochée de celle du texte juste ce qu'il faut pour rester lisible (4,5) sur chaque couleur du fond
+  function petitTitre(ac, tx, fonds){ var s=ac, k=0, bas=function(){ return Math.min.apply(null,fonds.map(function(f){ return contraste(s,f); })); }; while(k<1&&bas()<4.5){ k+=.05; s=ac.map(function(x,i){ return x+(tx[i]-x)*k; }); } return s; }
+  // Variables de couleur du bandeau. page = {ac,bg,bg3,tx} : couleurs RÉELLES de la page, utilisées seulement par le fond « page ».
+  function couleurs(cle, page){
+    var f=fond(cle), v={}, net=false;
+    if(f[0]==="page"){
+      page=page||{};
+      var ac=rvb(page.ac)||[200,168,78], bg=rvb(page.bg)||[10,10,10], bg3=rvb(page.bg3)||[26,26,30], tx=rvb(page.tx)||[245,240,232], sombre=!clair(bg);
+      var noir=[10,10,10], blanc=[255,255,255], surac=clair(ac)?noir:blanc;
+      if(contraste(surac,ac)<4.5) surac=contraste(noir,ac)>contraste(blanc,ac)?noir:blanc;
+      var sur=petitTitre(ac,tx,[bg,bg3]);
+      v={fond:"linear-gradient(180deg,"+hexa(bg3)+","+hexa(bg)+")",tx:hexa(tx),ac:hexa(ac),sur:hexa(sur),surac:hexa(surac),bord:hexa(ac)+"55",omb:"none","case":hexa(ac)+"66",casef:sombre?"rgba(255,255,255,.04)":"rgba(0,0,0,.03)"};
+    } else {
+      var c=clair(rvb(f[4]));
+      net=["or","soldes","ete","lagon","pres"].indexOf(f[0])>=0; // texte clair sur fond vif ou clair : textes sans transparence, ombre plus nette, cases du décompte plus foncées
+      v={fond:f[3],tx:f[4],ac:f[5],sur:c?f[5]:hexa(petitTitre(rvb(f[5]),rvb(f[4]),(f[3].match(/#[0-9a-f]{6}\b/gi)||[]).map(rvb))),surac:f[6],bord:"rgba(0,0,0,.15)",omb:net?"0 1px 2px rgba(0,0,0,.55),0 0 10px rgba(0,0,0,.45)":(c?"0 1px 6px rgba(0,0,0,.35)":"none"),"case":c?"rgba(255,255,255,.4)":"rgba(0,0,0,.25)",casef:net?"rgba(0,0,0,.32)":c?"rgba(0,0,0,.18)":"rgba(255,255,255,.35)"};
+    }
+    v.net=net; return v;
+  }
+  // ---- dates (heure de Paris, quel que soit l'appareil) ----
+  function dateOk(s){ var m=/^(20\d\d)-(\d\d)-(\d\d)$/.exec(String(s==null?"":s)); if(!m) return ""; var d=new Date(Date.UTC(+m[1],+m[2]-1,+m[3])); return (d.getUTCMonth()===+m[2]-1&&d.getUTCDate()===+m[3])?m[0]:""; }
+  function decalage(ms){
+    try{ var o={}; new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).formatToParts(new Date(ms)).forEach(function(x){ o[x.type]=x.value; });
+      var w=Date.UTC(+o.year,+o.month-1,+o.day,+o.hour%24,+o.minute,+o.second), dd=Math.round((w-Math.floor(ms/1000)*1000)/60000); if(dd===60||dd===120) return dd; }catch(_e){}
+    var y=new Date(ms).getUTCFullYear(), dim=function(m){ var t=Date.UTC(y,m+1,0,1); return t-new Date(t).getUTCDay()*86400000; }; return (ms>=dim(2)&&ms<dim(9))?120:60; // règle européenne
+  }
+  // instant où commence, à Paris, le jour « ymd » décalé de n jours (le changement d'heure a toujours lieu après minuit)
+  function minuit(ymd, n){ var w=Date.UTC(+ymd.slice(0,4),+ymd.slice(5,7)-1,+ymd.slice(8,10)+(n||0)); return w-decalage(w-7200000)*60000; }
+  function enLettres(ymd){ var j=+ymd.slice(8,10); return (j===1?"1er":j)+" "+MOIS[+ymd.slice(5,7)-1]; }
+  function enChiffres(ymd){ return ymd.slice(8,10)+"/"+ymd.slice(5,7)+"/"+ymd.slice(0,4); }
+  // ---- lecture contrôlée ----
+  function propre(s, max){
+    if(typeof s!=="string") return "";
+    return Array.from(s.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]+/g," ")).filter(function(c){ return !(c.length===1&&c>="\ud800"&&c<="\udfff"); }).slice(0,max).join("").trim();
+  }
+  // Valeur absente, mal formée ou inconnue : jamais d'erreur. Renvoie null si ce n'est pas un objet.
+  function lire(b){
+    if(!b || typeof b!=="object" || Array.isArray(b)) return null;
+    var d=dateOk(b.debut), f=dateOk(b.fin), vide=function(x){ return x===null||x===undefined||x===""; };
+    return {actif:b.actif===true,sur:propre(b.sur,MAX.sur),titre:propre(b.titre,MAX.titre),texte:propre(b.texte,MAX.texte),debut:d||null,fin:f||null,
+      decompte:b.decompte===true,bouton:BOUTONS.indexOf(b.bouton)>=0?b.bouton:"aucun",fond:fond(b.fond)[0],effet:b.effet!==false,
+      illisible:(!vide(b.debut)&&!d)||(!vide(b.fin)&&!f)}; // date illisible : le bandeau n'est pas affiché, plutôt qu'affiché sans limite
+  }
+  // État à un instant : "masque", "programme", "enligne" ou "termine" ; debut et fin = instants (fin = lendemain 0 h à Paris)
+  function etat(n, t){
+    var r={code:"masque",debut:null,fin:null}; if(!n) return r;
+    if(n.debut) r.debut=minuit(n.debut,0); if(n.fin) r.fin=minuit(n.fin,1);
+    if(!n.actif||!n.titre||n.illisible) return r;
+    r.code=(r.fin!==null&&t>=r.fin)?"termine":(r.debut!==null&&t<r.debut)?"programme":"enligne"; return r;
+  }
+  function tel(s){ s=String(s||""); var c=s.replace(/[^0-9+]/g,""); if(!/^\+?\d{6,15}$/.test(c)) return null; return {lien:"tel:"+c,texte:/^0\d{9}$/.test(c)?c.replace(/(\d\d)(?=\d)/g,"$1 "):propre(s,24)}; }
+  // ---- rendu ----
+  function el(nom, cls, texte){ var e=document.createElement(nom); if(cls) e.className=cls; if(texte!==undefined) e.textContent=texte; return e; }
+  function poserCss(){ if(document.getElementById("lxbdCss")) return; var s=el("style"); s.id="lxbdCss"; s.textContent=CSS; document.head.appendChild(s); }
+  function temps(boite, reste){ var r=Math.max(0,Math.ceil(reste/1000)), d=function(x){ return x<10?"0"+x:""+x; }, v={j:d(Math.floor(r/86400)),h:d(Math.floor(r%86400/3600)),m:d(Math.floor(r%3600/60)),s:d(r%60)};
+    boite.querySelectorAll("[data-u]").forEach(function(e){ var x=v[e.getAttribute("data-u")]; if(e.textContent!==x) e.textContent=x; }); }
+  // o = {page, resa, tel, reserver (fonction), apercu (vrai : ni lien ni action, mise en page du téléphone)}
+  function rendre(n, o){
+    o=o||{}; poserCss();
+    var b=el("section","lxbd"+(o.apercu?" lxbd-tel":"")), c=couleurs(n.fond,o.page), e=etat(n,Date.now());
+    b.setAttribute("aria-label","Annonce"); if(c.net) b.classList.add("lxbd-net");
+    ["fond","tx","ac","sur","surac","bord","omb","case","casef"].forEach(function(k){ b.style.setProperty("--bd-"+k,c[k]); });
+    var cv=el("canvas"); cv.setAttribute("aria-hidden","true"); b.appendChild(cv);
+    var d=el("div","lxbd-in"), g=el("div","lxbd-g"); b.appendChild(d); d.appendChild(g);
+    if(n.sur) g.appendChild(el("div","lxbd-sur",n.sur));
+    g.appendChild(el("div","lxbd-tit",n.titre));
+    if(n.texte) g.appendChild(el("div","lxbd-txt",n.texte));
+    if(n.fin) g.appendChild(el("div","lxbd-dat","Jusqu\u2019au "+enLettres(n.fin)));
+    if(n.decompte&&n.fin){
+      var m=el("div","lxbd-mil"), k=el("div","lxbd-cpt"); m.appendChild(el("div","lxbd-lib","Fin de l\u2019offre dans")); m.appendChild(k);
+      [["j","Jours"],["h","Heures"],["m","Min"],["s","Sec"]].forEach(function(u){ var x=el("div","lxbd-c"), y=el("b","","--"); y.setAttribute("data-u",u[0]); x.appendChild(y); x.appendChild(el("span","",u[1])); k.appendChild(x); });
+      d.appendChild(m); temps(b,e.fin-Date.now());
+    }
+    var t=n.bouton==="appeler"?tel(o.tel):null, a=null;
+    if(n.bouton==="reserver"&&o.resa){ a=el(o.apercu?"span":"button","lxbd-cta","Réserver"); if(!o.apercu){ a.type="button"; a.addEventListener("click",function(){ if(o.reserver) o.reserver(); }); } }
+    else if(t){ a=el(o.apercu?"span":"a","lxbd-cta","Appeler le "+t.texte); if(!o.apercu) a.href=t.lien; }
+    if(a) d.appendChild(a);
+    return b;
+  }
+  // ---- effet animé (dessiné, aucune image). Renvoie une fonction d'arrêt. ----
+  function animer(b, n, o){
+    var cv=b.querySelector("canvas"), x=cv&&cv.getContext&&cv.getContext("2d"), type=fond(n.fond)[7], coul=couleurs(n.fond,(o||{}).page).ac;
+    if(!x||type==="aucun") return function(){};
+    var fixe=n.effet===false; try{ if(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches) fixe=true; }catch(_e){}
+    var W=0,H=0,P=[],boucle=0,avant=0,fini=false,visible=true,ro=null,io=null,r=Math.random;
+    var pal={confettis:["#ffd86b","#ff6b9a","#6bd6ff","#ffffff","#b78bff"],feuilles:["#ffb24a","#e0702a","#c8481a","#f0cf6a"],petales:["#ffffff","#ffc4d6","#f59ab8"]}[type], monte=(type==="coeurs"||type==="bulles");
+    function neuf(i,bord){ return {x:r()*W,y:bord?(monte?H+10:-10):r()*H,s:r(),v:.3+r()*.9,a:r()*6.28,w:(r()-.5)*.04,c:pal?pal[i%pal.length]:coul,t:r()*6.28}; }
+    function taille(){
+      var w=cv.clientWidth, h=cv.clientHeight, d=Math.min(2,window.devicePixelRatio||1); if(!w||!h) return false;
+      var pw=Math.round(w*d), ph=Math.round(h*d); if(cv.width===pw&&cv.height===ph&&P.length) return true;
+      var neuve=(w!==W)||!P.length, k=H?h/H:1; cv.width=pw; cv.height=ph; x.setTransform(pw/w,0,0,ph/h,0,0); W=w; H=h;
+      if(neuve){ var q={neige:46,coeurs:16,petales:20,feuilles:16,confettis:50,eclats:26,bulles:16,lueurs:12}[type]*Math.max(.5,W/900)|0; P=[]; for(var i=0;i<q;i++) P.push(neuf(i,false)); }
+      else P.forEach(function(p){ p.y*=k; });
+      return true;
+    }
+    function coeur(px,py,k){ x.beginPath();x.moveTo(px,py+k*.3);x.bezierCurveTo(px-k,py-k*.5,px-k*.5,py-k*1.1,px,py-k*.45);x.bezierCurveTo(px+k*.5,py-k*1.1,px+k,py-k*.5,px,py+k*.3);x.fill(); }
+    function etoile(px,py,k){ x.beginPath();x.moveTo(px,py-k);x.quadraticCurveTo(px,py,px+k,py);x.quadraticCurveTo(px,py,px,py+k);x.quadraticCurveTo(px,py,px-k,py);x.quadraticCurveTo(px,py,px,py-k);x.fill(); }
+    function dessin(u){ // u = avancée (1 = une image à 60 par seconde), pour une même vitesse sur tous les écrans
+      x.clearRect(0,0,W,H);
+      P.forEach(function(p,i){ p.t+=.02*u;p.a+=p.w*u;
+        if(type==="neige"){p.y+=p.v*.8*u;p.x+=Math.sin(p.t)*.4*u;x.globalAlpha=.55+p.s*.45;x.fillStyle="#fff";x.beginPath();x.arc(p.x,p.y,1+p.s*2.4,0,6.28);x.fill();}
+        else if(type==="coeurs"){p.y-=p.v*.45*u;p.x+=Math.sin(p.t)*.3*u;x.globalAlpha=.18+p.s*.35;x.fillStyle=p.c;coeur(p.x,p.y,6+p.s*10);}
+        else if(type==="petales"||type==="feuilles"){p.y+=p.v*.7*u;p.x+=(Math.sin(p.t)*.9+.25)*u;x.globalAlpha=.55+p.s*.35;x.fillStyle=p.c;x.save();x.translate(p.x,p.y);x.rotate(p.a*3);x.beginPath();x.ellipse(0,0,4+p.s*5,(type==="feuilles"?3:2)+p.s*2.5,0,0,6.28);x.fill();x.restore();}
+        else if(type==="confettis"){p.y+=p.v*1.1*u;p.x+=Math.sin(p.t)*.6*u;x.globalAlpha=.85;x.fillStyle=p.c;x.save();x.translate(p.x,p.y);x.rotate(p.a*4);x.fillRect(-3,-1.5,6+p.s*3,3);x.restore();}
+        else if(type==="eclats"){x.globalAlpha=Math.max(0,Math.sin(p.t*1.6))*(.35+p.s*.55);x.fillStyle=p.c;etoile(p.x,p.y,2+p.s*5);}
+        else if(type==="bulles"){p.y-=p.v*.35*u;x.globalAlpha=.10+p.s*.16;x.fillStyle="#fff";x.beginPath();x.arc(p.x,p.y,6+p.s*22,0,6.28);x.fill();}
+        else if(type==="lueurs"){p.x+=Math.sin(p.t*.5)*.35*u;var k=30+p.s*70,g=x.createRadialGradient(p.x,p.y,0,p.x,p.y,k);g.addColorStop(0,p.c);g.addColorStop(1,"transparent");x.globalAlpha=.10+Math.abs(Math.sin(p.t))*.16;x.fillStyle=g;x.fillRect(p.x-k,p.y-k,k*2,k*2);}
+        if(p.y>H+14||p.y<-30||p.x>W+20) P[i]=neuf(i,true);
+      }); x.globalAlpha=1;
+    }
+    function pas(t){ boucle=0; if(fini) return; if(!b.isConnected){ stop(); return; } var u=avant?Math.min(3,(t-avant)/16.67):1; avant=t; if(taille()) dessin(u); suite(); }
+    function suite(){ if(!fini&&!fixe&&visible&&!document.hidden&&!boucle) boucle=requestAnimationFrame(pas); }
+    function bascule(){ if(fixe||fini) return; if(!b.isConnected){ stop(); return; } if(document.hidden||!visible){ if(boucle) cancelAnimationFrame(boucle); boucle=0; avant=0; } else suite(); }
+    function stop(){ if(fini) return; fini=true; if(boucle) cancelAnimationFrame(boucle); boucle=0; if(ro) ro.disconnect(); if(io) io.disconnect(); document.removeEventListener("visibilitychange",bascule); window.removeEventListener("resize",redim); }
+    function redim(){ if(fini) return; if(!b.isConnected){ stop(); return; } if(taille()&&!boucle) dessin(0); }
+    if(window.ResizeObserver){ ro=new ResizeObserver(redim); ro.observe(b); } else window.addEventListener("resize",redim);
+    if(window.IntersectionObserver){ io=new IntersectionObserver(function(l){ visible=l[l.length-1].isIntersecting; bascule(); }); io.observe(b); }
+    document.addEventListener("visibilitychange",bascule);
+    if(taille()) dessin(0); suite();
+    return stop;
+  }
+  return {FONDS:FONDS,PERIODES:PERIODES,MAX:MAX,fond:fond,couleurs:couleurs,contraste:contraste,rvb:rvb,dateOk:dateOk,enChiffres:enChiffres,lire:lire,etat:etat,tel:tel,rendre:rendre,animer:animer,temps:temps};
+})();
+// === BANDEAU D'ANNONCE (7.0.21) : FIN DU CODE COMMUN ===
+// 7.0.21 : carte « Bandeau d'annonce » (Paramètres › Site en ligne, forfait Pro). Réglage ordinaire du site : SITE_CONFIG.bandeau,
+// enregistré par saveSiteConfig comme le message d'accueil. Une saisie incomplète (titre vide, dates inversées) reste à l'écran
+// dans _lxBdSaisie, avec son explication, et n'est ni enregistrée ni publiée tant qu'elle n'est pas corrigée.
+var _lxBdSaisie={salon:null,champs:{}}, _lxBdPeriode="", _lxBdMinuteur=null, _lxBdBat=null, _lxBdStop=null, _lxBdVu="", _lxBdEnCours=0;
+function _lxBdValeur(){
+  var SC=window.SITE_CONFIG||{}, n=LXBD.lire(SC.bandeau)||{actif:false,sur:"",titre:"",texte:"",debut:null,fin:null,decompte:false,bouton:"aucun",fond:"page",effet:true};
+  delete n.illisible;
+  if(_lxBdSaisie.salon!==_salonId) _lxBdSaisie={salon:_salonId,champs:{}};
+  Object.keys(_lxBdSaisie.champs).forEach(function(k){ n[k]=_lxBdSaisie.champs[k]; });
+  return n;
+}
+function _lxBdErreur(n){
+  if(n.debut&&!LXBD.dateOk(n.debut)) return "Date de début incomplète ou incorrecte.";
+  if(n.fin&&!LXBD.dateOk(n.fin)) return "Date de fin incomplète ou incorrecte.";
+  if(n.debut&&n.fin&&n.fin<n.debut) return "La date de fin doit être égale ou postérieure à la date de début.";
+  if(n.actif&&!String(n.titre||"").trim()) return "Ajoutez un titre pour afficher le bandeau.";
+  return "";
+}
+// Couleurs de la page publique pour le fond « Couleurs de ma page » : mêmes valeurs et mêmes règles que site.html (« Apply theme colors »).
+function _lxBdPage(){
+  var SC=window.SITE_CONFIG||{}, th=SC.theme||"dark_gold", T={dark_gold:["#c8a84e","#0a0a0a","#1a1a1e","#f5f0e8"],dark_rose:["#c44c7a","#0e0a0c","#211520","#f5f0f2"],dark_blue:["#64b5f6","#0a0a14","#141822","#e8eef5"],
+    light_classic:["#c8a84e","#f8f6f0","#ffffff","#1a1a2e"],light_pink:["#c44c7a","#fdf2f8","#ffffff","#1a1a2e"],light_green:["#2e7d32","#f1f8e9","#ffffff","#1a1a2e"]};
+  var t=(Object.prototype.hasOwnProperty.call(T,th)?T[th]:T.dark_gold).slice(), h=/^#[0-9a-f]{6}$/i, c1=String(SC.couleur||""), c2=String(SC.couleur2||"");
+  if(h.test(c1)&&c1.toLowerCase()!=="#c8a84e") t[0]=c1;
+  if(h.test(c2)&&c2.toLowerCase()!=="#0a0a0a"){ var x=LXBD.rvb(c2), l=(.299*x[0]+.587*x[1]+.114*x[2])/255; if(/^light_/.test(th)?l>=.6:l<=.35) t[1]=c2; }
+  return {ac:t[0],bg:t[1],bg3:t[2],tx:t[3]};
+}
+function _lxBdTel(){ return (window.SALON_CONFIG&&SALON_CONFIG.tel)||""; }
+// Modification d'un champ. quand : "voir" = aperçu seulement (pendant la frappe), nombre = enregistrer après ce délai (ms), sinon tout de suite.
+function lxBdChamp(k, v, quand){
+  _lxBdValeur(); _lxBdSaisie.champs[k]=v;
+  if(k==="fin"&&!v) _lxBdSaisie.champs.decompte=false; // pas de décompte sans date de fin
+  clearTimeout(_lxBdMinuteur); _lxBdMinuteur=null;
+  lxBdMaj();
+  if(quand==="voir") return;
+  if(quand>0) _lxBdMinuteur=setTimeout(lxBdEnregistrer,quand); else lxBdEnregistrer();
+}
+function lxBdEnregistrer(){
+  clearTimeout(_lxBdMinuteur); _lxBdMinuteur=null;
+  var SC=window.SITE_CONFIG; if(!SC||!SC._lxCharge||SC.bandeauDispo!==true) return;
+  if(Object.keys(_lxBdValeur()&&_lxBdSaisie.champs).length){
+    var n=_lxBdValeur(); if(_lxBdErreur(n)){ lxBdMaj(); return; }
+    n=LXBD.lire(n); delete n.illisible; _lxBdSaisie.champs={};
+    if(lxJsonCanon(n)!==lxJsonCanon(SC.bandeau===undefined?null:SC.bandeau)) SC.bandeau=n;
+  }
+  if(_lxBdPublie()){ lxBdMaj(); return; }          // rien de changé
+  _lxBdEnCours++; lxBdMaj();
+  var fin=function(){ _lxBdEnCours=Math.max(0,_lxBdEnCours-1); lxBdMaj(); };
+  Promise.resolve(saveSiteConfig()).then(fin,fin);
+}
+// la valeur affichée ici est-elle celle enregistrée en base (référence du site) ?
+function _lxBdPublie(){ var b=window._lxSiteBase, SC=window.SITE_CONFIG||{}; return !!b && b.bandeau===lxJsonCanon(SC.bandeau===undefined?null:SC.bandeau); }
+function _lxBdEtat(n){
+  var SC=window.SITE_CONFIG||{}, err=_lxBdErreur(n);
+  if(SC.bandeauDispo!==true) return ["att","Ce réglage n'est pas encore disponible. Vos autres réglages s'enregistrent normalement."];
+  if(err) return ["att",err+" En attendant, ces changements ne sont pas enregistrés."];
+  if(Object.keys(_lxBdSaisie.champs).length||_lxBdEnCours) return ["neutre","Enregistrement…"];
+  if(!_lxBdPublie()) return ["att","Non enregistré : vérifiez la connexion.",true];
+  var e=LXBD.etat(LXBD.lire(SC.bandeau),Date.now()).code;
+  if(e==="masque") return ["neutre","Masqué"];
+  if(e==="termine") return ["neutre","Terminé depuis le "+LXBD.enChiffres(n.fin)+"."];
+  if(SC.siteActif===false) return ["att","Votre site vitrine est désactivé (carte « Activation ») : le bandeau n'est pas visible."];
+  if(e==="programme") return ["ok","Programmé à partir du "+LXBD.enChiffres(n.debut)+"."];
+  return ["ok",n.fin?"En ligne jusqu'au "+LXBD.enChiffres(n.fin)+" au soir. Il disparaîtra seul.":"En ligne, sans date de fin."];
+}
+function lxBdBouton(k){
+  var SC=window.SITE_CONFIG||{};
+  if((k==="reserver"&&!SC.reservationActive)||(k==="appeler"&&!LXBD.tel(_lxBdTel()))){ lxBdMaj(); return; }
+  lxBdChamp("bouton",k);
+}
+function lxBdFamille(p){ _lxBdPeriode=LXBD.PERIODES[p]||LXBD.PERIODES[0]; var g=document.getElementById("lxbdrFonds"); if(g) g.innerHTML=_lxBdVignettes(_lxBdValeur()); lxBdMaj(); }
+function _lxBdVignettes(n){
+  var p=_lxBdPage(), h="";
+  LXBD.FONDS.forEach(function(f){
+    if(f[0]!=="page"&&f[2]!==_lxBdPeriode) return;
+    h+='<button type="button" class="lxbdr-v" data-fond="'+f[0]+'" aria-pressed="'+(n.fond===f[0])+'" onclick="lxBdChamp(\'fond\',\''+f[0]+'\')"><span style="background:'+(f[3]||("linear-gradient(135deg,"+p.bg3+","+p.bg+" 60%,"+p.ac+")"))+'"></span><em>'+f[1]+'</em></button>';
+  });
+  return h;
+}
+// Met à jour compteurs, disponibilités, état et aperçu sans redessiner les champs (la saisie en cours n'est jamais coupée)
+function lxBdMaj(){
+  try{
+    var c=document.getElementById("lxbdrCarte"); if(!c) return;
+    var n=_lxBdValeur(), SC=window.SITE_CONFIG||{}, $=function(i){ return document.getElementById(i); };
+    ["sur","titre","texte"].forEach(function(k){ $("lxbdrN_"+k).textContent=String(n[k]||"").length+" / "+LXBD.MAX[k]; });
+    $("lxbdrActif").checked=n.actif===true; $("lxbdrEffet").checked=n.effet!==false;
+    var d=$("lxbdrDecompte"); d.disabled=!n.fin; d.checked=!!(n.fin&&n.decompte);
+    var resa=!!SC.reservationActive, tel=!!LXBD.tel(_lxBdTel()), notes=[];
+    if(!resa) notes.push("« Réserver » demande la réservation en ligne (carte « Activation »)."+(n.bouton==="reserver"?" Le bouton n'est pas affiché pour le moment.":""));
+    if(!tel) notes.push("« Appeler » demande un numéro de téléphone (Paramètres › Infos établissement)."+(n.bouton==="appeler"?" Le bouton n'est pas affiché pour le moment.":""));
+    c.querySelectorAll("[data-bouton]").forEach(function(b){ var k=b.getAttribute("data-bouton"), non=(k==="reserver"&&!resa)||(k==="appeler"&&!tel); b.setAttribute("aria-pressed",String(n.bouton===k)); b.setAttribute("aria-disabled",String(non)); });
+    $("lxbdrNoteBouton").textContent=notes.join(" "); $("lxbdrNoteBouton").style.display=notes.length?"":"none";
+    c.querySelectorAll("[data-periode]").forEach(function(b){ b.setAttribute("aria-pressed",String(b.getAttribute("data-periode")===_lxBdPeriode)); });
+    c.querySelectorAll("[data-fond]").forEach(function(b){ b.setAttribute("aria-pressed",String(b.getAttribute("data-fond")===n.fond)); });
+    var e=_lxBdEtat(n), z=$("lxbdrEtat"); if(z.textContent!==e[1]||z.getAttribute("data-e")!==e[0]){ z.textContent=e[1]; z.setAttribute("data-e",e[0]); }
+    $("lxbdrRenvoi").style.display=e[2]?"":"none";
+    _lxBdApercu(n);
+  }catch(_e){ console.warn("[BANDEAU]",_e&&_e.message); }
+}
+function _lxBdApercu(n){
+  var hote=document.getElementById("lxbdrApercu"); if(!hote) return;
+  var x=Object.assign({},n); ["debut","fin"].forEach(function(k){ x[k]=LXBD.dateOk(x[k])||null; });
+  x=LXBD.lire(x); if(!x.titre) x.titre="Titre de votre annonce";
+  var SC=window.SITE_CONFIG||{}, page=_lxBdPage(), o={page:page,resa:!!SC.reservationActive,tel:_lxBdTel(),apercu:true};
+  var b=LXBD.rendre(x,o), cle=[x.fond,x.effet,JSON.stringify(page)].join("|"), vieux=hote.firstElementChild;
+  // même fond et même effet : seuls les textes sont remplacés, l'animation continue
+  if(vieux&&_lxBdVu===cle) vieux.replaceChild(b.querySelector(".lxbd-in"),vieux.querySelector(".lxbd-in"));
+  else { if(_lxBdStop) _lxBdStop(); hote.textContent=""; hote.appendChild(b); _lxBdVu=cle; _lxBdStop=LXBD.animer(b,x,o); }
+  _lxBdEchelle(hote);
+  if(window.ResizeObserver&&!hote._lxTaille){ hote._lxTaille=new ResizeObserver(function(){ _lxBdEchelle(hote); }); hote._lxTaille.observe(hote); }
+  clearInterval(_lxBdBat); _lxBdBat=null;
+  if(x.fin&&x.decompte){ var fin=LXBD.etat(x,0).fin; _lxBdBat=setInterval(function(){ if(!hote.isConnected){ clearInterval(_lxBdBat); return; } LXBD.temps(hote,fin-Date.now()); },1000); }
+}
+// petit écran : aperçu dessiné à la largeur d'un téléphone (328 points) puis réduit, pour montrer le bandeau tel qu'il sera
+function _lxBdEchelle(hote){
+  var b=hote.firstElementChild, L=hote.clientWidth; if(!b||!L) return;
+  var k=Math.min(1,L/328); b.style.width=k<1?"328px":""; b.style.transformOrigin="0 0"; b.style.transform=k<1?"scale("+k+")":""; hote.style.height=k<1?Math.round(b.offsetHeight*k)+"px":"";
+}
+function lxBdCarte(){
+  var n=_lxBdValeur(), h="", l='<label style="font-size:12px;font-weight:700;color:var(--text3);display:block;margin-bottom:6px"';
+  if(!_lxBdPeriode||_lxBdPeriode!==LXBD.fond(n.fond)[2]&&n.fond!=="page") _lxBdPeriode=LXBD.fond(n.fond)[2];
+  var inter=function(id,titre,note,on){ return '<label class="lxbdr-l"><span>'+titre+(note?'<small>'+note+'</small>':'')+'</span><input type="checkbox" role="switch" id="'+id+'" '+on+'></label>'; };
+  var champ=function(k,titre,ex){ return '<div style="margin-top:12px">'+l+' for="lxbdr_'+k+'">'+titre+'</label><div class="lxbdr-ch"><input type="text" id="lxbdr_'+k+'" maxlength="'+LXBD.MAX[k]+'" value="'+_lxAttr(n[k]||"")+'" placeholder="'+ex+'" autocomplete="off" oninput="lxBdChamp(\''+k+'\',this.value,\'voir\')" onchange="lxBdChamp(\''+k+'\',this.value)"><small id="lxbdrN_'+k+'" aria-hidden="true"></small></div></div>'; };
+  var date=function(k,titre){ return '<div>'+l+' for="lxbdr_'+k+'">'+titre+'</label><input type="date" id="lxbdr_'+k+'" min="2020-01-01" max="2099-12-31" value="'+_lxAttr(n[k]||"")+'" onchange="lxBdChamp(\''+k+'\',this.value||null,900)" onblur="if(_lxBdMinuteur)lxBdEnregistrer()"></div>'; };
+  h+='<style>.lxbdr-l{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-top:12px;font-size:14px;min-height:40px;cursor:pointer}.lxbdr-l small{display:block;font-size:12px;color:var(--text2);margin-top:2px}'
+    +'.lxbdr-l input[type=checkbox]{-webkit-appearance:none;appearance:none;position:relative;flex:none;width:44px;height:26px;min-height:0;margin:0;padding:0;border:0;border-radius:13px;background:rgba(255,255,255,.2);cursor:pointer;transition:background .15s}'
+    +'.lxbdr-l input[type=checkbox]:after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .15s}.lxbdr-l input[type=checkbox]:checked{background:#c8a84e}.lxbdr-l input[type=checkbox]:checked:after{transform:translateX(18px)}.lxbdr-l input:disabled{opacity:.4;cursor:not-allowed}'
+    +'.lxbdr-ch{position:relative}.lxbdr-ch input{width:100%;padding:12px 74px 12px 14px;font-size:14px;border-radius:10px;text-overflow:ellipsis}.lxbdr-ch small{position:absolute;right:14px;top:50%;transform:translateY(-50%);font-size:12px;color:var(--text2);pointer-events:none}'
+    +'.lxbdr-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:10px;margin-top:12px}.lxbdr-2 input{width:100%;min-width:0;padding:12px 10px;font-size:14px;border-radius:10px}'
+    +'.lxbdr-s{display:flex;flex-wrap:wrap;gap:6px}.lxbdr-s button{flex:1 1 auto;min-height:42px;padding:10px 8px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:transparent;color:var(--text);font-family:inherit;font-size:13px;cursor:pointer}.lxbdr-s button[aria-pressed=true]{background:#c8a84e;border-color:#c8a84e;color:#0a0a0a;font-weight:700}.lxbdr-s button[aria-disabled=true]{opacity:.45;cursor:not-allowed}'
+    +'.lxbdr-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin-top:8px}.lxbdr-v{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;padding:0;border:2px solid rgba(255,255,255,.14);border-radius:10px;overflow:hidden;background:transparent;color:var(--text);font-family:inherit;text-align:left;cursor:pointer}.lxbdr-v span{display:block;flex:none;height:38px}.lxbdr-v em{display:block;font-style:normal;font-size:11.5px;font-weight:600;line-height:1.3;padding:5px 7px}.lxbdr-v[aria-pressed=true]{border-color:#c8a84e}.lxbdr-v[aria-pressed=true] em{color:#e8c873}'
+    +'.lxbdr-note{font-size:12px;line-height:1.5;color:var(--text2);margin-top:8px}.lxbdr-e{margin-top:12px;font-size:13px;line-height:1.5;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.06);color:var(--text2)}.lxbdr-e[data-e=ok]{background:rgba(129,199,132,.12);color:#9fd6a2}.lxbdr-e[data-e=att]{background:rgba(255,183,77,.12);color:#ffcc80}'
+    +'#lxbdrCarte :focus-visible{outline:2px solid #e8c873;outline-offset:2px}</style>';
+  h+='<div class="card" id="lxbdrCarte"><div class="ct">Bandeau d\'annonce</div>';
+  h+=inter("lxbdrActif","Afficher le bandeau sur ma page","",'onchange="lxBdChamp(\'actif\',this.checked)"');
+  h+=champ("sur","Petit titre (facultatif)","Offre de janvier")+champ("titre","Titre *","Un soin offert")+champ("texte","Texte","pour toute prestation technique");
+  h+='<div class="lxbdr-2">'+date("debut","Du")+date("fin","Au (inclus)")+'</div>';
+  h+=inter("lxbdrDecompte","Afficher le décompte jusqu'à la fin","Jours, heures, minutes, secondes. Demande une date de fin.",'onchange="lxBdChamp(\'decompte\',this.checked)"');
+  h+='<div style="margin-top:12px">'+l+' id="lxbdrLb">Bouton</label><div class="lxbdr-s" role="group" aria-labelledby="lxbdrLb">';
+  [["aucun","Aucun"],["reserver","Réserver"],["appeler","Appeler"]].forEach(function(b){ h+='<button type="button" data-bouton="'+b[0]+'" aria-describedby="lxbdrNoteBouton" onclick="lxBdBouton(\''+b[0]+'\')">'+b[1]+'</button>'; });
+  h+='</div><div class="lxbdr-note" id="lxbdrNoteBouton" style="display:none"></div></div>';
+  h+='<div style="margin-top:12px">'+l+' id="lxbdrLf">Fond du bandeau</label><div class="lxbdr-s" role="group" aria-labelledby="lxbdrLf">';
+  LXBD.PERIODES.forEach(function(p,i){ h+='<button type="button" data-periode="'+_lxAttr(p)+'" onclick="lxBdFamille('+i+')">'+p+'</button>'; });
+  h+='</div><div class="lxbdr-g" id="lxbdrFonds" role="group" aria-labelledby="lxbdrLf">'+_lxBdVignettes(n)+'</div></div>';
+  h+=inter("lxbdrEffet","Effet animé","",'onchange="lxBdChamp(\'effet\',this.checked)"');
+  h+='<div style="margin-top:12px">'+l+'>Aperçu</label><div id="lxbdrApercu" style="border-radius:10px;overflow:hidden;max-width:560px"></div></div>';
+  h+='<div class="lxbdr-e" id="lxbdrEtat" role="status"></div><button type="button" class="btn bs" id="lxbdrRenvoi" style="display:none;margin-top:8px;padding:10px 14px;font-size:13px" onclick="lxBdEnregistrer()">Réessayer</button>';
+  h+='<div class="lxbdr-note">Sans date de fin, le bandeau reste affiché jusqu\'à ce que vous le coupiez. Pour le mois suivant, remplacez le texte, les dates et le fond.</div></div>';
+  _lxBdVu=""; setTimeout(lxBdMaj,0);
+  return h;
+}
 function saveSiteConfig(){
   var SC=window.SITE_CONFIG;
   // FIX 2026-08-25 : ECHEC SILENCIEUX. Avant, si SITE_CONFIG n'etait pas (encore) charge,
@@ -18010,6 +18351,8 @@ function _lxSiteData(SC){
       horaires_salon:H,
       accept_rdv_sur_mesure:SC.acceptRdvSurMesure===true
     };
+    // 7.0.21 : bandeau d'annonce, seulement si la colonne a été lue au chargement (base pas encore à jour : autres réglages enregistrés comme avant)
+    if(SC.bandeauDispo===true) data.bandeau=(SC.bandeau===undefined)?null:SC.bandeau;
     // ne publier l'equipe et les absences que si elles ont ete chargees depuis la base de CE salon
     if(!(window._lxTableOk && window._lxTableOk.collaborateurs===true)) delete data.collaborateurs;
     if(!window._lxCfgChargee) delete data.absences;
@@ -18035,6 +18378,8 @@ async function _lxSiteEcrire(data0){
     // (dont la version protège l'écriture) ; réglages illisibles : les absences en ligne ne sont pas touchées.
     if(Object.prototype.hasOwnProperty.call(data,"absences")){ var _lcA=null; try{ _lcA=await _lxCfgLire(); }catch(_eA){ _lcA=null; } var _absInconnues=false; if(_lcA && _lcA.ok && Array.isArray(_lcA.cfg.absences)) data.absences=_lcA.cfg.absences; else { delete data.absences; _absInconnues=true; } } // 7.0.18 : liste absente ou illisible dans les réglages -> absences en ligne non touchées
     var row=(r.data&&r.data[0])||null, base=window._lxSiteBase||null, ecrits=[], conflitsSite=[], fusionne=false, repris={};
+    // 7.0.21 : colonne retirée de la base depuis le chargement : le bandeau n'est pas envoyé, les autres réglages le sont
+    if(row && Object.prototype.hasOwnProperty.call(data,"bandeau") && !Object.prototype.hasOwnProperty.call(row,"bandeau")){ delete data.bandeau; try{ window.SITE_CONFIG.bandeauDispo=false; }catch(_eB){} }
     var ver=(row && typeof row.config_version==="number") ? row.config_version : null;
     if(verConflit!==null && ver===verConflit) throw new Error("aucune modification acceptée par le serveur");
     if(row && base){
@@ -18146,6 +18491,7 @@ function loadSiteConfig(opts){
           gestionCaisseSimple:d.gestion_caisse_simple===true,
           confirmAuto:d.confirmation_auto,servicesEnLigne:d.services_en_ligne||[],produitsEnLigne:d.produits_en_ligne||[],
           msgAccueil:d.message_accueil||"",msgConfirmation:d.message_confirmation||"",
+          bandeau:(d.bandeau===undefined)?null:d.bandeau,bandeauDispo:Object.prototype.hasOwnProperty.call(d,"bandeau"), // 7.0.21
           couleur:d.couleur_primaire||"var(--gold)",couleur2:d.couleur_secondaire||"#0a0a0a",
           theme:d.style_theme||"dark_gold",fondStyle:d.fond_style||"uni",
           photoHero:d.photo_hero||"",photoSalon:d.photo_salon||"",photosSalon:d.photos_salon||[],descSalon:d.description_salon||"",slogan:d.slogan||"",
@@ -19383,6 +19729,8 @@ function rSettings(){
     h+='<label class="btn bs" style="width:100%;font-size:13px;cursor:pointer;padding:12px;text-align:center;display:block">\u2795 Ajouter des photos<input type="file" accept="image/*" multiple style="display:none" onchange="uploadSiteGallery(this)"></label>';
     h+='</div>';
     
+    // === BANDEAU D'ANNONCE === (7.0.21 ; carte masquée tant que la base ne connaît pas ce réglage)
+    if(SC.bandeauDispo===true) h+=lxBdCarte();
     // === MESSAGES ===
     h+='<div class="card"><div class="ct">\u270d\ufe0f Messages</div>';
     h+='<div style="margin-top:10px"><label style="font-size:12px;font-weight:700;color:var(--text3);display:block;margin-bottom:6px">Message d\'accueil</label>';
@@ -38547,7 +38895,7 @@ function exportTicketsCSV(){
 // (caractères 3, 7, 13 et 19 de la signature base64url), version du logiciel, nombre de lignes,
 // duplicatas numérotés. La signature est calculée côté serveur ; le ticket papier en reprend l'extrait.
 // =====================================================================
-var LX_VERSION="7.0.20", LX_CAISSE="C01"; // 2027-01-02 (7.0.20, MINEURE, décision du dirigeant du 31/12/2026, NON publiée) : RÉGLAGES, CAISSE DU JOUR (fond, mouvements, coffre : données de gestion), SITE, PRESTATIONS, COLLABORATEURS, FICHES CLIENTS — une demande restée sans réponse est abandonnée (20 à 60 s) avec message, au lieu de bloquer sans fin les enregistrements suivants ; si la base porte déjà ce qui a été envoyé, l'enregistrement est tenu pour fait ; une saisie de caisse non enregistrée est renvoyée automatiquement ; textes nouveaux validés par le dirigeant ; aucun écran nouveau ; aucun ticket, aucune clôture, aucun calcul, aucun document, aucune fonction de numérotation, empreinte, signature, chaînage ni journal fiscal modifié. // 2026-12-31 (7.0.19, MINEURE, décision du dirigeant du 31/12/2026, publiée le 01/01/2027) : RÉGLAGES et SITE EN LIGNE seulement — une absence ne se modifie qu'à partir de la liste lue dans les réglages (action différée pendant le chargement, exécutée seulement si son formulaire est encore ouvert ; refusée avec le message existant si les réglages ne sont pas lus) ; « Supprimer » vise l'absence affichée (par son identité), plus sa position ; les messages « ajouté » ne s'affichent qu'après l'enregistrement ; lectures et écriture du site, lecture des réglages bornées à 20 s ; type de fidélité publié sur le site « fixe » (valeur acceptée par la base ; avant : « montant », refusé, ce qui bloquait toute publication du site pour un établissement en « Montant fixe ») et seuil arrondi ; aucun écran, aucun texte nouveau ; aucune fonction de ticket, de clôture, de calcul, de numérotation, d'empreinte, de signature ni de journal fiscal modifiée. // 2026-12-31 (7.0.18, MINEURE, suites de la seconde contre-vérification de la 7.0.17, publiée le 31/12/2026) : RÉGLAGES et SITE EN LIGNE seulement — la réservation en ligne est comparée aux réglages après chaque chargement des réglages (une fermeture ajoutée juste avant de quitter l'application est publiée à la réouverture) ; la liste en ligne n'est jamais vidée quand les réglages n'ont pas de liste lisible ; deux retraits différents à la suite sont tous deux pris en compte ; la recopie a sa propre file et ne relit que deux colonnes ; aucun écran, aucun texte nouveau ; rien de la caisse. // 2026-12-31 (7.0.17, MINEURE, décision du dirigeant du 31/12/2026, publiée le 31/12/2026) : RÉGLAGES et SITE EN LIGNE seulement — les absences et fermetures affichées par la réservation en ligne sont la copie des réglages enregistrés : publiées après l'enregistrement des réglages, relues en base, comparées à ce qui est en ligne, jamais fusionnées, et remises d'accord après chaque enregistrement des réglages (avant : fusion sans référence au premier retrait de la session, qui réécrivait en ligne la fermeture retirée) ; un second déclenchement de « Supprimer » ne retire plus l'absence suivante ; aucun écran, aucun texte nouveau ; aucun ticket, aucune clôture, aucun calcul, aucun document, aucune fonction de numérotation, empreinte, signature, chaînage ni journal fiscal modifié. // 2026-12-28 (7.0.16, MINEURE, décision du dirigeant du 28/12/2026, NON publiée) : paiements en ligne d'un établissement fermés tant que sa caisse est en mode formation (refus par le serveur) ; dans l'application, AFFICHAGE seulement : bandeau « pas encore ouverts » dans les réglages, bouton vers la fenêtre de mise en service existante (inchangée), réglages conservés, pas de lien d'acompte envoyé ; aucun ticket, aucune clôture, aucun calcul, aucun document, aucune fonction de numérotation, empreinte, signature, chaînage ni journal fiscal modifié. // 2026-12-24 (7.0.15, MINEURE proposée, NON publiée) : CAMPAGNES seulement — image facultative dans l'e-mail de campagne (« Sans image » par défaut : e-mail identique à la 7.0.14 à l'octet près ; quatre modèles « Écrin nuit » dessinés dans le navigateur ; image personnelle JPEG / PNG ré-encodée ; place au-dessus ou sous le texte ; aperçu ; essai à l'adresse de l'établissement) ; image déposée dans le stockage Luxyra avant l'envoi, rien ne part si le dépôt échoue ; SMS, relances automatiques et autres e-mails inchangés ; aucun ticket, aucune clôture, aucun calcul, aucun document, aucune fonction de numérotation, empreinte, signature, chaînage ni journal fiscal modifié. // 2026-12-24 (7.0.14, MINEURE proposée, NON publiée) : AFFICHAGE seulement — style « Écrin » (vague 1 : catalogue et stock) : charte lxe-* définie une fois (CSS préfixé + aides LXE, pictogrammes au trait LXE_ICO), Boutique (liste par défaut, cartes conservées, tableau aligné sur grand écran), Entrée / Sortie de stock, Inventaire, fiche produit (deux colonnes sur grand écran), Prix, Mouvements, Inventaires passés, Fournisseurs, Prix d'achat moyen, Suppression, catégories, liste de commande, Services et Forfaits, fiches prestation / forfait, nouvelle famille ; mêmes rubriques, mêmes gestionnaires, mêmes identifiants, mêmes droits ; deux libellés renommés (« PAMP » -> « Prix d'achat moyen », « Historique inv. » -> « Inventaires passés ») et boutons simplifiés de la maquette ; aucun calcul, aucune donnée enregistrée, aucun document (ticket, Z, facture, export, étiquette) modifié. // 2026-12-23 (7.0.13, MINEURE proposée, NON publiée) : AFFICHAGE ET TEXTES seulement — messages d'avertissement « petit texte orange sur fond orange translucide » rendus lisibles (classe .lx-avert : texte très clair 14 px sur fond opaque, mêmes phrases ; planning « hors des heures d'ouverture », réglages du site et de Stripe, compétences du collaborateur, modification pas encore vue par le client) ; pastille « Hors connexion » placée dans le bandeau du haut (ne recouvre plus aucun titre ni bouton) ; paiement par carte avec le terminal : textes de l'écran d'attente (proposition 1) et de l'écran d'échec (titre commun, ligne sous chaque bouton) de la maquette validée, libellé « Continuer vers le paiement par carte » des fenêtres de fidélité quand le terminal est actif et que le règlement comprend une part par carte ; ordre des étapes, conditions, appels au relais, journal TPE_*, tickets, documents, données enregistrées et calculs inchangés. // 2026-12-22 (7.0.12, MINEURE — décision du dirigeant du 23/12/2026 —, NON publiée ; contre-vérification du 23/12/2026 : critère du reçu conservé resserré (une seule table des lignes, en-tête 7.0.12 à sa place), repli de fin de vente aligné, accueil en finition 2 « verre teinté » avec repli, 3 tuiles par rang sur tablette) : TICKET — quatre retouches d'écriture (proposition 1) pour les tickets de vente FAITS à partir de la 7.0.12 : « Qté » / « Désignation » séparés, « Collaborateur : » et « Client : » avec l'espace, plus de pictogramme dans la ligne du client, « Total HT : 55.00 € » ; rendu choisi d'après le reçu conservé du ticket (a.ticketHtml, _lxTk7012) : ancien ticket, ticket sans reçu conservé (serveur, annulation, retour, acompte) = rendu d'avant à l'identique ; ACCUEIL rangé en quatre familles (proposition D : Au quotidien, Clients et catalogue, Commercial, Gestion), couleurs et pictogrammes, finition 2 « verre teinté », mêmes tuiles, mêmes droits, mêmes pastilles ; bande de clôture (Z) et bande Z mensuelle NON modifiées (aucune version enregistrée dans une clôture : règle « anciennes clôtures à l'identique » impossible à garantir) ; aucun montant, aucune mention obligatoire, aucune fonction de numérotation, empreinte, signature, chaînage, clôture, TVA ni donnée enregistrée modifiée (seul le reçu conservé d'un ticket neuf reflète la nouvelle écriture, hors empreinte). // 2026-12-22 (7.0.11, MINEURE, NON publiée) : AFFICHAGE À L'ÉCRAN seulement — couleur sombre sous la photo de fond (fond « Aucun » ou photo non chargée), fenêtre de fin de vente à hauteur limitée (boutons Imprimer / E-mail / Fermer toujours visibles, seul le ticket défile), bandeau du haut opaque sur toutes les pages, pavé du code opaque, pastille « Hors connexion » en bas à gauche ; montants écrits pour l'écran par lxEurEcran (« 17 172,80 € »), modes de paiement accentués par lxModeEcran (table d'affichage), vocabulaire des écrans (collaborateur, établissement, rendez-vous, e-mail, « 30 min ») ; les sept fonctions d'écriture des documents, le ticket, la Z, les clôtures, les devis, les factures, les exports, les e-mails, le journal et toute valeur enregistrée sont inchangés (comparaison octet pour octet 7.0.10 / 7.0.11 sur banc) ; aucune fonction de ticket, numérotation, empreinte, signature, chaînage, clôture, TVA ni calcul modifiée. // 2026-12-22 (7.0.10, MINEURE, NON publiée) : AFFICHAGE du planning seulement — bloc de rendez-vous « proposition 2 » (horaire, client, prestation, état lisible) dans les vues 1 jour et plusieurs jours, largeur partagée seulement entre rendez-vous qui se chevauchent, grille qui ne dépasse plus le cadre sur téléphone, durée et détail d'une vente encaissée directement en caisse dans la fiche, le détail et l'impression (_lxPlanPhasesAff = calcul du planning), messages « hors horaires » lisibles, bandeau « PLANNING » opaque ; contre-vérification (22/12/2026, affichage seulement) : sur téléphone, colonnes d'au moins 88 px (n × 46 px avec n rendez-vous côte à côte) et défilement horizontal de la grille, colonne des heures fixe à gauche ; fond des blocs opaque et texte d'une pause placé hors des rendez-vous ; largeur des blocs calculée sur les blocs dessinés (étapes fusionnées, hauteur minimale d'un créneau) ; nom du client affiché comme texte dans le « fantôme » du glisser ; aucune fonction de ticket, numérotation, empreinte, signature, chaînage, clôture, TVA, durée enregistrée ni créneau modifiée. // 2026-12-21 (7.0.9, MINEURE, NON publiée) : envoi du montant carte au terminal de paiement par l'application Android « Luxyra Terminal » de la même tablette (réglage PAR APPAREIL lx_tpe_v1, désactivé par défaut = encaissement de la 7.0.8) ; écran d'attente, refus / annulation / injoignable = retour au règlement sans rien enregistrer, résultat inconnu = vérification sur le terminal par le collaborateur ; saisie manuelle notée au journal (TPE_SAISIE_MANUELLE, supervision) ; doFinalPayExecute : bloc après les contrôles déplacé tel quel dans _lxFinalPayApresControles ; contre-vérification : carte acceptée = contrôles existants refaits puis même chemin, avertissement avant « Annuler » / abandon / attente / devis d'une vente dont la carte est acceptée, règlement carte changé après acceptation refusé, repère gardé jusqu'au ticket, appareils non Android (iPhone, iPad, Mac, ordinateur) : explication seule, jamais d'activation ; aucune fonction de ticket, numérotation, empreinte, signature, chaînage, clôture, TVA ni remboursement modifiée, rien d'ajouté au ticket. // 2026-12-15 (7.0.8, MINEURE) : fil d'échange établissement / client sur les demandes sur mesure (écran de la demande, pastilles « nouveau message » sur l'accueil et dans la liste, notification du client) ; adresse de l'établissement choisie dans la liste officielle (Base Adresse Nationale) dans Réglages > Infos établissement, enregistrement et trace d'identité (JET 410) inchangés ; aucune fonction de ticket, numérotation, empreinte, signature, clôture, TVA ni remboursement modifiée. // 2026-12-07 (7.0.7, MINEURE) : échappement à l'affichage du nom du client et du collaborateur dans le ticket et six fenêtres de la caisse ; boutons « client de passage » nommés et confirmation avant de remplacer une fiche choisie (rendez-vous, rendez-vous groupé, encaissement) ; aucune donnée, empreinte, chaînage, signature ni numérotation modifié. // 2026-11-18 (7.0.6, MINEURE, « Promos ») : pose automatique, à l'ajout d'un article en promo, d'une remise de ligne EXISTANTE (it.remise, modifiable ou retirable, tracée) ; remise d'une réservation en ligne en promo reprise du serveur (rdv_online.promo_detail) sur la ligne, sans nouveau calcul ; trois corrections de la remise de ligne (plus de double affichage « REMISE TICKET », remise suivie à la quantité, fusion des lignes) ; aucune donnée nouvelle enregistrée dans le ticket (items, raw_data, ticket_html : ticket imprimé « Remise ») ; formats d'empreinte, chaînage, signature et numérotation inchangés ; // 2026-11-12 (7.0.5, MINEURE) : compteur local des n° de ticket jamais repoussé par la série du serveur (900001+, paiements en ligne) ni par une ligne 90000x refusée (au chargement, nextTicketNum, _lxProchainTkNum) ; rien d'autre ne change (enregistré, scellé, imprimé, exporté) ; 2026-11-07 (7.0.4, MINEURE) : impression directe USB ESC/POS + tiroir-caisse ouvert seulement pour les espèces ; mode désactivé par défaut = impression inchangée ; contenu du ticket inchangé (texte tiré de buildTicketHTML après n° légal / signature / enregistrement du duplicata) ; 2026-11-06 (7.0.3, MINEURE) : impression plus rapide — la signature n'est plus attendue 3,5 s (elle n'arrivait jamais à temps), le n° légal garde son attente ; contenu imprimé inchangé ; // 2026-11-06 (7.0.2, MINEURE) : réglages d'impression par appareil (A4 couleur / noir et blanc, ticket 80 / 58 mm, taille du texte, logo converti, aperçu Luxyra, format des Z, ticket d'essai sans valeur), rappel de la note de prestation dès 25 € ; MISE EN PAGE SEULEMENT, contenu du ticket inchangé (buildTicketHTML, classes CSS ajoutées), aucune donnée ni fonction NF525 modifiée ; // 2026-11-06 (7.0.1, MINEURE, accord d'Alexandre) : original imprimé une seule fois puis duplicata enregistré (reçu de fin d'encaissement), n° légal et signature aussi sur l'original d'une vente directe, « Conserver 6 ans » retiré du ticket client, commune d'une prestation à domicile ; aucun format d'empreinte, chaînage, signature, numérotation ni fonction serveur modifié ; // 2026-11-05 (7.0.0) : VERSION MAJEURE (BOI § 340) — requalification des évolutions de sécurisation 6.4 → 6.8.10, nouvelle attestation (racine 7), aucun changement fonctionnel de la caisse ; // 2026-11-05 (6.8.10) : contre-audits 6.8.9 / franchise et audit des problèmes anciens — trace serveur des tickets provisoires renvoyée (JET 125), liste des provisoires figée dans la Z, bons cadeaux à 0 % conservés, table unique des moyens de paiement, n° légal dans le compte client, duplicata de Z strict, PS retiré, config en objet. // 2026-11-05 (6.8.9) : audit v2 — trame « simulation » en mode test, prix unitaire, suivi des tickets provisoires, purge d'essai sans coupure de déclencheur. // 2026-11-05 (6.8.8) : n° légal imprimé, notice et contrôle serveur des archives (audit du 05/11). // 2026-10-29 (-9) : 6.8.7 = factures clients, réserves du contre-audit du lot 4 (lot 4b) : bon à usage unique = ligne « Bon cadeau … (réglé lors de l'achat du bon) » (jamais une remise, TVA acquittée à la vente du bon), remise de ligne détaillée (prix unitaire brut, remise, net) sur la facture et le XML EN 16931, numérotation F-/A- unique expliquée ; aucun calcul de caisse modifié (version MINEURE, dossier docs/dossier-attestation-version-mineure-6.8.7.md) ; 2026-10-28 (-8) : 6.8.6 = protections après enregistrement (lot 4 de l'audit indépendant : M4 colonnes figées des tickets, annulation = contre-ticket ; M10 bons cadeaux : solde dérivé des tickets, journal scellé ; M9 conditions des devis ; mineurs : FEC test, rapport / FEC, lien bon-ticket, Stripe, arrondis, factures clients). // 2026-10-28 : 6.8.5 = règle TVA UNIQUE dans tous les documents (lot 3 de l'audit indépendant, constats M1/M2/M3) : HT et TVA = somme, par taux, des montants enregistrés sur chaque ticket (Z, clôtures, rapport, Excel, ZIP, FEC, EBP / Quadratus, e-mail au comptable, statistiques) ; une ligne de TVA par taux sur le ticket imprimé et le duplicata ; ventilation figée dans le ticket (raw_data.lxTva, hors empreinte) ; documents d'une période passée calculés avec les valeurs ENREGISTRÉES (jamais au taux actuel). Formats d'empreinte, chaînage, signatures, numérotation et JET inchangés (BOI-TVA-DECLA-30-10-30 § 340 : version MINEURE). 2026-10-28 (-6) : 6.8.4 = corrections du contre-audit 3 (6.8.0 à 6.8.3 jamais publiées) : forçage de clôture soumis à un délai serveur de 5 minutes entre deux contrôles (contrôle refait au moment du forçage, heure possible affichée), journées retenues de plus de 60 jours signalées sur la carte « Caisse » (déblocage par l'administrateur Luxyra). 2026-10-28 (-5) : 6.8.3 = corrections du contre-audit final (6.8.0 à 6.8.2 jamais publiées) : journée retenue (ventes encaissées non transmises) -> Z refusée avec cause et marche à suivre, forçage tracé par un administrateur (lx_z_forcer), clôtures dans l'ordre des dates, carte « Caisse » de l'accueil ; date réelle d'une vente reportée SCELLÉE dans le ticket (items[0].lxRep, champ couvert par l'empreinte, format inchangé) ; exports à la date du journal avec la liste des ventes reportées ; seuil de version du serveur 6.8.3 (BOI-TVA-DECLA-30-10-30 § 340 : version MINEURE). 2026-10-28 (-4) : 6.8.2 = corrections du contre-audit (6.8.0 et 6.8.1 jamais publiées) : un ticket encaissé n'est plus jamais abandonné par la file de secours (vente d'une journée déjà close enregistrée sur la journée ouverte, date réelle de vente en mention ; clôture forcée = ticket gardé en file), seuil de version de référence du serveur ; formats de hash, chaînage, signatures et clôtures inchangés (BOI-TVA-DECLA-30-10-30 § 340 : version MINEURE). 2026-10-28 (-3) : 6.8.1 = corrections de l'audit de la 6.8.0 (jamais publiée) : version transmise dans chaque ticket (raw_data.lxVersion) et contrôlée par le serveur, série de n° imprimés propre au serveur (900001+) exclue du compteur des appareils ; formats de hash, chaînage et signatures inchangés (BOI-TVA-DECLA-30-10-30 § 340). 2026-10-28 (-2) : 6.8.0 = version MINEURE (recettes encaissées en ligne enregistrées par le serveur au paiement confirmé, avec la MÊME chaîne de numérotation, empreinte, sceau et signature ; BOI-TVA-DECLA-30-10-30 § 340 : aucune fonction d'inaltérabilité, de sécurisation, de conservation ou d'archivage modifiée). 6.7.0 = version MINEURE (bons cadeaux à usage unique / multiple, CGI art. 256 ter) : formats de hash, chaînage et signatures inchangés (BOI-TVA-DECLA-30-10-30 § 340)
+var LX_VERSION="7.0.21", LX_CAISSE="C01"; // 2027-01-02 (7.0.21, MINEURE proposée, NON publiée) : RÉGLAGES DU SITE EN LIGNE seulement — bandeau d'annonce rempli par l'établissement (titre, texte, dates, décompte, bouton, fond, effet animé), affiché en haut de sa page publique ; aucun ticket, aucune clôture, aucun calcul, aucune remise, aucun document, aucune fonction de caisse, de numérotation, empreinte, signature, chaînage ni journal fiscal modifié. // 2027-01-02 (7.0.20, MINEURE, décision du dirigeant du 31/12/2026, NON publiée) : RÉGLAGES, CAISSE DU JOUR (fond, mouvements, coffre : données de gestion), SITE, PRESTATIONS, COLLABORATEURS, FICHES CLIENTS — une demande restée sans réponse est abandonnée (20 à 60 s) avec message, au lieu de bloquer sans fin les enregistrements suivants ; si la base porte déjà ce qui a été envoyé, l'enregistrement est tenu pour fait ; une saisie de caisse non enregistrée est renvoyée automatiquement ; textes nouveaux validés par le dirigeant ; aucun écran nouveau ; aucun ticket, aucune clôture, aucun calcul, aucun document, aucune fonction de numérotation, empreinte, signature, chaînage ni journal fiscal modifié. // 2026-12-31 (7.0.19, MINEURE, décision du dirigeant du 31/12/2026, publiée le 01/01/2027) : RÉGLAGES et SITE EN LIGNE seulement — une absence ne se modifie qu'à partir de la liste lue dans les réglages (action différée pendant le chargement, exécutée seulement si son formulaire est encore ouvert ; refusée avec le message existant si les réglages ne sont pas lus) ; « Supprimer » vise l'absence affichée (par son identité), plus sa position ; les messages « ajouté » ne s'affichent qu'après l'enregistrement ; lectures et écriture du site, lecture des réglages bornées à 20 s ; type de fidélité publié sur le site « fixe » (valeur acceptée par la base ; avant : « montant », refusé, ce qui bloquait toute publication du site pour un établissement en « Montant fixe ») et seuil arrondi ; aucun écran, aucun texte nouveau ; aucune fonction de ticket, de clôture, de calcul, de numérotation, d'empreinte, de signature ni de journal fiscal modifiée. // 2026-12-31 (7.0.18, MINEURE, suites de la seconde contre-vérification de la 7.0.17, publiée le 31/12/2026) : RÉGLAGES et SITE EN LIGNE seulement — la réservation en ligne est comparée aux réglages après chaque chargement des réglages (une fermeture ajoutée juste avant de quitter l'application est publiée à la réouverture) ; la liste en ligne n'est jamais vidée quand les réglages n'ont pas de liste lisible ; deux retraits différents à la suite sont tous deux pris en compte ; la recopie a sa propre file et ne relit que deux colonnes ; aucun écran, aucun texte nouveau ; rien de la caisse. // 2026-12-31 (7.0.17, MINEURE, décision du dirigeant du 31/12/2026, publiée le 31/12/2026) : RÉGLAGES et SITE EN LIGNE seulement — les absences et fermetures affichées par la réservation en ligne sont la copie des réglages enregistrés : publiées après l'enregistrement des réglages, relues en base, comparées à ce qui est en ligne, jamais fusionnées, et remises d'accord après chaque enregistrement des réglages (avant : fusion sans référence au premier retrait de la session, qui réécrivait en ligne la fermeture retirée) ; un second déclenchement de « Supprimer » ne retire plus l'absence suivante ; aucun écran, aucun texte nouveau ; aucun ticket, aucune clôture, aucun calcul, aucun document, aucune fonction de numérotation, empreinte, signature, chaînage ni journal fiscal modifié. // 2026-12-28 (7.0.16, MINEURE, décision du dirigeant du 28/12/2026, NON publiée) : paiements en ligne d'un établissement fermés tant que sa caisse est en mode formation (refus par le serveur) ; dans l'application, AFFICHAGE seulement : bandeau « pas encore ouverts » dans les réglages, bouton vers la fenêtre de mise en service existante (inchangée), réglages conservés, pas de lien d'acompte envoyé ; aucun ticket, aucune clôture, aucun calcul, aucun document, aucune fonction de numérotation, empreinte, signature, chaînage ni journal fiscal modifié. // 2026-12-24 (7.0.15, MINEURE proposée, NON publiée) : CAMPAGNES seulement — image facultative dans l'e-mail de campagne (« Sans image » par défaut : e-mail identique à la 7.0.14 à l'octet près ; quatre modèles « Écrin nuit » dessinés dans le navigateur ; image personnelle JPEG / PNG ré-encodée ; place au-dessus ou sous le texte ; aperçu ; essai à l'adresse de l'établissement) ; image déposée dans le stockage Luxyra avant l'envoi, rien ne part si le dépôt échoue ; SMS, relances automatiques et autres e-mails inchangés ; aucun ticket, aucune clôture, aucun calcul, aucun document, aucune fonction de numérotation, empreinte, signature, chaînage ni journal fiscal modifié. // 2026-12-24 (7.0.14, MINEURE proposée, NON publiée) : AFFICHAGE seulement — style « Écrin » (vague 1 : catalogue et stock) : charte lxe-* définie une fois (CSS préfixé + aides LXE, pictogrammes au trait LXE_ICO), Boutique (liste par défaut, cartes conservées, tableau aligné sur grand écran), Entrée / Sortie de stock, Inventaire, fiche produit (deux colonnes sur grand écran), Prix, Mouvements, Inventaires passés, Fournisseurs, Prix d'achat moyen, Suppression, catégories, liste de commande, Services et Forfaits, fiches prestation / forfait, nouvelle famille ; mêmes rubriques, mêmes gestionnaires, mêmes identifiants, mêmes droits ; deux libellés renommés (« PAMP » -> « Prix d'achat moyen », « Historique inv. » -> « Inventaires passés ») et boutons simplifiés de la maquette ; aucun calcul, aucune donnée enregistrée, aucun document (ticket, Z, facture, export, étiquette) modifié. // 2026-12-23 (7.0.13, MINEURE proposée, NON publiée) : AFFICHAGE ET TEXTES seulement — messages d'avertissement « petit texte orange sur fond orange translucide » rendus lisibles (classe .lx-avert : texte très clair 14 px sur fond opaque, mêmes phrases ; planning « hors des heures d'ouverture », réglages du site et de Stripe, compétences du collaborateur, modification pas encore vue par le client) ; pastille « Hors connexion » placée dans le bandeau du haut (ne recouvre plus aucun titre ni bouton) ; paiement par carte avec le terminal : textes de l'écran d'attente (proposition 1) et de l'écran d'échec (titre commun, ligne sous chaque bouton) de la maquette validée, libellé « Continuer vers le paiement par carte » des fenêtres de fidélité quand le terminal est actif et que le règlement comprend une part par carte ; ordre des étapes, conditions, appels au relais, journal TPE_*, tickets, documents, données enregistrées et calculs inchangés. // 2026-12-22 (7.0.12, MINEURE — décision du dirigeant du 23/12/2026 —, NON publiée ; contre-vérification du 23/12/2026 : critère du reçu conservé resserré (une seule table des lignes, en-tête 7.0.12 à sa place), repli de fin de vente aligné, accueil en finition 2 « verre teinté » avec repli, 3 tuiles par rang sur tablette) : TICKET — quatre retouches d'écriture (proposition 1) pour les tickets de vente FAITS à partir de la 7.0.12 : « Qté » / « Désignation » séparés, « Collaborateur : » et « Client : » avec l'espace, plus de pictogramme dans la ligne du client, « Total HT : 55.00 € » ; rendu choisi d'après le reçu conservé du ticket (a.ticketHtml, _lxTk7012) : ancien ticket, ticket sans reçu conservé (serveur, annulation, retour, acompte) = rendu d'avant à l'identique ; ACCUEIL rangé en quatre familles (proposition D : Au quotidien, Clients et catalogue, Commercial, Gestion), couleurs et pictogrammes, finition 2 « verre teinté », mêmes tuiles, mêmes droits, mêmes pastilles ; bande de clôture (Z) et bande Z mensuelle NON modifiées (aucune version enregistrée dans une clôture : règle « anciennes clôtures à l'identique » impossible à garantir) ; aucun montant, aucune mention obligatoire, aucune fonction de numérotation, empreinte, signature, chaînage, clôture, TVA ni donnée enregistrée modifiée (seul le reçu conservé d'un ticket neuf reflète la nouvelle écriture, hors empreinte). // 2026-12-22 (7.0.11, MINEURE, NON publiée) : AFFICHAGE À L'ÉCRAN seulement — couleur sombre sous la photo de fond (fond « Aucun » ou photo non chargée), fenêtre de fin de vente à hauteur limitée (boutons Imprimer / E-mail / Fermer toujours visibles, seul le ticket défile), bandeau du haut opaque sur toutes les pages, pavé du code opaque, pastille « Hors connexion » en bas à gauche ; montants écrits pour l'écran par lxEurEcran (« 17 172,80 € »), modes de paiement accentués par lxModeEcran (table d'affichage), vocabulaire des écrans (collaborateur, établissement, rendez-vous, e-mail, « 30 min ») ; les sept fonctions d'écriture des documents, le ticket, la Z, les clôtures, les devis, les factures, les exports, les e-mails, le journal et toute valeur enregistrée sont inchangés (comparaison octet pour octet 7.0.10 / 7.0.11 sur banc) ; aucune fonction de ticket, numérotation, empreinte, signature, chaînage, clôture, TVA ni calcul modifiée. // 2026-12-22 (7.0.10, MINEURE, NON publiée) : AFFICHAGE du planning seulement — bloc de rendez-vous « proposition 2 » (horaire, client, prestation, état lisible) dans les vues 1 jour et plusieurs jours, largeur partagée seulement entre rendez-vous qui se chevauchent, grille qui ne dépasse plus le cadre sur téléphone, durée et détail d'une vente encaissée directement en caisse dans la fiche, le détail et l'impression (_lxPlanPhasesAff = calcul du planning), messages « hors horaires » lisibles, bandeau « PLANNING » opaque ; contre-vérification (22/12/2026, affichage seulement) : sur téléphone, colonnes d'au moins 88 px (n × 46 px avec n rendez-vous côte à côte) et défilement horizontal de la grille, colonne des heures fixe à gauche ; fond des blocs opaque et texte d'une pause placé hors des rendez-vous ; largeur des blocs calculée sur les blocs dessinés (étapes fusionnées, hauteur minimale d'un créneau) ; nom du client affiché comme texte dans le « fantôme » du glisser ; aucune fonction de ticket, numérotation, empreinte, signature, chaînage, clôture, TVA, durée enregistrée ni créneau modifiée. // 2026-12-21 (7.0.9, MINEURE, NON publiée) : envoi du montant carte au terminal de paiement par l'application Android « Luxyra Terminal » de la même tablette (réglage PAR APPAREIL lx_tpe_v1, désactivé par défaut = encaissement de la 7.0.8) ; écran d'attente, refus / annulation / injoignable = retour au règlement sans rien enregistrer, résultat inconnu = vérification sur le terminal par le collaborateur ; saisie manuelle notée au journal (TPE_SAISIE_MANUELLE, supervision) ; doFinalPayExecute : bloc après les contrôles déplacé tel quel dans _lxFinalPayApresControles ; contre-vérification : carte acceptée = contrôles existants refaits puis même chemin, avertissement avant « Annuler » / abandon / attente / devis d'une vente dont la carte est acceptée, règlement carte changé après acceptation refusé, repère gardé jusqu'au ticket, appareils non Android (iPhone, iPad, Mac, ordinateur) : explication seule, jamais d'activation ; aucune fonction de ticket, numérotation, empreinte, signature, chaînage, clôture, TVA ni remboursement modifiée, rien d'ajouté au ticket. // 2026-12-15 (7.0.8, MINEURE) : fil d'échange établissement / client sur les demandes sur mesure (écran de la demande, pastilles « nouveau message » sur l'accueil et dans la liste, notification du client) ; adresse de l'établissement choisie dans la liste officielle (Base Adresse Nationale) dans Réglages > Infos établissement, enregistrement et trace d'identité (JET 410) inchangés ; aucune fonction de ticket, numérotation, empreinte, signature, clôture, TVA ni remboursement modifiée. // 2026-12-07 (7.0.7, MINEURE) : échappement à l'affichage du nom du client et du collaborateur dans le ticket et six fenêtres de la caisse ; boutons « client de passage » nommés et confirmation avant de remplacer une fiche choisie (rendez-vous, rendez-vous groupé, encaissement) ; aucune donnée, empreinte, chaînage, signature ni numérotation modifié. // 2026-11-18 (7.0.6, MINEURE, « Promos ») : pose automatique, à l'ajout d'un article en promo, d'une remise de ligne EXISTANTE (it.remise, modifiable ou retirable, tracée) ; remise d'une réservation en ligne en promo reprise du serveur (rdv_online.promo_detail) sur la ligne, sans nouveau calcul ; trois corrections de la remise de ligne (plus de double affichage « REMISE TICKET », remise suivie à la quantité, fusion des lignes) ; aucune donnée nouvelle enregistrée dans le ticket (items, raw_data, ticket_html : ticket imprimé « Remise ») ; formats d'empreinte, chaînage, signature et numérotation inchangés ; // 2026-11-12 (7.0.5, MINEURE) : compteur local des n° de ticket jamais repoussé par la série du serveur (900001+, paiements en ligne) ni par une ligne 90000x refusée (au chargement, nextTicketNum, _lxProchainTkNum) ; rien d'autre ne change (enregistré, scellé, imprimé, exporté) ; 2026-11-07 (7.0.4, MINEURE) : impression directe USB ESC/POS + tiroir-caisse ouvert seulement pour les espèces ; mode désactivé par défaut = impression inchangée ; contenu du ticket inchangé (texte tiré de buildTicketHTML après n° légal / signature / enregistrement du duplicata) ; 2026-11-06 (7.0.3, MINEURE) : impression plus rapide — la signature n'est plus attendue 3,5 s (elle n'arrivait jamais à temps), le n° légal garde son attente ; contenu imprimé inchangé ; // 2026-11-06 (7.0.2, MINEURE) : réglages d'impression par appareil (A4 couleur / noir et blanc, ticket 80 / 58 mm, taille du texte, logo converti, aperçu Luxyra, format des Z, ticket d'essai sans valeur), rappel de la note de prestation dès 25 € ; MISE EN PAGE SEULEMENT, contenu du ticket inchangé (buildTicketHTML, classes CSS ajoutées), aucune donnée ni fonction NF525 modifiée ; // 2026-11-06 (7.0.1, MINEURE, accord d'Alexandre) : original imprimé une seule fois puis duplicata enregistré (reçu de fin d'encaissement), n° légal et signature aussi sur l'original d'une vente directe, « Conserver 6 ans » retiré du ticket client, commune d'une prestation à domicile ; aucun format d'empreinte, chaînage, signature, numérotation ni fonction serveur modifié ; // 2026-11-05 (7.0.0) : VERSION MAJEURE (BOI § 340) — requalification des évolutions de sécurisation 6.4 → 6.8.10, nouvelle attestation (racine 7), aucun changement fonctionnel de la caisse ; // 2026-11-05 (6.8.10) : contre-audits 6.8.9 / franchise et audit des problèmes anciens — trace serveur des tickets provisoires renvoyée (JET 125), liste des provisoires figée dans la Z, bons cadeaux à 0 % conservés, table unique des moyens de paiement, n° légal dans le compte client, duplicata de Z strict, PS retiré, config en objet. // 2026-11-05 (6.8.9) : audit v2 — trame « simulation » en mode test, prix unitaire, suivi des tickets provisoires, purge d'essai sans coupure de déclencheur. // 2026-11-05 (6.8.8) : n° légal imprimé, notice et contrôle serveur des archives (audit du 05/11). // 2026-10-29 (-9) : 6.8.7 = factures clients, réserves du contre-audit du lot 4 (lot 4b) : bon à usage unique = ligne « Bon cadeau … (réglé lors de l'achat du bon) » (jamais une remise, TVA acquittée à la vente du bon), remise de ligne détaillée (prix unitaire brut, remise, net) sur la facture et le XML EN 16931, numérotation F-/A- unique expliquée ; aucun calcul de caisse modifié (version MINEURE, dossier docs/dossier-attestation-version-mineure-6.8.7.md) ; 2026-10-28 (-8) : 6.8.6 = protections après enregistrement (lot 4 de l'audit indépendant : M4 colonnes figées des tickets, annulation = contre-ticket ; M10 bons cadeaux : solde dérivé des tickets, journal scellé ; M9 conditions des devis ; mineurs : FEC test, rapport / FEC, lien bon-ticket, Stripe, arrondis, factures clients). // 2026-10-28 : 6.8.5 = règle TVA UNIQUE dans tous les documents (lot 3 de l'audit indépendant, constats M1/M2/M3) : HT et TVA = somme, par taux, des montants enregistrés sur chaque ticket (Z, clôtures, rapport, Excel, ZIP, FEC, EBP / Quadratus, e-mail au comptable, statistiques) ; une ligne de TVA par taux sur le ticket imprimé et le duplicata ; ventilation figée dans le ticket (raw_data.lxTva, hors empreinte) ; documents d'une période passée calculés avec les valeurs ENREGISTRÉES (jamais au taux actuel). Formats d'empreinte, chaînage, signatures, numérotation et JET inchangés (BOI-TVA-DECLA-30-10-30 § 340 : version MINEURE). 2026-10-28 (-6) : 6.8.4 = corrections du contre-audit 3 (6.8.0 à 6.8.3 jamais publiées) : forçage de clôture soumis à un délai serveur de 5 minutes entre deux contrôles (contrôle refait au moment du forçage, heure possible affichée), journées retenues de plus de 60 jours signalées sur la carte « Caisse » (déblocage par l'administrateur Luxyra). 2026-10-28 (-5) : 6.8.3 = corrections du contre-audit final (6.8.0 à 6.8.2 jamais publiées) : journée retenue (ventes encaissées non transmises) -> Z refusée avec cause et marche à suivre, forçage tracé par un administrateur (lx_z_forcer), clôtures dans l'ordre des dates, carte « Caisse » de l'accueil ; date réelle d'une vente reportée SCELLÉE dans le ticket (items[0].lxRep, champ couvert par l'empreinte, format inchangé) ; exports à la date du journal avec la liste des ventes reportées ; seuil de version du serveur 6.8.3 (BOI-TVA-DECLA-30-10-30 § 340 : version MINEURE). 2026-10-28 (-4) : 6.8.2 = corrections du contre-audit (6.8.0 et 6.8.1 jamais publiées) : un ticket encaissé n'est plus jamais abandonné par la file de secours (vente d'une journée déjà close enregistrée sur la journée ouverte, date réelle de vente en mention ; clôture forcée = ticket gardé en file), seuil de version de référence du serveur ; formats de hash, chaînage, signatures et clôtures inchangés (BOI-TVA-DECLA-30-10-30 § 340 : version MINEURE). 2026-10-28 (-3) : 6.8.1 = corrections de l'audit de la 6.8.0 (jamais publiée) : version transmise dans chaque ticket (raw_data.lxVersion) et contrôlée par le serveur, série de n° imprimés propre au serveur (900001+) exclue du compteur des appareils ; formats de hash, chaînage et signatures inchangés (BOI-TVA-DECLA-30-10-30 § 340). 2026-10-28 (-2) : 6.8.0 = version MINEURE (recettes encaissées en ligne enregistrées par le serveur au paiement confirmé, avec la MÊME chaîne de numérotation, empreinte, sceau et signature ; BOI-TVA-DECLA-30-10-30 § 340 : aucune fonction d'inaltérabilité, de sécurisation, de conservation ou d'archivage modifiée). 6.7.0 = version MINEURE (bons cadeaux à usage unique / multiple, CGI art. 256 ter) : formats de hash, chaînage et signatures inchangés (BOI-TVA-DECLA-30-10-30 § 340)
 window.LX_SIG_CACHE=window.LX_SIG_CACHE||{};
 function _lxSigExtrait(sg){ sg=String(sg||""); return [3,7,13,19].map(function(i){ return sg.charAt(i-1)||""; }).join(""); }
 async function _lxSignerMaintenant(){
