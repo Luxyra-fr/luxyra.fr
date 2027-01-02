@@ -1222,7 +1222,7 @@ var LXBD=(function(){
   // Fonds : clé, nom, période, dégradé, texte, accent, texte du bouton, effet. « page » = couleurs de la page de l'établissement.
   var FONDS=[
     ["page","Couleurs de ma page","Toute l'année","","","","","eclats"],
-    ["or","Or scintillant","Toute l'année","linear-gradient(135deg,#3a2c0a,#8a6a1c 45%,#d9b95a 70%,#6b5114)","#fff8e6","#fff1c2","#3a2c0a","eclats"],
+    ["or","Or scintillant","Toute l'année","linear-gradient(135deg,#3a2c0a,#7a5d18 45%,#8f6f22 70%,#5a4410)","#fff8e6","#fff1c2","#3a2c0a","eclats"],
     ["velours","Velours noir","Toute l'année","radial-gradient(ellipse at 30% 0%,#2a2622,#0a0a0a 70%)","#f5f0e8","#c8a84e","#0a0a0a","eclats"],
     ["nacre","Nacre","Toute l'année","linear-gradient(120deg,#fdfbf7,#f1e9ef 40%,#e6eef3 70%,#fbf6ee)","#2a2530","#8a6a8f","#ffffff","bulles"],
     ["poudre","Rose poudré","Toute l'année","linear-gradient(135deg,#f9dfe5,#f2c4cf 55%,#e9b3c2)","#4a1f2d","#a83060","#ffffff","bulles"],
@@ -1241,7 +1241,7 @@ var LXBD=(function(){
     ["paques","Pâques","Printemps","linear-gradient(135deg,#fdf3cf,#f6e2f0 50%,#d8ecf6)","#3a3140","#8a5fa8","#ffffff","bulles"],
     ["ete","Soleil","Été","linear-gradient(135deg,#ffb347,#ff7e5f 55%,#e8506a)","#3d0f07","#5a1408","#fff4d6","lueurs"],
     ["lagon","Lagon","Été","linear-gradient(180deg,#2a9ab2,#3fb8c6 55%,#8fe0d8)","#031d24","#05313b","#eafcff","bulles"],
-    ["pres","Peau dorée","Été","linear-gradient(135deg,#6a3a1a,#b06a2a 55%,#e0a050)","#fff6e8","#ffe2a0","#5a2f14","eclats"],
+    ["pres","Peau dorée","Été","linear-gradient(135deg,#6a3a1a,#9c5c24 55%,#a66226)","#fff6e8","#ffe2a0","#5a2f14","eclats"],
     ["automne","Feuilles","Automne","linear-gradient(135deg,#3a1c0a,#8a3f12 55%,#c46a1a)","#fff4e6","#ffcf8a","#3a1c0a","feuilles"],
     ["halloween","Halloween","Automne","linear-gradient(135deg,#120a1c,#2a1240 55%,#5a2a0a)","#fff1dc","#ff9a2a","#1a0a24","lueurs"],
     ["vendredi","Vendredi noir","Automne","linear-gradient(135deg,#000,#141414 60%,#2a2a2a)","#ffffff","#ffd400","#000000","eclats"]
@@ -1297,7 +1297,7 @@ var LXBD=(function(){
       net=["or","soldes","pres"].indexOf(f[0])>=0; // texte clair sur fond vif ou clair : textes sans transparence, ombre plus nette, cases du décompte plus foncées
       v={fond:f[3],tx:f[4],ac:f[5],sur:c?f[5]:hexa(petitTitre(rvb(f[5]),rvb(f[4]),(f[3].match(/#[0-9a-f]{6}\b/gi)||[]).map(rvb))),surac:f[6],bord:"rgba(0,0,0,.15)",omb:net?"0 1px 2px rgba(0,0,0,.55),0 0 10px rgba(0,0,0,.45)":(c?"0 1px 6px rgba(0,0,0,.35)":"none"),"case":c?"rgba(255,255,255,.4)":"rgba(0,0,0,.25)",casef:net?"rgba(0,0,0,.32)":c?"rgba(0,0,0,.18)":"rgba(255,255,255,.35)"};
     }
-    v.net=net||["ete","lagon","valentin"].indexOf(f[0])>=0; return v; // ces trois fonds : mêmes couleurs et même ombre, mais petits textes sans transparence
+    v.net=net||["ete","lagon","valentin","aurore"].indexOf(f[0])>=0; return v; // ces trois fonds : mêmes couleurs et même ombre, mais petits textes sans transparence
   }
   // ---- dates (heure de Paris, quel que soit l'appareil) ----
   function dateOk(s){ var m=typeof s==="string"?/^(20\d\d)-(\d\d)-(\d\d)$/.exec(s):null; if(!m) return ""; var d=new Date(Date.UTC(+m[1],+m[2]-1,+m[3])); return (d.getUTCMonth()===+m[2]-1&&d.getUTCDate()===+m[3])?m[0]:""; }
@@ -1308,7 +1308,7 @@ var LXBD=(function(){
   }
   // instant où commence, à Paris, le jour « ymd » décalé de n jours (le changement d'heure a toujours lieu après minuit)
   function minuit(ymd, n){ var w=Date.UTC(+ymd.slice(0,4),+ymd.slice(5,7)-1,+ymd.slice(8,10)+(n||0)); return w-decalage(w-7200000)*60000; }
-  function enLettres(ymd){ var j=+ymd.slice(8,10); return (j===1?"1er":j)+" "+MOIS[+ymd.slice(5,7)-1]; }
+  function enLettres(ymd){ var j=+ymd.slice(8,10), a=+ymd.slice(0,4); return (j===1?"1er":j)+" "+MOIS[+ymd.slice(5,7)-1]+(a!==new Date().getFullYear()?" "+a:""); } // 7.0.22 : année indiquée quand ce n'est pas l'année en cours
   function enChiffres(ymd){ return ymd.slice(8,10)+"/"+ymd.slice(5,7)+"/"+ymd.slice(0,4); }
   // ---- lecture contrôlée ----
   function propre(s, max){
