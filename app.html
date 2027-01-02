@@ -17911,8 +17911,8 @@ var LXBD=(function(){
     ["meres","Fête des mères","Printemps","linear-gradient(135deg,#f7d9e6,#eab6d0 55%,#d99ac0)","#45172e","#8a1f55","#ffffff","coeurs"],
     ["jardin","Jardin","Printemps","linear-gradient(135deg,#e8f3dc,#cfe6c2 55%,#b6d8ac)","#1f3a22","#2e7d32","#ffffff","petales"],
     ["paques","Pâques","Printemps","linear-gradient(135deg,#fdf3cf,#f6e2f0 50%,#d8ecf6)","#3a3140","#8a5fa8","#ffffff","bulles"],
-    ["ete","Soleil","Été","linear-gradient(135deg,#ffb347,#ff7e5f 55%,#e8506a)","#fffaf0","#fff1b8","#8a2a1a","lueurs"],
-    ["lagon","Lagon","Été","linear-gradient(180deg,#0f7f9a,#18a8b8 55%,#6fd6cf)","#f2feff","#fff3c2","#0a4a5a","bulles"],
+    ["ete","Soleil","Été","linear-gradient(135deg,#ffb347,#ff7e5f 55%,#e8506a)","#3d0f07","#5a1408","#fff4d6","lueurs"],
+    ["lagon","Lagon","Été","linear-gradient(180deg,#2a9ab2,#3fb8c6 55%,#8fe0d8)","#031d24","#05313b","#eafcff","bulles"],
     ["pres","Peau dorée","Été","linear-gradient(135deg,#6a3a1a,#b06a2a 55%,#e0a050)","#fff6e8","#ffe2a0","#5a2f14","eclats"],
     ["automne","Feuilles","Automne","linear-gradient(135deg,#3a1c0a,#8a3f12 55%,#c46a1a)","#fff4e6","#ffcf8a","#3a1c0a","feuilles"],
     ["halloween","Halloween","Automne","linear-gradient(135deg,#120a1c,#2a1240 55%,#5a2a0a)","#fff1dc","#ff9a2a","#1a0a24","lueurs"],
@@ -17966,7 +17966,7 @@ var LXBD=(function(){
       v={fond:"linear-gradient(180deg,"+hexa(bg3)+","+hexa(bg)+")",tx:hexa(tx),ac:hexa(ac),sur:hexa(sur),surac:hexa(surac),bord:hexa(ac)+"55",omb:"none","case":hexa(ac)+"66",casef:sombre?"rgba(255,255,255,.04)":"rgba(0,0,0,.03)"};
     } else {
       var c=clair(rvb(f[4]));
-      net=["or","soldes","ete","lagon","pres"].indexOf(f[0])>=0; // texte clair sur fond vif ou clair : textes sans transparence, ombre plus nette, cases du décompte plus foncées
+      net=["or","soldes","pres"].indexOf(f[0])>=0; // texte clair sur fond vif ou clair : textes sans transparence, ombre plus nette, cases du décompte plus foncées
       v={fond:f[3],tx:f[4],ac:f[5],sur:c?f[5]:hexa(petitTitre(rvb(f[5]),rvb(f[4]),(f[3].match(/#[0-9a-f]{6}\b/gi)||[]).map(rvb))),surac:f[6],bord:"rgba(0,0,0,.15)",omb:net?"0 1px 2px rgba(0,0,0,.55),0 0 10px rgba(0,0,0,.45)":(c?"0 1px 6px rgba(0,0,0,.35)":"none"),"case":c?"rgba(255,255,255,.4)":"rgba(0,0,0,.25)",casef:net?"rgba(0,0,0,.32)":c?"rgba(0,0,0,.18)":"rgba(255,255,255,.35)"};
     }
     v.net=net; return v;
@@ -18033,7 +18033,7 @@ var LXBD=(function(){
   }
   // ---- effet animé (dessiné, aucune image). Renvoie une fonction d'arrêt. ----
   function animer(b, n, o){
-    var cv=b.querySelector("canvas"), x=cv&&cv.getContext&&cv.getContext("2d"), type=fond(n.fond)[7], coul=couleurs(n.fond,(o||{}).page).ac;
+    var cv=b.querySelector("canvas"), x=cv&&cv.getContext&&cv.getContext("2d"), type=fond(n.fond)[7], coul=fond(n.fond)[0]==="ete"?"#fff1b8":couleurs(n.fond,(o||{}).page).ac; // Soleil : lueurs claires (texte foncé depuis la validation du 02/01/2027)
     if(!x||type==="aucun") return function(){};
     var fixe=n.effet===false; try{ if(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches) fixe=true; }catch(_e){}
     var W=0,H=0,P=[],boucle=0,avant=0,fini=false,visible=true,ro=null,io=null,r=Math.random;
@@ -19728,6 +19728,7 @@ function rSettings(){
     }
     h+='<label class="btn bs" style="width:100%;font-size:13px;cursor:pointer;padding:12px;text-align:center;display:block">\u2795 Ajouter des photos<input type="file" accept="image/*" multiple style="display:none" onchange="uploadSiteGallery(this)"></label>';
     h+='</div>';
+    h+='</div>'; // 7.0.21 : fermeture de la carte « Personnalisation visuelle » (elle englobait à tort les cartes suivantes)
     
     // === BANDEAU D'ANNONCE === (7.0.21 ; carte masquée tant que la base ne connaît pas ce réglage)
     if(SC.bandeauDispo===true) h+=lxBdCarte();
